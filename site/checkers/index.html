@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<script>try{var t=localStorage.getItem('ck-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>3つのチェッカーと、ホーム画面に置く方法｜チェッカー編集室</title>
+<meta name="description" content="輸入利益チェッカー・消費税1%チェッカー・免税チェッカーの入口です。スマホのホーム画面に置くと、アプリのように開けて、電波が無くても計算できます。">
+<link rel="canonical" href="https://yunyu-rieki.com/checkers/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#1d4ed8">
+<script src="/pwa.js" defer></script>
+<style>
+:root{--bg:#f6f7f9;--paper:#fff;--ink:#101828;--sub:#475467;--line:#e4e7ec;--accent:#1d4ed8}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0b1017;--paper:#131b26;--ink:#f1f5f9;--sub:#cbd5e1;--line:#233042}}
+:root[data-theme="dark"]{--bg:#0b1017;--paper:#131b26;--ink:#f1f5f9;--sub:#cbd5e1;--line:#233042}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Hiragino Sans","Noto Sans JP","Yu Gothic",system-ui,sans-serif;font-size:16px;line-height:1.8}
+main{max-width:720px;margin:0 auto;padding:24px max(16px,env(safe-area-inset-left,0px)) 48px}
+h1{font-size:1.4rem;line-height:1.5;margin:8px 0 4px}
+h2{font-size:1.1rem;margin:32px 0 8px}
+p,li{color:var(--sub)}
+.back{display:inline-block;color:var(--accent);margin-bottom:8px}
+.cards{display:grid;gap:12px;margin-top:16px}
+.card{display:flex;gap:14px;align-items:flex-start;padding:16px;background:var(--paper);border:1px solid var(--line);border-radius:12px;text-decoration:none;color:var(--ink);min-height:44px}
+.card:hover{border-color:var(--c)}
+.card.here{border-left:4px solid var(--c)}
+.mark{flex:none;width:44px;height:44px;border-radius:10px;background:var(--c);color:#fff;font-weight:700;font-size:1.4rem;display:grid;place-items:center}
+.txt{display:flex;flex-direction:column;gap:2px}
+.txt strong{font-size:1.05rem}
+.txt em{font-style:normal;font-size:.8rem;color:var(--c)}
+.txt span{color:var(--sub);font-size:.92rem;line-height:1.7}
+.box{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:4px 18px}
+ol{padding-left:1.3em}
+.note{font-size:.88rem}
+a{color:var(--accent)}
+</style>
+</head>
+<body>
+<main>
+<a class="back" href="/">← 消費税1%チェッカーにもどる</a>
+<h1>3つのチェッカー</h1>
+<p>チェッカー編集室が作っている、商いのお金の計算の道具です。どれも無料で使えます。</p>
+<div class="cards">
+  <a class="card" href="https://yunyu-rieki.com/" target="_blank" rel="noopener" style="--c:#0f766e">
+    <span class="mark" aria-hidden="true">輸</span>
+    <span class="txt"><strong>輸入利益チェッカー</strong><span>海外から仕入れて売る時の、関税・消費税・手数料を引いた1個あたりの利益を計算します。</span></span>
+  </a>
+  <a class="card here" href="https://shohizei-check.com/" style="--c:#1d4ed8">
+    <span class="mark" aria-hidden="true">消</span>
+    <span class="txt"><strong>消費税1%チェッカー</strong><em>いま見ているサイト</em><span>食料品の消費税が1%になる時に、納める税がどう変わるかと、どの計算方式が得かを比べます。</span></span>
+  </a>
+  <a class="card" href="https://menzei-check.com/" target="_blank" rel="noopener" style="--c:#6d28d9">
+    <span class="mark" aria-hidden="true">免</span>
+    <span class="txt"><strong>免税チェッカー</strong><span>外国人のお客さまに免税で売る時の、戻す税とお店に残るお金を計算します。</span></span>
+  </a>
+</div>
+
+<h2 id="home">スマホのホーム画面に置く</h2>
+<p>ホーム画面に置くと、アイコンから開けます。アプリのように画面いっぱいに開きます。一度開いた後は、電波が無い所でも計算できます。</p>
+<div class="box">
+<p><strong>iPhone（Safari）</strong></p>
+<ol>
+<li>このサイトを Safari で開きます。</li>
+<li>画面の下の共有のボタン（四角から上向きの矢印）を押します。</li>
+<li>「ホーム画面に追加」を押します。</li>
+<li>「Webアプリとして開く」がオンのまま、「追加」を押します。</li>
+</ol>
+<p><strong>Android（Chrome）</strong></p>
+<ol>
+<li>このサイトを Chrome で開きます。</li>
+<li>右上の︙を押します。</li>
+<li>「ホーム画面に追加」または「アプリをインストール」を押します。</li>
+</ol>
+</div>
+<p class="note">3つとも置く時は、それぞれのサイトで同じ手順をくり返します。電波が無い時の税率や為替は、最後にネットにつないだ時のものです。</p>
+</main>
+</body>
+</html>
