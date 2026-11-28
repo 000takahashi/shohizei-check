@@ -1,0 +1,38 @@
+{
+  "name": "消費税1%チェッカー",
+  "short_name": "消費税1%",
+  "description": "食料品の消費税が1%になる時に、納める税がどう変わるかと、どの計算方式が得かを比べます。",
+  "lang": "ja",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#1d4ed8",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "3つのチェッカー",
+      "short_name": "3つの道具",
+      "url": "/checkers/"
+    }
+  ]
+}
