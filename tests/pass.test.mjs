@@ -17,7 +17,7 @@ const stripe = (body, status = 200) => async () => new Response(JSON.stringify(b
 
 test('★売り出しの扉: 販売者の表示は運営者が決めた値。鍵が無い間は売らない', () => {
   // サイトの「運営者情報」に出している物と同じ値。勝手に変えない（変えると特定商取引法の表記が変わる）
-  assert.deepEqual(Shop.OPERATOR, { name: '', tradeName: 'チェッカー編集室', contact: 'contact@shohizei-check.com' });
+  assert.deepEqual(Shop.OPERATOR, { name: '', company: '株式会社MAMORUNE', rep: '代表取締役 高橋 義徳', address: '〒150-0041 東京都渋谷区神南1-11-4 FPGリンクス神南5F', tradeName: 'チェッカー編集室', contact: 'contact@shohizei-check.com' });
   assert.equal(Shop.hasOperator(), true);
   assert.equal(Shop.hasOperator({ contact: '  ' }), false);
   assert.deepEqual(Shop.legalRows({ contact: '' }), []);
@@ -213,4 +213,18 @@ test('★支払いのあと: 受け取れるまで支払いの番号を残し、
   const a = await (await onClaim({ request: post('/api/v1/pass/claim', { session_id: SID }), env }, { fetch: stripe(paid()), now })).json();
   const b = await (await onClaim({ request: post('/api/v1/pass/claim', { session_id: SID }), env }, { fetch: stripe(paid()), now: now + 3600000 })).json();
   assert.equal(a.expiresAt, b.expiresAt);
+});
+
+test('表記: 法人（company）が入ると、販売事業者は法人名、屋号はサービス名、電話番号だけ請求で開示', () => {
+  const op = { name: '', company: '株式会社テスト', rep: '代表取締役 山田 太郎', address: '東京都千代田区1-1', tradeName: 'テスト屋', contact: 'shop@example.com' };
+  const rows = Object.fromEntries(Shop.legalRows(op));
+  assert.equal(rows['販売事業者'], '株式会社テスト');
+  assert.equal(rows['サービス名'], 'テスト屋');
+  assert.equal(rows['屋号'], undefined);
+  assert.equal(rows['運営責任者'], '代表取締役 山田 太郎');
+  assert.equal(rows['所在地'], '東京都千代田区1-1');
+  assert.match(rows['電話番号'], /請求があれば/);
+  assert.match(Shop.legalNote(op), /電話番号は/);
+  assert.doesNotMatch(Shop.legalNote(op), /氏名/);
+  assert.match(Shop.legalNote({ ...op, address: '' }), /所在地と電話番号/);
 });

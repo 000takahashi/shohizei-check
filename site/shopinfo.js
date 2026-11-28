@@ -41,7 +41,9 @@
   // name: 本名（空なら「請求があれば遅滞なく開示」と表示）。tradeName: 屋号。contact: 返信できるメールアドレス。
   // 運営者・連絡先は、このサイトの「運営者情報」に前から出している物と同じ。
   // 2026-11-12 運営者（高橋さん）が、チェッカーごとのアドレスはどれも受信できていると確かめた。
-  var OPERATOR = { name: '', tradeName: 'チェッカー編集室', contact: 'contact@shohizei-check.com' };
+  // 2026-11-28 運営者（高橋さん）が「サイトもアプリも売り手を株式会社MAMORUNE にそろえる」と決めた。company が入ると法人の表記になる。
+  // company: 法人名。rep: 代表者（運営責任者）。address: 所在地（空なら「請求があれば開示」）。電話番号は請求があれば開示。
+  var OPERATOR = { name: '', company: '株式会社MAMORUNE', rep: '代表取締役 高橋 義徳', address: '〒150-0041 東京都渋谷区神南1-11-4 FPGリンクス神南5F', tradeName: 'チェッカー編集室', contact: 'contact@shohizei-check.com' };
   var FEATURES = [
     '1%が始まる年から終わった後の年までを通して、どの申告方式が最も少なくなるかをお示しします。',
     '申告方式を変更した際の「2年間は継続する決まり」を踏まえ、ご提出いただく届出と期限を順番にお示しします。期限はカレンダーに登録できます。',
@@ -65,12 +67,23 @@
     op = op || OPERATOR;
     if (!hasOperator(op)) return [];
     var name = String(op.name || '').trim(), trade = String(op.tradeName || '').trim();
-    var rows = [['販売事業者', name || '個人事業者です。氏名は、ご請求があれば、遅滞なく開示します。']];
-    if (trade) rows.push(['屋号', trade]);
+    var company = String(op.company || '').trim(), address = String(op.address || '').trim();
+    var rows;
+    if (company) {
+      // 法人として売る時。屋号はサービスの名前として添える（屋号だけを販売事業者にしない）
+      rows = [['販売事業者', company]];
+      if (trade) rows.push(['サービス名', trade]);
+      rows.push(['運営責任者', String(op.rep || '').trim() || ON_REQUEST], ['所在地', address || ON_REQUEST], ['電話番号', ON_REQUEST]);
+    } else {
+      rows = [['販売事業者', name || '個人事業者です。氏名は、ご請求があれば、遅滞なく開示します。']];
+      if (trade) rows.push(['屋号', trade]);
+      rows.push(
+        ['運営責任者', name || '販売事業者と同一です（氏名は、ご請求があれば、遅滞なく開示します）。'],
+        ['所在地', ON_REQUEST],
+        ['電話番号', ON_REQUEST]
+      );
+    }
     rows.push(
-      ['運営責任者', name || '販売事業者と同一です（氏名は、ご請求があれば、遅滞なく開示します）。'],
-      ['所在地', ON_REQUEST],
-      ['電話番号', ON_REQUEST],
       ['メールアドレス', String(op.contact).trim()],
       ['販売価格', '有料パス ' + PLANS.map(planText).join('、') + (upgradeText() ? '。' + upgradeText() : '')],
       ['商品代金以外の必要料金', 'インターネットの通信料は、お客様のご負担となります。'],
@@ -84,7 +97,13 @@
     return rows;
   }
   function legalNote(op) {
-    return String((op || OPERATOR).name || '').trim()
+    op = op || OPERATOR;
+    if (String(op.company || '').trim()) {
+      return String(op.address || '').trim()
+        ? '販売事業者の電話番号は、ご請求をいただければ、これを記載したメールを遅滞なくお送りします。ご請求は、下記のメールアドレスまでお送りください。'
+        : '販売事業者の所在地と電話番号は、ご請求をいただければ、これらを記載したメールを遅滞なくお送りします。ご請求は、下記のメールアドレスまでお送りください。';
+    }
+    return String(op.name || '').trim()
       ? '販売事業者の所在地と電話番号は、ご請求をいただければ、これらを記載したメールを遅滞なくお送りします。ご請求は、下記のメールアドレスまでお送りください。'
       : '販売事業者の氏名、所在地、電話番号は、ご請求をいただければ、これらを記載したメールを遅滞なくお送りします。ご請求は、下記のメールアドレスまでお送りください。';
   }
