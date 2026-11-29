@@ -95,7 +95,7 @@ export const TOOLS = [
           'Rounding and the 75% rule of simplified taxation are not included.',
           'The 20%/30% special rules are not included: individuals who became taxable by registering for the invoice system, with base-period sales of 10 million yen or less, may pay 30% of the output tax for 2027 and 2028 (no notification needed). Those who used the 20%/30% rule can file for simplified taxation until the tax return deadline of the next year (for 2027, by March 31, 2028).',
         ],
-        paidFeatures: 'A multi-year plan across all periods of the cut (POST /api/v1/plan) and takeout/eat-in pricing (POST /api/v1/pricing) need a paid pass (Authorization: Bearer). See ' + SITE + '/llms.txt',
+        moreFeatures: 'A multi-year plan across all periods of the cut (POST /api/v1/plan) and takeout/eat-in pricing (POST /api/v1/pricing) are also free (no key). See ' + SITE + '/llms.txt',
         source: SOURCE, page: SITE + '/', disclaimer: DISCLAIMER,
       };
     },

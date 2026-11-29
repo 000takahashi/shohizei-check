@@ -43,7 +43,24 @@
   function msg(text, isErr) { $('psMsg').textContent = text || ''; $('psMsg').className = 'bk-msg' + (isErr ? ' err' : ''); }
 
   // 無料開放の期間は、「有料」の印を「◯月◯日まで無料」に変え、有料の画面の上に知らせを出す
-  if (S.freeOpen()) {
+  // すべて無料の間（shopinfo.js の ALL_FREE）は、「有料」の印を消し、パスと表記の画面を「すべて無料です」の知らせだけにする。
+  // パスの買い方・受け取り・控えの画面は HTML に残してあり、ALL_FREE を false に戻すと元どおりに出る。
+  var ALL = !!(S.allFree && S.allFree());
+  if (ALL) {
+    Array.prototype.forEach.call(document.querySelectorAll('.nav-paid'), function (n) { n.hidden = true; });
+    ['v-pass', 'v-legal'].forEach(function (id) {
+      var v = document.getElementById(id); if (!v) return;
+      var k = v.querySelector('.kicker'), t = v.querySelector('.page-title'), l = v.querySelector('.lead'), card = v.querySelector('.doc-card');
+      if (k) k.textContent = '料金';
+      if (t) t.textContent = 'すべての機能を無料でお使いいただけます';
+      if (l) l.textContent = 'ご登録もお支払いもいりません。';
+      if (card) {
+        Array.prototype.forEach.call(card.children, function (c) { c.hidden = true; });
+        var p = el('p', id === 'v-legal' ? '当サイトは、何も販売しておりません。すべての機能を無料でご提供しています。' : '以前ご案内していた有料パスの機能も、いまはパスなしで、どなたでもお使いいただけます。パスの販売はしておりません。');
+        card.insertBefore(p, card.firstChild);
+      }
+    });
+  } else if (S.freeOpen()) {
     var until = S.freeText();
     Array.prototype.forEach.call(document.querySelectorAll('.nav-paid'), function (n) { n.textContent = until + 'まで無料'; });
     Array.prototype.forEach.call(document.querySelectorAll('.plan-cta span'), function (n) { n.textContent = n.textContent.replace('（有料）', '（' + until + 'まで無料）'); });
@@ -137,11 +154,12 @@
     $('psBuy').hidden = !(sale && sale.onSale) || active;
     $('psSoon').hidden = !!(sale && sale.onSale) || active;
     if (S.freeOpen()) $('psSoon').textContent = S.freeText() + 'までは、パスなしですべての機能をご利用いただけます。パスは、' + S.paidStartText() + 'からご購入いただけます。';
+    if (ALL) { $('psHave').hidden = true; $('psBuy').hidden = true; $('psSoon').hidden = true; $('psKeep').hidden = true; }
   }
 
   // 表記のページ。販売者の表示が入るまでは「準備中」
   var rows = S.legalRows();
-  $('lgSoon').hidden = rows.length > 0;
+  $('lgSoon').hidden = ALL || rows.length > 0;
   $('lgBody').hidden = !rows.length;
   if (rows.length) {
     $('lgNote').textContent = S.legalNote();
@@ -264,7 +282,7 @@
   (function () {
     var restore = $('psRestoreMsg') && $('psRestoreMsg').parentNode;
     if (!restore || !restore.parentNode) return;
-    var c = el('section', null, 'doc-card'); c.id = 'psRecover';
+    var c = el('section', null, 'doc-card'); c.id = 'psRecover'; c.hidden = ALL;
     c.appendChild(el('h3', '控えが無い時に取り戻す'));
     c.appendChild(el('p', 'お支払いの時に Stripe の画面で入れたメールアドレスと、お支払いに使ったカードの下4桁を入れてください。購入時のブラウザーを含め、1つのパスで登録できるブラウザーは3つまでです。登録を解除したブラウザーでも、保存済みのパスは有効期限まで使えます。'));
     var grid = el('div', null, 'ps-rec-grid');

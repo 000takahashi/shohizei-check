@@ -1,6 +1,8 @@
 // 有料の計算（2年間の通しの見通し・値付け）と、その窓口のテスト（node --test）
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import ShopModeForTest from '../site/shopinfo.js';
+ShopModeForTest._setAllFree(false); // このファイルは、売り出しに戻した時（すべて無料をやめた時）の動きを確かめる
 import { createRequire } from 'node:module';
 import { plan, cleanPlan, periods, teaser, SAMPLE } from '../functions/_lib/plan.mjs';
 import { pricing, cleanPricing, SAMPLE as PRICE_SAMPLE, PRICE_LIMIT } from '../functions/_lib/pricing.mjs';
