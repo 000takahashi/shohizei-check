@@ -10,7 +10,7 @@
 //   - robots.txt・ads.txt・IndexNow の鍵・アイコン・OG画像だけは、そのまま返す。
 //
 // テストでは env.MAINTENANCE = 'off' を渡すと休まない（元の動きを確かめるため）。
-export const MAINTENANCE = false;
+export const MAINTENANCE = true;
 
 const SITE = {
   name: '消費税1%チェッカー',
@@ -25,8 +25,8 @@ const SITE = {
 };
 
 // 案内を書き直した日（画面に出す）
-const NOTICE_UPDATED = '2026年11月26日';
-const NOTICE_UPDATED_EN = '26 November 2026';
+const NOTICE_UPDATED = '2026年11月29日';
+const NOTICE_UPDATED_EN = '29 November 2026';
 
 const PASS_THROUGH = new Set(['/robots.txt', '/ads.txt', '/favicon.svg', '/apple-touch-icon.png', '/og.png']);
 const RETRY_AFTER = '86400'; // 1日後にまた来てください、の目安（秒）
