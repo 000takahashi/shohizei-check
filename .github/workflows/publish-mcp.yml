@@ -1,0 +1,48 @@
+# 公式の MCP Registry（registry.modelcontextprotocol.io）に server.json を載せる。
+# 鍵は要らない（GitHub の OIDC で 000takahashi のリポジトリだと証明する）。
+# 走らせ方: server.json の version を上げ、`mcp-v<版>` のタグを付けて push する（手動でも可）。
+name: publish-mcp
+on:
+  push:
+    tags: ['mcp-v*']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    env:
+      MCP_PUBLISHER_VERSION: v1.8.1
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
+      - name: Download and verify mcp-publisher
+        run: |
+          set -euo pipefail
+          archive="mcp-publisher_linux_amd64.tar.gz"
+          base_url="https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}"
+          curl --fail -sSL -o "$archive" "$base_url/$archive"
+          curl --fail -sSL -o "$archive.sigstore.json" "$base_url/$archive.sigstore.json"
+          cosign verify-blob \
+            --bundle "$archive.sigstore.json" \
+            --certificate-identity "https://github.com/modelcontextprotocol/registry/.github/workflows/release.yml@refs/tags/${MCP_PUBLISHER_VERSION}" \
+            --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
+            "$archive"
+          tar xzf "$archive" mcp-publisher
+      # 休止中（503）の時は載せない。一覧が「動かない」と記録するのを防ぐ。
+      - name: Check the live endpoint answers
+        run: |
+          url=$(jq -r '.remotes[0].url' server.json)
+          code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$url" -H 'content-type: application/json' -H 'accept: application/json, text/event-stream' \
+            -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"registry-check","version":"1"}}}')
+          echo "MCP endpoint: $code"
+          test "$code" = 200
+      - run: ./mcp-publisher login github-oidc
+      - run: ./mcp-publisher publish
+      - name: Show the listing
+        run: |
+          name=$(jq -r .name server.json)
+          curl -s "https://registry.modelcontextprotocol.io/v0/servers?search=${name#*/}" | jq '.servers[] | .server | {name, version}'
