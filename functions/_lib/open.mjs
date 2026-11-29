@@ -3,7 +3,7 @@
 // 有料の窓口（/api/v1/pass/*・有料の計算）は今までどおり http.mjs を使い、ここは使わない。
 
 export const LIMITS = {
-  bodyBytes: 16 * 1024, // POST の本文の大きさ
+  bodyBytes: 320 * 1024, // POST の本文の大きさ（CSV をまとめて読む道具のため、2026-11-30 に 16KB から広げた）
   batch: 10, // MCP の一括呼び出しの件数
   text: 40, // 返す文字（道具の名前など）の長さ
 };
@@ -73,6 +73,7 @@ export function validate(args, schema, fromQuery = false) {
       if (typeof v !== 'string') { errors.push(`${key} must be a string.`); continue; }
       if (p.enum && !p.enum.includes(v)) { errors.push(`${key} must be one of: ${p.enum.join(', ')}.`); continue; }
       if (p.pattern && !new RegExp(p.pattern).test(v)) { errors.push(`${key} has the wrong format.`); continue; }
+      if (p.maxLength !== undefined && v.length > p.maxLength) { errors.push(`${key} must be ${p.maxLength} characters or fewer.`); continue; }
     }
     value[key] = v;
   }

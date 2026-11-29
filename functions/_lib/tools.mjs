@@ -3,6 +3,8 @@
 // 計算はサーバーでして、入力も結果も保存しない。AI は使わない。
 import S from '../../site/calc.js';
 import Y from '../../site/yearkit.js';
+import B from '../../site/bulk.js';
+import { whatIfProps, runWhatIf } from './whatif.mjs';
 
 export const SITE = 'https://shohizei-check.com';
 export const DISCLAIMER =
@@ -36,6 +38,10 @@ const BUSINESS = {
   invoice: { type: 'boolean', description: 'Registered as a qualified invoice issuer (then tax-exempt status is not allowed). Default false.' },
   specifiedOver: { type: 'boolean', description: 'In the specified period (e.g. January-June of the previous year) both sales and salaries exceeded 10 million yen. Default false.' },
   ...WHO,
+  screenLink: {
+    type: 'string', maxLength: 4000,
+    description: 'A shohizei-check.com link with numbers in it (from openInBrowser, or a person\'s 「数字ごとURLで渡す」/「AIに渡す」 copy). Its numbers are used as the inputs; any field you also pass overrides the link. Use this when a person changed the numbers on the site and gives you the link back.',
+  },
 };
 const FLOWS = ['eatIn', 'foodSales', 'otherSales', 'foodBuy', 'otherBuy'];
 
@@ -194,4 +200,137 @@ export const TOOLS = [
     },
   },
 ];
+
+// ---- 画面のリンクを、道具の入力に戻す（人が画面で直した条件を AI に返すため） ----
+// 画面の欄：金額6つ・kind・current・who・endMonth・per（year/month）・tax（excl/incl）・区分3つ・invoice/specifiedOver/tokurei（'1'）
+export function fromScreenLink(link) {
+  let u;
+  try { u = new URL(String(link)); } catch { return { error: 'invalid_input', code: 'invalid_link', details: ['screenLink is not a valid URL.'], problems: [{ field: 'screenLink', message: 'screenLink is not a valid URL.' }] }; }
+  if (u.hostname !== new URL(SITE).hostname) return { error: 'invalid_input', code: 'invalid_link', details: [`screenLink must be a ${SITE} link.`], problems: [{ field: 'screenLink', message: `screenLink must be a ${SITE} link.` }] };
+  const q = u.searchParams;
+  const args = {};
+  const ignored = [];
+  const n = (k) => { const v = q.get(k); if (v === null || v.trim() === '') return undefined; const x = Number(v); return Number.isFinite(x) && x >= 0 ? x : undefined; };
+  const monthly = q.get('per') === 'month';
+  for (const k of FLOWS) { const x = n(k); if (x !== undefined) args[k] = monthly ? x * 12 : x; }
+  if (n('baseSales') !== undefined) args.baseSales = n('baseSales');
+  if (q.get('tax') === 'incl') args.amountsIncludeTax = true;
+  if (q.get('kind') && S.PRESETS[q.get('kind')]) args.preset = q.get('kind');
+  if (['general', 'simple', 'exempt'].includes(q.get('current'))) args.current = q.get('current');
+  else if (q.get('current')) ignored.push('current=' + q.get('current') + ' (not supported here)');
+  if (q.get('who') === 'corporate') args.who = 'corporate';
+  else if (q.get('who') === 'individual') args.who = 'individual';
+  const em = n('endMonth'); if (em >= 1 && em <= 12 && Number.isInteger(em)) args.endMonth = em;
+  for (const k of ['foodKubun', 'eatInKubun', 'otherKubun']) { const x = n(k); if (Number.isInteger(x) && x >= 1 && x <= 6) args[k] = x; }
+  if (q.get('invoice') === '1') args.invoice = true;
+  if (q.get('specifiedOver') === '1') args.specifiedOver = true;
+  if (q.get('tokurei') === '1') ignored.push('tokurei (the 20%/30% special rule is not calculated by these tools; see assumptions)');
+  return { args, ignored, monthly, hash: u.hash || '' };
+}
+// screenLink を受け取れる道具は、リンクの数字を土台にして、渡された欄で上書きする
+function withLink(run) {
+  return function (a, ctx) {
+    if (!a || !a.screenLink) return run(a, ctx);
+    const { screenLink, ...rest } = a;
+    const L = fromScreenLink(screenLink);
+    if (L.error) return L;
+    const out = run({ ...L.args, ...rest }, ctx);
+    if (out && !out.error) out.fromScreenLink = { used: L.args, ignored: L.ignored, overriddenByArguments: Object.keys(rest) };
+    return out;
+  };
+}
+for (const t of TOOLS) if (t.inputSchema.properties.screenLink) t.run = withLink(t.run);
+
+// ---- 「ここが変わったら」 ----
+const pickMethods = (r) => ({
+  bestKey: r.best.key, bestLabel: r.best.label, bestTaxYen: r.best.taxYen,
+  stayTaxYen: r.stayTaxYen, shouldSwitch: r.shouldSwitch,
+  taxByMethod: Object.fromEntries(r.methods.map((m) => [m.key, m.taxYen])),
+});
+const VARY = FLOWS.concat(['baseSales']);
+TOOLS.push({
+  name: 'what_if_tax_methods',
+  title: 'Food consumption tax 1%: what if one amount changes',
+  description:
+    'Run compare_tax_methods (the period that includes April 1, 2027) several times, changing only one amount (vary) to the given values or by the given percent changes, ' +
+    'and return the cheapest method and the tax for each method for every row. Use it to answer "what if takeout sales grow 20%?" or "at what purchase level does simplified taxation stop paying off?". ' +
+    'Every row has its own openInBrowser link. Same inputs as compare_tax_methods plus vary, values and changePct. ' + DISCLAIMER,
+  inputSchema: { type: 'object', properties: { ...BUSINESS, ...whatIfProps(VARY) }, required: ['vary'], additionalProperties: false },
+  run(a, ctx) {
+    let base = a;
+    let fromLink = null;
+    if (a.screenLink) {
+      const { screenLink, ...rest } = a;
+      const L = fromScreenLink(screenLink);
+      if (L.error) return L;
+      base = { ...L.args, ...rest };
+      fromLink = { used: L.args, ignored: L.ignored };
+    }
+    const r = runWhatIf(base, {
+      run: (x) => TOOL.compare_tax_methods.run(x, ctx),
+      pick: pickMethods,
+      base: (x, b) => (x[a.vary] !== undefined ? x[a.vary] : b.inputsUsed[a.vary] || 0),
+      round: Object.fromEntries(VARY.map((k) => [k, (v) => Math.round(v)])),
+    });
+    if (fromLink && !r.error) r.fromScreenLink = fromLink;
+    if (!r.error) { r.page = SITE + '/'; r.disclaimer = DISCLAIMER; }
+    return r;
+  },
+});
+
+// ---- 帳簿の CSV をまとめて読む（画面の「帳簿のCSVから入れる」と同じ読み方） ----
+const CSV_MAX = 100_000; // 文字数（1行40字で約2,500行）。大きい帳簿は画面で読む
+TOOLS.push({
+  name: 'summarize_ledger_csv',
+  title: 'Read a bookkeeping CSV and compare filing methods',
+  description:
+    'Read transactions or journal entries exported from accounting software (freee, Money Forward, Yayoi, etc.) as CSV text, total sales and purchases by tax rate ' +
+    '(the same reader as the site\'s 「帳簿のCSVから入れる」), scale them to one year, and run compare_tax_methods on the totals. ' +
+    'Columns are found from their headers (date, tax category, amount, income/expense, account; or debit/credit columns for journals). Rows without tax (salaries, taxes, non-taxable) are skipped and counted by reason. ' +
+    'Returns the totals, what was skipped, the comparison, and openInBrowser to check the totals on the site. Do not include names or account numbers in the CSV. ' + DISCLAIMER,
+  inputSchema: {
+    type: 'object',
+    properties: {
+      csv: { type: 'string', maxLength: CSV_MAX, description: 'The CSV text, first line = headers. Example header: 日付,収支区分,勘定科目,税区分,金額' },
+      amountsIncludeTax: { type: 'string', enum: ['auto', 'yes', 'no'], description: 'Whether amounts in the CSV include tax. Default auto (guessed from the tax categories, as on the site).' },
+      tenPercentSalesAre: { type: 'string', enum: ['eatIn', 'otherSales'], description: 'Where to put 10% sales: eatIn (eat-in, default) or otherSales (alcohol, goods).' },
+      annualize: { type: 'boolean', description: 'If the CSV covers fewer than 12 months, scale the totals to one year (default true).' },
+      preset: BUSINESS.preset, current: BUSINESS.current, baseSales: BUSINESS.baseSales, invoice: BUSINESS.invoice, specifiedOver: BUSINESS.specifiedOver,
+      foodKubun: BUSINESS.foodKubun, eatInKubun: BUSINESS.eatInKubun, otherKubun: BUSINESS.otherKubun, ...WHO,
+    },
+    required: ['csv'], additionalProperties: false,
+  },
+  run(a, ctx) {
+    const res = B.run(a.csv, { included: a.amountsIncludeTax === 'yes' ? true : a.amountsIncludeTax === 'no' ? false : 'auto' });
+    if (!res.used) {
+      return {
+        error: 'invalid_input', code: 'no_rows',
+        details: ['No taxable rows could be read. Check the header row (date, tax category, amount) and the tax categories.'],
+        problems: [{ field: 'csv', message: 'No taxable rows could be read.' }],
+        columnsFound: Object.fromEntries(Object.entries(res.map || {}).map(([k, i]) => [k, res.headers[i]])),
+        skipped: res.skipped, rows: res.rows,
+      };
+    }
+    const scale = a.annualize !== false && res.months > 0 && res.months < 12 ? 12 / res.months : 1;
+    const form = B.toForm(res, a.tenPercentSalesAre, scale);
+    const { csv, amountsIncludeTax, tenPercentSalesAre, annualize, ...rest } = a;
+    const compare = TOOL.compare_tax_methods.run({ ...rest, ...form }, ctx);
+    return {
+      read: {
+        rows: res.rows, used: res.used, skipped: res.skipped, truncated: !!res.truncated,
+        journal: res.journal, amountsIncludedTax: res.included,
+        from: res.from || null, to: res.to || null, months: res.months,
+        columnsFound: Object.fromEntries(Object.entries(res.map).map(([k, i]) => [k, res.headers[i]])),
+      },
+      totalsExcludingTax: { sales8: res.totals.saleR, sales10: res.totals.saleS, purchases8: res.totals.buyR, purchases10: res.totals.buyS },
+      annualScale: Math.round(scale * 1000) / 1000,
+      annualAmounts: form,
+      comparison: compare,
+      openInBrowser: compare.openInBrowser || null,
+      note: '8% purchases are treated as food purchases. Sales and purchases are assumed to be even through the year. Check the totals on the site (openInBrowser) before relying on them.',
+      page: SITE + '/', disclaimer: DISCLAIMER,
+    };
+  },
+});
+
 export const TOOL = Object.fromEntries(TOOLS.map((t) => [t.name, t]));
