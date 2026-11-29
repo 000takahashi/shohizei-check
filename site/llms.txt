@@ -27,6 +27,7 @@ Free tools, no key. Same calculation as the site (everything is free). Nothing i
 - `GET|POST /api/v1/normal-year`: the same comparison for a year with food at 8%, and the next period's deadline to change.
 - Example: `https://shohizei-check.com/api/v1/compare?preset=restaurant&eatIn=30000000&foodSales=8000000&foodBuy=9000000&otherBuy=6000000&baseSales=38000000`
 - Also free, no key: `POST /api/v1/plan` (multi-year plan across all periods of the cut) and `POST /api/v1/pricing` (takeout and eat-in pricing). `{"sample": true}` returns a sample result.
+- `compare_tax_methods` and `compare_normal_year` (and `/api/v1/compare`, `/api/v1/normal-year`) also return `inputsUsed` (every value used; `defaulted` lists the ones the caller did not pass) and `openInBrowser`: a link that opens the same numbers on the site so a person can check and change them. The numbers live only in the link; nothing is saved.
 - Unknown fields or out-of-range values return an error instead of a guessed result. `/api/v1/*` field names and meanings will not change; breaking changes go to `/api/v2`.
 
 ## Rules used
