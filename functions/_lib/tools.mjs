@@ -60,6 +60,42 @@ const who = (a) => (a.who === 'corporate' ? 'corporate' : 'individual');
 const endMonth = (a) => a.endMonth || 3;
 const method = (o) => ({ key: o.key, label: LABEL[o.key], labelEn: LABEL_EN[o.key], allowed: o.allowed, taxYen: o.allowed ? yen(o.tax) : null });
 
+
+// 計算に使った条件の一覧（defaulted は、呼んだ側が渡さず、こちらが既定の値で埋めた項目）
+const DEFAULTS = { current: 'general', who: 'individual', endMonth: 3, foodKubun: null, eatInKubun: 4, otherKubun: null, amountsIncludeTax: false, invoice: false, specifiedOver: false };
+function inputsUsed(a, p) {
+  const used = {
+    eatIn: a.eatIn || 0, foodSales: a.foodSales || 0, otherSales: a.otherSales || 0, foodBuy: a.foodBuy || 0, otherBuy: a.otherBuy || 0,
+    amountsIncludeTax: !!a.amountsIncludeTax, baseSales: a.baseSales === undefined ? null : a.baseSales,
+    current: p.current, preset: a.preset || null, foodKubun: p.foodKubun, eatInKubun: p.eatInKubun, otherKubun: p.otherKubun,
+    invoice: p.invoice, specifiedOver: p.specifiedOver, who: who(a), endMonth: who(a) === 'corporate' ? endMonth(a) : null,
+  };
+  const defaulted = Object.keys(DEFAULTS).filter((k) => a[k] === undefined && !(k === 'endMonth' && who(a) !== 'corporate'));
+  if (a.baseSales === undefined) defaulted.push('baseSales');
+  return { ...used, defaulted };
+}
+// 同じ条件で画面を開くリンク。人が数字を見て、直して、計算し直せる（画面はリンクの数字を保存しない）。
+// 画面の欄の名前：業種は kind、税込は tax=incl、1年分は per=year。
+function screenLink(a, p, hash) {
+  const q = new URLSearchParams();
+  for (const k of FLOWS) q.set(k, a[k] ? String(a[k]) : '');
+  q.set('baseSales', a.baseSales === undefined ? '' : String(a.baseSales));
+  q.set('tax', a.amountsIncludeTax ? 'incl' : 'excl');
+  q.set('per', 'year');
+  if (a.preset) q.set('kind', a.preset);
+  q.set('current', p.current);
+  q.set('who', who(a));
+  q.set('endMonth', String(endMonth(a)));
+  q.set('foodKubun', String(p.foodKubun));
+  q.set('eatInKubun', String(p.eatInKubun));
+  q.set('otherKubun', String(p.otherKubun));
+  q.set('invoice', p.invoice ? '1' : '');
+  q.set('specifiedOver', p.specifiedOver ? '1' : '');
+  q.set('tokurei', '');
+  return SITE + '/?' + q.toString() + (hash || '');
+}
+const HUMAN = 'inputsUsed lists every value used (defaulted = values you did not pass that this tool filled in). openInBrowser opens the same numbers on the site (Japanese) so a person can check and change them; show it to the user. ';
+
 export const TOOLS = [
   {
     name: 'compare_tax_methods',
@@ -68,7 +104,7 @@ export const TOOLS = [
       'For a restaurant or food seller in Japan, compare the consumption tax payable under standard taxation (本則課税), simplified taxation (簡易課税) ' +
       'and tax-exempt status (免税) for the taxable period that includes April 1, 2027, when the tax on food is planned to drop from 8% to 1% ' +
       '(the period is prorated by month between 8% and 1%). Returns the cheapest allowed method, the change from today, and the notification to file with its deadline. ' +
-      'Amounts are annual and exclude tax unless amountsIncludeTax is true. Negative tax means a refund. ' + DISCLAIMER,
+      'Amounts are annual and exclude tax unless amountsIncludeTax is true. Negative tax means a refund. ' + HUMAN + DISCLAIMER,
     inputSchema: { type: 'object', properties: BUSINESS, additionalProperties: false },
     run(a) {
       if (blank(a)) return BLANK_ERROR;
@@ -95,6 +131,8 @@ export const TOOLS = [
           'Rounding and the 75% rule of simplified taxation are not included.',
           'The 20%/30% special rules are not included: individuals who became taxable by registering for the invoice system, with base-period sales of 10 million yen or less, may pay 30% of the output tax for 2027 and 2028 (no notification needed). Those who used the 20%/30% rule can file for simplified taxation until the tax return deadline of the next year (for 2027, by March 31, 2028).',
         ],
+        inputsUsed: inputsUsed(a, p),
+        openInBrowser: screenLink(a, p, ''),
         moreFeatures: 'A multi-year plan across all periods of the cut (POST /api/v1/plan) and takeout/eat-in pricing (POST /api/v1/pricing) are also free (no key). See ' + SITE + '/llms.txt',
         source: SOURCE, page: SITE + '/', disclaimer: DISCLAIMER,
       };
@@ -127,7 +165,7 @@ export const TOOLS = [
     title: 'Filing method for a year with food at 8%',
     description:
       'Compare standard taxation, simplified taxation and tax-exempt status for one year with food at the normal 8% rate (before or after the 1% period), ' +
-      'and return the next taxable period that starts after today with the deadline to file a change (the day before it starts). Same inputs as compare_tax_methods. ' + DISCLAIMER,
+      'and return the next taxable period that starts after today with the deadline to file a change (the day before it starts). Same inputs as compare_tax_methods. ' + HUMAN + DISCLAIMER,
     inputSchema: { type: 'object', properties: BUSINESS, additionalProperties: false },
     run(a) {
       if (blank(a)) return BLANK_ERROR;
@@ -148,7 +186,10 @@ export const TOOLS = [
         stayTaxYen: yen(r.stayTax), savingYen: yen(r.saving), shouldSwitch: r.shouldSwitch,
         form: r.form,
         nextTaxablePeriod: { start: np.start, end: np.end, deadlineToChange: np.deadline, monthsAt1Percent: np.cutMonths },
-        notes, page: SITE + '/#year', disclaimer: DISCLAIMER,
+        notes,
+        inputsUsed: inputsUsed(a, p),
+        openInBrowser: screenLink(a, p, '#year'),
+        page: SITE + '/#year', disclaimer: DISCLAIMER,
       };
     },
   },
