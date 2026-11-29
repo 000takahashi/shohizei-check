@@ -59,6 +59,8 @@
         var p = el('p', id === 'v-legal' ? '当サイトは、何も販売しておりません。すべての機能を無料でご提供しています。' : '以前ご案内していた有料パスの機能も、いまはパスなしで、どなたでもお使いいただけます。パスの販売はしておりません。');
         card.insertBefore(p, card.firstChild);
       }
+      // 知らせの1枚だけを残し、パスを戻す・控えなどのほかの枠も隠す
+      Array.prototype.forEach.call(v.querySelectorAll('.doc-card'), function (d) { if (d !== card) d.hidden = true; });
     });
   } else if (S.freeOpen()) {
     var until = S.freeText();
