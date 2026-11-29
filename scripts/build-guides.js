@@ -59,6 +59,7 @@ function shell(o) {
 <html lang="ja">
 <head>
 <meta charset="utf-8">
+<script>/* 計算の画面で選んだ「表示（ライト／ダーク）」を、ほかのページでも同じにする */try{var t=localStorage.getItem('ck-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${esc(o.title)}｜${esc(CFG.name)}</title>
 <meta name="description" content="${esc(o.desc)}">
@@ -66,16 +67,24 @@ function shell(o) {
 <meta property="og:description" content="${esc(o.desc)}">
 <meta property="og:type" content="article">
 <meta property="og:url" content="${url}">
+<meta property="og:image" content="${CFG.site}/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="canonical" href="${url}">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#1d4ed8">
+<script src="/pwa.js" defer></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=IBM+Plex+Mono:wght@500;600&display=swap">
 <link rel="stylesheet" href="/guide/guide.css">
 ${blocks.map(ld).join("\n")}
 </head>
 <body class="g-body">
-<header class="g-head"><a class="g-brand" href="/">${esc(CFG.name)}</a><a class="g-try" href="/">${esc(CFG.cta)}</a></header>
+<header class="g-head"><a class="g-brand" href="/"><span class="mark" aria-hidden="true">${esc(CFG.name.slice(0, 1))}</span><span>${esc(CFG.name)}</span></a><a class="g-try" href="/">${esc(CFG.cta)}</a></header>
 <main class="g-main">
 <nav class="g-crumbs" aria-label="現在の位置">${crumbs.map((c, i) => (i < crumbs.length - 1 ? `<a href="${c.item.replace(CFG.site, "") || "/"}">${esc(c.name)}</a>` : `<span>${esc(c.name)}</span>`)).join("<i>›</i>")}</nav>
 <div class="view doc">
@@ -108,8 +117,22 @@ function css(html) {
 /* 解説ページの枠 */
 body.g-body { display: block; margin: 0; background: var(--bg); color: var(--ink); }
 .g-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; background: var(--paper); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; }
-.g-brand { font-weight: 700; color: var(--ink); text-decoration: none; }
+.g-brand { display: flex; align-items: center; gap: 10px; min-width: 0; font-weight: 700; color: var(--ink); text-decoration: none; white-space: nowrap; }
+.g-brand img { width: 30px; height: 30px; border-radius: 8px; flex: none; }
+.g-brand span { overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 420px) { .g-head { gap: 8px; } .g-try { padding: 8px 12px; font-size: .8rem; } }
 .g-try { flex: none; padding: 8px 14px; border-radius: 999px; background: var(--accent); color: #fff; font-weight: 600; font-size: .88rem; text-decoration: none; }
+/* 2026-11-24 Codex の点検: 暗い表示では明るい色の上の白い字が読みにくいので、上の「試す」ボタンも濃い字にする */
+:root[data-theme="dark"] .g-try { color: #0b1120; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .g-try { color: #0b1120; } }
+/* 落ち着いた計器の見た目（2026-11-25）: トップと同じ黒に近い上の帯と漢字の印 */
+.g-head { background: var(--c-bar); border-bottom-color: var(--c-bar-line); }
+.g-brand { color: #fff; }
+.g-brand .mark { width: 30px; height: 30px; flex: none; display: grid; place-items: center; background: var(--c-ac); color: #fff; border-radius: 4px; font-size: 17px; line-height: 1; }
+.g-try { border-radius: 4px; background: var(--c-ac); color: #fff; }
+:root[data-theme="dark"] .g-try, :root[data-theme="dark"] .g-brand .mark { color: #111; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .g-try, :root:not([data-theme="light"]) .g-brand .mark { color: #111; } }
+.g-main .bk-btn { border-radius: 4px; }
 .g-main { max-width: 780px; margin: 0 auto; padding: 16px 16px 40px; }
 .g-main .view { display: block; }
 .g-crumbs { font-size: .82rem; color: var(--muted); margin: 4px 0 14px; display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }

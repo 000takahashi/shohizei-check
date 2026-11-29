@@ -26,7 +26,7 @@
     out.push([]);
     out.push([r.twoStarts ? 'ご提出いただく届出（課税事業者選択届出書をまだ出していない場合）' : 'ご提出いただく届出', '期限', '適用する課税期間', '変更前', '変更後', '特例']);
     var row = function (f) {
-      return [f.form, f.info ? f.when : f.deadline, per(r.periods[f.index]), f.elect ? '免税事業者（課税事業者を選択）' : LABEL[f.from], LABEL[f.to], f.special ? '飲食料品特例（参考事項の欄に記入）' : ''];
+      return [f.form, f.info ? f.when : f.deadline, per(r.periods[f.index]), f.elect ? '免税事業者（課税事業者を選択）' : LABEL[f.from], LABEL[f.to], f.tokurei ? '2割・3割特例の翌年の特例（申告期限まで）' : f.special ? '飲食料品特例（参考事項の欄に記入）' : ''];
     };
     if (!r.best.filings.length) out.push(['届出は不要です']);
     r.best.filings.forEach(function (f) { out.push(row(f)); });
@@ -37,7 +37,7 @@
       r.ifElected.filings.forEach(function (f) { out.push(row(f)); });
     }
     out.push([]);
-    out.push(['前提：売上と仕入れは毎年同じとし、1%の月と8%の月を月数で按分しております。結果は目安でございます。届出と申告につきましては、税理士または税務署にご確認ください。']);
+    out.push(['前提：売上と仕入れは毎年同じとし、1%の月と8%の月を月数で按分しています。結果は目安です。届出と申告につきましては、税理士または税務署にご確認ください。']);
     return out;
   }
   function csv(r, today) { return K.toCsv(rows(r, today)); }

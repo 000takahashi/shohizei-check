@@ -249,7 +249,7 @@ test('値付けの入力: 数の上限・名前の掃除・空', () => {
 
 // ---- 窓口 ----
 const SECRET = 'test-secret-for-pass-signing';
-const NOW = Date.parse('2026-12-01T03:00:00Z'); // 無料開放（11月30日まで）が終わったあと
+const NOW = Date.parse('2027-01-01T03:00:00Z'); // 無料開放（12月31日まで）が終わったあと
 const req = (path, body, token) => new Request('https://shohizei-check.com' + path, {
   method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) }, body: JSON.stringify(body),
 });
@@ -280,8 +280,8 @@ test('本物のパスなら結果が出る。期限切れ・にせ物は 402', a
   const res = await onPlan({ request: req('/api/v1/plan', SAMPLE, good), env }, { now: NOW });
   assert.equal(res.status, 200);
   const out = await res.json();
-  assert.equal(out.result.saving, 3408000);
-  assert.equal(out.result.today, '2026-12-01');
+  assert.equal(out.result.saving, 2392000); // 1月1日の時点。簡易課税の届出（12月31日まで）が過ぎた後の道で計算する
+  assert.equal(out.result.today, '2027-01-01');
   assert.equal((await onPricing({ request: req('/api/v1/pricing', PRICE_SAMPLE, good), env }, { now: NOW })).status, 200);
   const old = await signPass(SECRET, NOW / 1000 - 10, 'abc');
   assert.equal((await onPlan({ request: req('/api/v1/plan', SAMPLE, old), env }, { now: NOW })).status, 402);
@@ -294,7 +294,7 @@ test('見本は誰でも見られる。ただし見本の数字でしか計算�
   assert.equal(res.status, 200);
   const out = await res.json();
   assert.equal(out.sample, true);
-  assert.equal(out.result.saving, 3408000);
+  assert.equal(out.result.saving, 2392000); // 1月1日の時点。簡易課税の届出（12月31日まで）が過ぎた後の道で計算する
   assert.equal((await onPricing({ request: req('/api/v1/pricing', { sample: true }), env: {} })).status, 200);
 });
 
@@ -307,14 +307,39 @@ test('窓口の守り: POST だけ・大きすぎる本文・空・JSONでない
   assert.equal((await onPlan({ request: req('/api/v1/plan', SAMPLE), env: { PAID_OPEN: '1' } }, { now: NOW })).status, 200);
 });
 
-test('★無料開放: 11月30日（日本時間）の終わりまでは、パスなしで結果が出る。12月1日からは 402', async () => {
+test('★無料開放: 12月31日（日本時間）の終わりまでは、パスなしで結果が出る。1月1日からは 402', async () => {
   const Shop = createRequire(import.meta.url)('../site/shopinfo.js');
   const env = { PASS_SIGNING_SECRET: SECRET };
-  assert.equal(Shop.FREE_UNTIL, '2026-11-30'); // 運営者が決めた期間。勝手に延ばさない
-  const last = Date.parse('2026-11-30T14:59:00Z'); // 日本時間 11月30日 23:59
-  const next = Date.parse('2026-11-30T15:00:00Z'); // 日本時間 12月1日 0:00
+  assert.equal(Shop.FREE_UNTIL, '2026-12-31'); // 運営者が決めた期間。勝手に延ばさない
+  const last = Date.parse('2026-12-31T14:59:00Z'); // 日本時間 12月31日 23:59
+  const next = Date.parse('2026-12-31T15:00:00Z'); // 日本時間 2027年1月1日 0:00
   assert.equal((await onPlan({ request: req('/api/v1/plan', SAMPLE), env }, { now: last })).status, 200);
   assert.equal((await onPricing({ request: req('/api/v1/pricing', PRICE_SAMPLE), env }, { now: last })).status, 200);
   assert.equal((await onPlan({ request: req('/api/v1/plan', SAMPLE), env }, { now: next })).status, 402);
   assert.equal((await onPricing({ request: req('/api/v1/pricing', PRICE_SAMPLE), env }, { now: next })).status, 402);
+});
+
+test('2割・3割特例の個人: 最初の期間から簡易課税にする届出の期限は、その期間の申告期限', () => {
+  const base = { eatIn: 8_000_000, foodSales: 0, otherSales: 0, foodBuy: 0, otherBuy: 1_000_000, baseSales: 9_000_000,
+    eatInKubun: 4, invoice: true, specifiedOver: false, who: 'individual', endMonth: 12, since: 'old', elected: 'yes' };
+  const t = plan(cleanPlan({ ...base, current: 'tokurei', tokurei: true }).input, '2026-11-28');
+  assert.equal(t.best.path[0], 'simple');
+  const f = t.best.filings.find((x) => x.index === 0 && x.to === 'simple');
+  assert.equal(f.deadline, '2028-03-31');
+  assert.equal(f.tokurei, true);
+  assert.equal(f.special, false);
+  assert.ok(t.notes.some((n) => n.includes('令和10年3月31日')));
+  // 期限を過ぎた後（2027年）でも、申告期限までなら道に残る
+  const late = plan(cleanPlan({ ...base, current: 'tokurei', tokurei: true }).input, '2027-06-01');
+  assert.equal(late.best.path[0], 'simple');
+  // 特例を使っていない人は、ふつうの期限（期間が始まる前日）
+  const g = plan(cleanPlan({ ...base, current: 'general' }).input, '2026-11-28');
+  assert.equal(g.best.filings.find((x) => x.index === 0 && x.to === 'simple').deadline, '2026-12-31');
+  // インボイス登録の経緯の欄にチェックがあっても、令和8年分を本則で申告した人は延びない（単年の画面と同じ）
+  const noUse = plan(cleanPlan({ ...base, current: 'general', tokurei: true }).input, '2026-11-28');
+  assert.equal(noUse.best.filings.find((x) => x.index === 0 && x.to === 'simple').deadline, '2026-12-31');
+  assert.equal(noUse.best.filings.find((x) => x.index === 0 && x.to === 'simple').tokurei, undefined);
+  assert.equal(S.steps('general', 'simple', 'individual', 12, false, false).deadline, '2026-12-31');
+  // 法人には当てはめない
+  assert.equal(cleanPlan({ ...base, who: 'corporate', current: 'tokurei', tokurei: true }).input.tokurei, false);
 });

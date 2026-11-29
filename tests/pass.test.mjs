@@ -17,7 +17,7 @@ const stripe = (body, status = 200) => async () => new Response(JSON.stringify(b
 
 test('★売り出しの扉: 販売者の表示は運営者が決めた値。鍵が無い間は売らない', () => {
   // サイトの「運営者情報」に出している物と同じ値。勝手に変えない（変えると特定商取引法の表記が変わる）
-  assert.deepEqual(Shop.OPERATOR, { name: '', tradeName: '輸入利益チェッカー 編集室', contact: 'contact@shohizei-check.com' });
+  assert.deepEqual(Shop.OPERATOR, { name: '', tradeName: 'チェッカー編集室', contact: 'contact@shohizei-check.com' });
   assert.equal(Shop.hasOperator(), true);
   assert.equal(Shop.hasOperator({ contact: '  ' }), false);
   assert.deepEqual(Shop.legalRows({ contact: '' }), []);
@@ -111,7 +111,7 @@ test('受け取る: 値段を変えた後でも、支払い画面を作った時
 
 test('状態: 売り出し中かと値段を返す（鍵は返さない）', async () => {
   const out = await (await onStatus({ request: new Request('https://shohizei-check.com/api/v1/pass/status'), env }, { operator, now })).json();
-  assert.deepEqual(out, { onSale: true, freeUntil: '', plans: Shop.PLANS.map((p) => ({ id: p.id, days: p.days, priceYen: p.yen })) });
+  assert.deepEqual(out, { onSale: true, mail: false, freeUntil: '', plans: Shop.PLANS.map((p) => ({ id: p.id, days: p.days, priceYen: p.yen })) });
   assert.equal((await (await onStatus({ request: new Request('https://shohizei-check.com/api/v1/pass/status'), env: {} })).json()).onSale, false);
 });
 
@@ -170,11 +170,11 @@ test('★無料開放の間は、パスを売らない（無料の物を売ら�
   const free = Date.parse('2026-11-20T03:00:00Z');
   const st = await (await onStatus({ request: new Request('https://shohizei-check.com/api/v1/pass/status'), env }, { operator, now: free })).json();
   assert.equal(st.onSale, false);
-  assert.equal(st.freeUntil, '2026-11-30');
+  assert.equal(st.freeUntil, '2026-12-31');
   const buy = await onCheckout({ request: post('/api/v1/pass/checkout', { plan: D30.id }), env }, { operator, now: free, fetch: stripe({ url: 'https://checkout.stripe.com/c/pay/x' }) });
   assert.equal(buy.status, 503);
   assert.equal((await buy.json()).error, 'free_period');
-  const after = Date.parse('2026-11-30T15:00:00Z');
+  const after = Date.parse('2026-12-31T15:00:00Z');
   assert.equal((await onCheckout({ request: post('/api/v1/pass/checkout', { plan: D30.id }), env }, { operator, now: after, fetch: stripe({ url: 'https://checkout.stripe.com/c/pay/x' }) })).status, 200);
 });
 
