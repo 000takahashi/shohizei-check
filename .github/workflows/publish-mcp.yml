@@ -5,8 +5,6 @@ name: publish-mcp
 on:
   push:
     tags: ['mcp-v*']
-    # 初回の登録だけ、作業ブランチへの push で走らせる（main に入れる時はこの2行を消す）
-    branches: ['claude/project-thread-ikxnwd']
   workflow_dispatch:
 permissions:
   contents: read
