@@ -5,13 +5,15 @@ import { count } from './count.mjs';
 import { maintenanceOn, passThrough, maintenanceResponse } from './maintenance.mjs';
 import { onStatus as passStatus, onCheckout as passCheckout, onClaim as passClaim, onCheck as passCheck, onRecover as passRecover, onSendLink as passSendLink, onClaimLink as passClaimLink } from '../functions/api/pass.mjs';
 import { onPlan, onPricing } from '../functions/api/paid.mjs';
-import { onRequest as mcp } from '../functions/mcp.mjs';
-import { onCompare, onPeriod, onNormalYear } from '../functions/api/open.mjs';
+import { onRequest as mcp, onCard } from '../functions/mcp.mjs';
+import { onCompare, onPeriod, onNormalYear, onWhatIf, onLedger } from '../functions/api/open.mjs';
 
 const ROUTES = {
   // AI 向けの窓口（鍵なし・無料の試算と同じ計算だけ）。中身は functions/_lib/tools.mjs
   '/mcp': mcp,
   '/api/v1/compare': onCompare, '/api/v1/period': onPeriod, '/api/v1/normal-year': onNormalYear,
+  '/api/v1/what-if': onWhatIf, '/api/v1/ledger': onLedger,
+  '/.well-known/mcp.json': onCard, '/.well-known/mcp/server-card.json': onCard, // AI が自動で見つける案内
   '/api/v1/plan': onPlan,       // 有料: 2年間の通しの見通し
   '/api/v1/pricing': onPricing, // 有料: 持ち帰り・店内の値付け
   '/api/v1/pass/status': passStatus, '/api/v1/pass/checkout': passCheckout, '/api/v1/pass/claim': passClaim, '/api/v1/pass/check': passCheck, '/api/v1/pass/recover': passRecover, '/api/v1/pass/send-link': passSendLink, '/api/v1/pass/claim-link': passClaimLink, // 有料パスを買う・受け取る

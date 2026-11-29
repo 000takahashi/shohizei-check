@@ -34,3 +34,67 @@ test('2年前の売上を渡さない時は、リンクでも空欄（画面も�
   assert.equal(new URL(r.openInBrowser).searchParams.get('baseSales'), '');
   assert.ok(r.inputsUsed.defaulted.includes('baseSales'));
 });
+
+// ---- 案の残り（2026-11-30）：リンクを戻す・ここが変わったら・帳簿のCSV・自動で見つける案内 ----
+import B from '../site/bulk.js';
+import { fromScreenLink } from '../functions/_lib/tools.mjs';
+import { onCard } from '../functions/mcp.mjs';
+
+test('答えのリンクを screenLink で戻すと、同じ答えになる（月ごと・税込のリンクも1年分・税抜に直して読む）', () => {
+  for (const name of ['compare_tax_methods', 'compare_normal_year']) {
+    const r = TOOL[name].run({ ...SAMPLE, amountsIncludeTax: true, who: 'corporate', endMonth: 9 });
+    const back = TOOL[name].run({ screenLink: r.openInBrowser });
+    assert.deepEqual(back.methods, r.methods);
+    assert.deepEqual(back.best, r.best);
+    assert.deepEqual(back.fromScreenLink.ignored, []);
+  }
+  const m = fromScreenLink('https://shohizei-check.com/?eatIn=1000000&foodSales=&per=month&tax=excl&tokurei=1');
+  assert.equal(m.args.eatIn, 12000000);
+  assert.equal(m.args.foodSales, undefined);
+  assert.ok(m.ignored.some((x) => x.startsWith('tokurei')));
+  // 渡した欄はリンクより強い
+  const o = TOOL.compare_tax_methods.run({ screenLink: TOOL.compare_tax_methods.run(SAMPLE).openInBrowser, foodSales: 20000000 });
+  assert.equal(o.inputsUsed.foodSales, 20000000);
+  assert.deepEqual(o.fromScreenLink.overriddenByArguments, ['foodSales']);
+  // よそのサイトのリンクは受け取らない
+  assert.equal(TOOL.compare_tax_methods.run({ screenLink: 'https://example.com/?eatIn=1' }).code, 'invalid_link');
+});
+
+test('ここが変わったら：1つの欄だけ動かし、行ごとに同じ計算とリンク', () => {
+  const w = TOOL.what_if_tax_methods.run({ ...SAMPLE, vary: 'foodSales', changePct: [-50, 50] });
+  assert.equal(w.baseValue, 8000000);
+  assert.deepEqual(w.rows.map((r) => r.value), [4000000, 12000000]);
+  for (const row of w.rows) {
+    const one = TOOL.compare_tax_methods.run({ ...SAMPLE, foodSales: row.value });
+    assert.equal(row.bestTaxYen, one.best.taxYen);
+    assert.equal(new URL(row.openInBrowser).searchParams.get('foodSales'), String(row.value));
+  }
+  const v = TOOL.what_if_tax_methods.run({ ...SAMPLE, vary: 'otherBuy', values: '1000000,2000000' });
+  assert.deepEqual(v.rows.map((r) => r.value), [1000000, 2000000]);
+  assert.equal(TOOL.what_if_tax_methods.run({ ...SAMPLE, vary: 'eatIn', values: [1], changePct: [1] }).error, 'invalid_input');
+  assert.equal(TOOL.what_if_tax_methods.run({ ...SAMPLE, vary: 'eatIn', values: Array(16).fill(1) }).error, 'invalid_input');
+});
+
+test('帳簿のCSV：画面の読み方と同じ合計で比べ、リンクで合計を開ける', () => {
+  const c = TOOL.summarize_ledger_csv.run({ csv: B.SAMPLE, preset: 'restaurant' });
+  const res = B.run(B.SAMPLE, { included: 'auto' });
+  assert.deepEqual(c.annualAmounts, B.toForm(res, 'eatIn', 12));
+  assert.equal(c.read.used, 5);
+  assert.equal(c.comparison.best.taxYen, TOOL.compare_tax_methods.run({ preset: 'restaurant', ...B.toForm(res, 'eatIn', 12) }).best.taxYen);
+  assert.equal(new URL(c.openInBrowser).searchParams.get('eatIn'), String(c.annualAmounts.eatIn));
+  assert.equal(TOOL.summarize_ledger_csv.run({ csv: 'a,b\n1,2' }).code, 'no_rows');
+});
+
+test('自動で見つける案内：/.well-known/mcp.json に窓口と道具と姉妹サイト', async () => {
+  const res = await onCard({ request: new Request('https://shohizei-check.com/.well-known/mcp.json') });
+  const card = await res.json();
+  assert.equal(card.transport.url, 'https://shohizei-check.com/mcp');
+  assert.deepEqual(card.tools.map((t) => t.name), Object.keys(TOOL));
+  assert.ok(card.related.some((r) => r.mcp === 'https://menzei-check.com/mcp'));
+  assert.equal(card.authentication.required, false);
+});
+
+test('画面に「AIに渡す」があり、リンクに今の条件を入れる', () => {
+  assert.ok(html.includes('id="btnToAi"'));
+  assert.ok(/btnToAi'\)\.addEventListener[\s\S]{0,400}FIELDS\.forEach/.test(html));
+});

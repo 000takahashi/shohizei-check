@@ -1283,7 +1283,6 @@ footer { max-width: 1440px; margin: 40px auto 0; padding-left: max(20px, env(saf
   .trust { gap: 4px 12px; font-size: .76rem; margin-top: 10px; }
   .page-head .top-actions { width: 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   /* 3つ並べると「数字ごとURLで渡す」がはみ出す。次の行に1つで置く（文言はそのまま） */
-  .page-head .top-actions #btnShareUrl { grid-column: 1 / -1; }
   .doc-card { padding: 16px; }
   .doc .tablewrap table { min-width: 0; }
   .doc .hide-sm { display: none; }
@@ -1619,6 +1618,7 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
       <button type="button" class="action-btn" id="btnResetExample" title="計算例（年商4,000万円の飲食店）に戻す"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg><span class="lbl">計算例</span></button>
       <button type="button" class="action-btn" id="btnClearForm" title="入力の数字をすべて消去し、空欄から入力し直します（この端末に保存された入力内容も消去されます）"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg><span class="lbl">すべてクリア</span></button>
       <button type="button" class="action-btn" id="btnShareUrl" title="売上・仕入れなど、今入れている数字が入ったURLをコピーします。サイトのご紹介には、下の「URLをコピー」をお使いください"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg><span class="lbl">数字ごとURLで渡す</span></button>
+      <button type="button" class="action-btn" id="btnToAi" title="今入れている条件を、AI（ChatGPT や Claude など）に渡す文にしてコピーします。AI はこの条件で計算し直せます"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H8l-4 4z"/><path d="M8 10h8M8 13h5"/></svg><span class="lbl">AIに渡す</span></button>
     </div>
   </div>
 
@@ -2950,6 +2950,21 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
   $('btnClearForm').addEventListener('click', clearForm);
   $('btnClearBanner').addEventListener('click', clearForm);
 
+  // 「AIに渡す」：今の条件のリンクに、AI 向けの一言を添えてコピーする（AI はリンクを screenLink として道具に渡せる）
+  $('btnToAi').addEventListener('click', function () {
+    var v = readForm();
+    var u = new URL(location.href.split('?')[0]);
+    u.hash = '';
+    FIELDS.forEach(function (k) { if (v[k] !== undefined && v[k] !== null) u.searchParams.set(k, v[k]); });
+    var text = '消費税1%チェッカー（https://shohizei-check.com）で、条件を次のリンクのとおりにしました。この条件で計算し直して、結果を教えてください。\n' +
+      u.toString() + '\n' +
+      '（AI の方へ：https://shohizei-check.com/mcp の compare_tax_methods などに、このリンクを screenLink としてそのまま渡せます。鍵は要りません。）';
+    var lbl = $('btnToAi').querySelector('.lbl'), orig = lbl.textContent;
+    function flash(msg) { lbl.textContent = msg; setTimeout(function () { lbl.textContent = orig; }, 2200); }
+    function fallback() { try { history.replaceState(null, '', u.toString()); } catch (e) {} flash('アドレス欄のURLをAIに貼ってください'); }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(function () { flash('AIに渡す文をコピーしました'); }, fallback);
+    else fallback();
+  });
   $('btnShareUrl').addEventListener('click', function () {
     var v = readForm();
     var u = new URL(location.href.split('?')[0]);
