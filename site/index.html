@@ -1394,6 +1394,14 @@ footer p { margin: 0 0 6px; max-width: 110ch; }
 .howto-link { margin: 12px 0 0; font-size: .92rem; }
 .howto-link a { color: var(--accent); font-weight: 700; }
 .free-note { margin: 10px 0 0; padding: 8px 12px; border-radius: var(--radius-sm); background: var(--accent-soft); color: var(--accent); font-weight: 700; font-size: .92rem; line-height: 1.6; }
+.free-note[hidden] { display: none; }
+.free-note.fn-box { display: grid; gap: 8px; }
+.fn-box p { margin: 0; }
+.fn-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.fn-btn { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 14px; border: 1.5px solid var(--accent); border-radius: 999px; background: var(--paper, #fff); color: var(--accent); text-decoration: none; font-weight: 700; line-height: 1.4; }
+.fn-btn:hover { background: var(--accent); color: #fff; }
+.fn-note { font-weight: 400; font-size: .86rem; color: var(--ink, inherit); }
+.fn-note a { color: var(--accent); font-weight: 700; }
 .nav-paid { display: inline-block; max-width: 100%; margin-left: 6px; font-size: .68rem; font-weight: 700; padding: 1px 6px; border-radius: 999px; background: var(--soft); color: var(--accent); vertical-align: middle; letter-spacing: 0; white-space: normal; }
 .plan-cta { display: grid; gap: 2px; margin: 14px 0; padding: 12px 16px; border: 1px dashed var(--accent); border-radius: var(--radius-sm); text-decoration: none; color: inherit; }
 .plan-cta:hover { background: var(--accent-soft); }
@@ -1611,8 +1619,27 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
       </ul>
       <p class="howto-link"><a href="#guide" data-view="guide">はじめての方へ：使い方のご案内</a></p>
       <script src="shopinfo.js"></script>
-      <p class="free-note" id="homeFree" hidden></p>
-      <script>/* 無料の期間の知らせは、最初の表示の前に入れる（後から差し込むと下の欄が押し下がって画面がガタつく） */(function () { var S = window.ShopInfo, e = document.getElementById('homeFree'); if (S && S.freeOpen && S.freeOpen() && e) { e.textContent = S.freeText() + 'まで、「2年間の通しの見通し」と「持ち帰りの値付け」も無料でお使いいただけます。ご登録もお支払いも不要です。'; e.hidden = false; } })();</script>
+      <div class="free-note fn-box" id="homeFree" hidden></div>
+      <script>/* トップの案内（有料の機能へ1押しで行けるボタンと、無料の期間の後の値段）。最初の表示の前に入れる（後から差し込むと下の欄が押し下がって画面がガタつく）。
+   無料の期間は誰にでも出す。期間の後は、パスを持たない方にだけ出す（販売者の表示が無い間は出さない）。値段は shopinfo.js の PLANS だけ。 */(function () {
+  var S = window.ShopInfo, box = document.getElementById('homeFree'); if (!S || !box) return;
+  var items = [['2年間の通しの見通し', '#plan'], ['持ち帰りの値付け', '#price']];
+  var free = !!(S.freeOpen && S.freeOpen()), tok = '';
+  try { tok = localStorage.getItem('shohizei_pass') || ''; } catch (e) {}
+  var m = /^v1\.(\d{1,12})\./.exec(tok), hasPass = !!m && Number(m[1]) * 1000 > Date.now();
+  if (!free && (!S.hasOperator() || hasPass)) return;
+  function el(tag, text, cls) { var e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; }
+  var price = S.PLANS.map(function (p) { return p.days + '日間 ' + p.yen.toLocaleString('ja-JP') + '円'; }).join('・'), next = '';
+  if (free) { var d = new Date(Date.parse(S.FREE_UNTIL + 'T00:00:00Z') + 86400000); next = (d.getUTCMonth() + 1) + '月' + d.getUTCDate() + '日'; }
+  box.appendChild(el('p', free ? S.freeText() + 'まで、有料の機能も無料でお使いいただけます。ご登録もお支払いも不要です。' : '有料パスで、次の機能をお使いいただけます。', 'fn-lead'));
+  var acts = el('div', '', 'fn-acts');
+  items.forEach(function (it) { var a = el('a', it[0], 'fn-btn'); a.href = it[1]; acts.appendChild(a); });
+  box.appendChild(acts);
+  var note = el('p', (free ? next + 'からは、' : '') + '有料パス（' + price + '、税込・自動更新なし）でご利用いただけます。', 'fn-note');
+  var more = el('a', '有料パスのご案内'); more.href = '#pass';
+  note.appendChild(document.createTextNode(' ')); note.appendChild(more);
+  box.appendChild(note); box.hidden = false;
+})();</script>
       <p class="howto-link"><a href="/guide/nennai/">年内に決めておくこと：簡易課税の届出は、個人の方は12月31日までです</a></p>
     </div>
     <div class="top-actions">
