@@ -1566,6 +1566,7 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
     </div>
   </div>
 </header>
+  <div class="basis-strip" id="basisStrip" hidden></div>
 
 <div class="shell">
   <nav class="sidenav" id="sidenav" aria-label="機能の切り替え">
@@ -1615,12 +1616,6 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
       <script>/* 無料の期間の知らせは、最初の表示の前に入れる（後から差し込むと下の欄が押し下がって画面がガタつく） */(function () { var S = window.ShopInfo, e = document.getElementById('homeFree'); if (S && S.allFree && S.allFree() && e) { e.textContent = 'すべての機能を、無料でお使いいただけます。ご登録もお支払いも不要です。'; e.hidden = false; } else if (S && S.freeOpen && S.freeOpen() && e) { e.textContent = S.freeText() + 'まで、「2年間の通しの見通し」と「持ち帰りの値付け」も無料でお使いいただけます。ご登録もお支払いも不要です。'; e.hidden = false; } })();</script>
       <p class="howto-link"><a href="/guide/nennai/">年内に決めておくこと：簡易課税の届出は、個人の方は12月31日までです</a></p>
     </div>
-    <div class="top-actions">
-      <button type="button" class="action-btn" id="btnResetExample" title="計算例（年商4,000万円の飲食店）に戻す"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg><span class="lbl">計算例</span></button>
-      <button type="button" class="action-btn" id="btnClearForm" title="入力の数字をすべて消去し、空欄から入力し直します（この端末に保存された入力内容も消去されます）"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg><span class="lbl">すべてクリア</span></button>
-      <button type="button" class="action-btn" id="btnShareUrl" title="売上・仕入れなど、今入れている数字が入ったURLをコピーします。サイトのご紹介には、下の「URLをコピー」をお使いください"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg><span class="lbl">数字ごとURLで渡す</span></button>
-      <button type="button" class="action-btn" id="btnToAi" title="今入れている条件を、AI（ChatGPT や Claude など）に渡す文にしてコピーします。AI はこの条件で計算し直せます"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H8l-4 4z"/><path d="M8 10h8M8 13h5"/></svg><span class="lbl">AIに渡す</span></button>
-    </div>
   </div>
 
   <div class="example-banner" id="exampleNote" hidden>
@@ -1650,6 +1645,10 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
         <div class="seg-switch mode-switch" role="group" aria-label="入れる欄の多さ">
           <button type="button" class="seg-btn active" id="modeSimpleBtn" aria-pressed="true">かんたん（3つ）</button>
           <button type="button" class="seg-btn" id="modeFullBtn" aria-pressed="false">くわしく</button>
+        </div>
+        <div class="form-actions">
+          <button type="button" class="action-btn" id="btnResetExample" title="計算例（年商4,000万円の飲食店）に戻す"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg><span class="lbl">計算例</span></button>
+          <button type="button" class="action-btn" id="btnClearForm" title="入力の数字をすべて消去し、空欄から入力し直します（この端末に保存された入力内容も消去されます）"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg><span class="lbl">すべてクリア</span></button>
         </div>
       </div>
       <!-- 1. 事業 -->
@@ -1863,9 +1862,17 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
       </details>
 
       <button type="button" class="jump" id="toInput">↑ 入力欄に戻る</button>
-      <div class="bk-actions sheet-print"><button type="button" class="bk-btn" data-print="brief">結果だけ印刷する</button><button type="button" class="bk-btn" data-print="full">くわしく印刷する（入力と内訳まで）</button></div>
+      <div class="give no-print" id="give">
+        <p class="give-h">この結果を渡す</p>
+        <div class="give-btns">
+          <button type="button" class="action-btn primary" id="btnToAi" title="今入れている条件を、AI（ChatGPT や Claude など）に渡す文にしてコピーします。AI はこの条件で計算し直せます"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H8l-4 4z"/><path d="M8 10h8M8 13h5"/></svg><span class="lbl">AIに渡す</span></button>
+          <button type="button" class="action-btn" id="btnShareUrl" title="売上・仕入れなど、今入れている数字が入ったURLをコピーします。サイトのご紹介には、下の「URLをコピー」をお使いください"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg><span class="lbl">数字ごとURLで渡す</span></button>
+        </div>
+        <div class="bk-actions sheet-print"><button type="button" class="bk-btn" data-print="brief">結果だけ印刷する</button><button type="button" class="bk-btn" data-print="full">くわしく印刷する（入力と内訳まで）</button></div>
+      </div>
       <p class="bk-hint sheet-print no-print">税理士の先生へのご相談には、くわしい方が便利です。</p>
       <p class="disclaimer">結果は目安です。国と地方を合わせた税率で計算しており、端数処理・75%ルール・8%のまま残る取引は含めていません。インボイスの2割・3割特例は、個人で条件に当てはまるとチェックした時だけ比べます。届出と申告につきましては、税理士または<a href="https://www.nta.go.jp/" target="_blank" rel="noopener">税務署</a>に確認してください。</p>
+      <p class="basis-line" id="basisLine" hidden></p>
     </aside>
   </div>
 
@@ -3245,5 +3252,24 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
 }
 </script>
 <!-- seo:jsonld:end -->
+<script>/* 根拠の版を、答えの下とスマホの帯の下にも出す（2026-12-02）。上の帯の文字をそのまま写すだけ */(function () {
+  var m = document.querySelector('.appbar-meta'), L = document.getElementById('basisLine'), S = document.getElementById('basisStrip');
+  if (!m || !L || !S) return;
+  function parts() {
+    return [].map.call(m.querySelectorAll('.meta-item'), function (e) {
+      var b = e.querySelector('b'), v = b ? b.textContent.trim() : '', k = e.textContent.replace(v, '').replace(/\s+/g, ' ').trim();
+      return (!v || v === '—') ? '' : k + ' ' + v;
+    }).filter(Boolean);
+  }
+  function sync() {
+    var p = parts();
+    L.hidden = S.hidden = !p.length;
+    L.textContent = p.length ? '根拠：' + p.join('・') : '';
+    S.textContent = '';
+    p.forEach(function (t) { var d = document.createElement('span'); d.textContent = t; S.appendChild(d); });
+  }
+  sync();
+  new MutationObserver(sync).observe(m, { subtree: true, childList: true, characterData: true });
+})();</script>
 </body>
 </html>
