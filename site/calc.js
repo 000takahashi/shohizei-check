@@ -138,8 +138,17 @@
     // 今（8%）の1年は2割特例、比べる課税期間（令和9年分）は8%の月も1%の月も3割特例
     const now = compute(Object.assign({}, p, { foodRate: RATE.foodNow, tokureiRate: TOKUREI.now }));
     const nowMix = compute(Object.assign({}, p, { foodRate: RATE.foodNow, tokureiRate: TOKUREI.cut }));
-    const cut = compute(Object.assign({}, p, { foodRate: RATE.foodCut, tokureiRate: TOKUREI.cut }));
+    // 1%になった時、仕入れ先が食材の値段をどれだけ下げるか（p.foodPass、0〜1、省略時 1）。
+    // 1 ＝ 税抜の値段はそのまま（税込は 1.08 → 1.01 に下がる）。0 ＝ 税込の値段が今と同じ（税抜は上がる）。
+    const pass = p.foodPass === undefined || p.foodPass === "" ? 1 : Math.min(1, Math.max(0, Number(p.foodPass)));
+    const foodBuyNow = num(p.foodBuy);
+    const foodBuyCut = foodBuyNow * (1 + RATE.foodNow - (RATE.foodNow - RATE.foodCut) * pass) / (1 + RATE.foodCut);
+    const cut = compute(Object.assign({}, p, { foodBuy: foodBuyCut, foodRate: RATE.foodCut, tokureiRate: TOKUREI.cut }));
     const share = p.share === undefined ? 1 : Math.min(1, Math.max(0, Number(p.share) || 0));
+    // 食材に払うお金（税込）の増減。この期間のうち1%の月の分だけ（マイナスは安くなる）
+    const foodCostChange = share * (foodBuyCut * (1 + RATE.foodCut) - foodBuyNow * (1 + RATE.foodNow));
+    // 持ち帰りなどの売上（税込）の増減。税抜の値段はそのまま＝1%分を値下げする前提（この期間）
+    const foodSalesCashChange = share * num(p.foodSales) * (RATE.foodCut - RATE.foodNow);
     const keys = cut.options.map((o) => o.key);
     const input = p.current && keys.includes(p.current) ? p.current : "general";
     const pick = (r, k) => r.options.find((o) => o.key === k);
@@ -165,6 +174,13 @@
       bestTax: best.tax,          // 比べる課税期間に一番少ない方式
       bestKey: best.key,
       changeIfStay: stayTax - nowTax,
+      foodPass: pass,
+      foodBuyCut,                 // 1%の時の食材の仕入れ（税抜・1年分）
+      foodCostChange,             // 食材に払うお金（税込）の増減（この期間）
+      foodSalesCashChange,        // 持ち帰りなどの売上（税込）の増減（この期間）
+      // 手元に残るお金の増減（今と比べて）。店内の値段・持ち帰りの税抜の値段・ほかの経費・売れる量は今と同じと仮定
+      handIfStay: foodSalesCashChange - (stayTax - nowTax) - foodCostChange,
+      handIfBest: foodSalesCashChange - (best.tax - nowTax) - foodCostChange,
       saveBySwitch: stayTax - best.tax,
       shouldSwitch: best.key !== current && stayTax - best.tax >= 1,
       notes: (currentAllowed ? [] : [input === "exempt"

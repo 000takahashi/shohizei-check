@@ -1511,6 +1511,15 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
 .guide-acc .acc-body .tablewrap{margin:0 0 12px}
 @media (prefers-reduced-motion:reduce){.doc-card.guide-acc summary::after{transition:none}}
 @media print{.guide-acc details>*:not(summary){display:block}}
+/* 食材の仕入れ値が下がらなかったら（2026-12-02） */
+.pass-box .seg-switch { margin: 0 0 10px; flex-wrap: wrap; }
+.pass-box table { width: 100%; border-collapse: collapse; font-size: .88rem; }
+.pass-box td { padding: 5px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+.pass-box td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; padding-left: 10px; }
+.pass-box tr.total td { font-weight: 700; border-bottom: 2px solid var(--ink); }
+.pass-box td.num.minus { color: var(--bad); }
+.pass-box td.num.plus { color: var(--good); }
+.sheet.blank .pass-box { display: none !important; }
 /* ==========================================================================
    消費税1%チェッカー — 業務SaaS風 UIリニューアル (redesign.css)
    v3: グリッド端の完全一致 / ページヘッダー全幅整列 / サイドバー切れ解消 / 空白解消

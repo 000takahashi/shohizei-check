@@ -200,3 +200,40 @@ test("今の納税（令和8年分）は、令和9年分に3割特例の対象�
   const ok = S.compare({ ...p, specifiedOver: false });
   close(ok.nowTax, 320_000);
 });
+
+// 食材の仕入れ値が下がらなかったら（2026-12-02）
+// 1%分の値下げがされない時に、手元に残るお金がどう変わるかを試せるようにした
+test('仕入れ値の下がり方：省略時は今までと同じ（1%分すべて下がる）', () => {
+  const b = { eatIn: 36e6, foodSales: 4e6, foodBuy: 12e6, otherBuy: 9e6, baseSales: 38e6, current: 'general', foodKubun: 3, eatInKubun: 4, otherKubun: 4 };
+  const a = S.compare(b), one = S.compare({ ...b, foodPass: 1 });
+  assert.equal(Math.round(a.stayTax), Math.round(one.stayTax));
+  assert.equal(Math.round(one.foodBuyCut), 12e6);
+  // すべて下がれば、本則課税で増える納税は、安くなった食材と持ち帰りの値下げで差し引きゼロ
+  assert.equal(Math.round(one.handIfStay), 0);
+});
+
+test('仕入れ値が下がらないと、本則課税の飲食店は食材の仕入れの約7%分の手元のお金が減る', () => {
+  const b = { eatIn: 36e6, foodSales: 4e6, foodBuy: 12e6, otherBuy: 9e6, baseSales: 38e6, current: 'general', foodKubun: 3, eatInKubun: 4, otherKubun: 4, foodPass: 0 };
+  const c = S.compare(b);
+  assert.equal(Math.round(c.foodCostChange), 0);               // 税込は今と同じ
+  assert.equal(Math.round(c.foodBuyCut * 1.01), 12e6 * 1.08); // 税抜は上がる
+  // 減るのは食材の仕入れ1,200万円の約7%（目安で約83万円）
+  assert.ok(c.handIfStay < -800000 && c.handIfStay > -850000, String(c.handIfStay));
+  const half = S.compare({ ...b, foodPass: 0.5 });
+  assert.ok(half.handIfStay < 0 && half.handIfStay > c.handIfStay);
+});
+
+test('簡易課税は仕入れ値で納税が変わらない（下がった分だけ手元に残る）', () => {
+  const b = { eatIn: 36e6, foodSales: 4e6, foodBuy: 12e6, otherBuy: 9e6, baseSales: 38e6, current: 'simple', foodKubun: 3, eatInKubun: 4, otherKubun: 4 };
+  const one = S.compare({ ...b, foodPass: 1 }), zero = S.compare({ ...b, foodPass: 0 });
+  assert.equal(Math.round(one.stayTax), Math.round(zero.stayTax));
+  assert.equal(Math.round(one.handIfStay - zero.handIfStay), 840000);
+});
+
+test('1%の月が一部の期間は、食材と売上の増減もその月の分だけ', () => {
+  const b = { eatIn: 36e6, foodSales: 4e6, foodBuy: 12e6, otherBuy: 9e6, current: 'general', foodPass: 1, share: 9 / 12 };
+  const c = S.compare(b);
+  assert.equal(Math.round(c.foodCostChange), -630000);
+  assert.equal(Math.round(c.foodSalesCashChange), -210000);
+  assert.equal(Math.round(c.handIfStay), 0);
+});

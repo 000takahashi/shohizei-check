@@ -1541,6 +1541,15 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
 .guide-acc .acc-body .tablewrap{margin:0 0 12px}
 @media (prefers-reduced-motion:reduce){.doc-card.guide-acc summary::after{transition:none}}
 @media print{.guide-acc details>*:not(summary){display:block}}
+/* 食材の仕入れ値が下がらなかったら（2026-12-02） */
+.pass-box .seg-switch { margin: 0 0 10px; flex-wrap: wrap; }
+.pass-box table { width: 100%; border-collapse: collapse; font-size: .88rem; }
+.pass-box td { padding: 5px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+.pass-box td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; padding-left: 10px; }
+.pass-box tr.total td { font-weight: 700; border-bottom: 2px solid var(--ink); }
+.pass-box td.num.minus { color: var(--bad); }
+.pass-box td.num.plus { color: var(--good); }
+.sheet.blank .pass-box { display: none !important; }
 </style>
 <link rel="stylesheet" href="csvkit.css">
 <link rel="stylesheet" href="print.css">
@@ -1794,6 +1803,7 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
         </details>
       </fieldset>
 
+      <input type="hidden" id="foodPass" value="1">
       <div class="assume" id="assume">
         <p><b>ほかの欄は、次の値で計算しています。</b><span id="assumeText"></span></p>
         <button type="button" class="mini-btn" id="assumeEdit">くわしく直す</button>
@@ -1848,6 +1858,17 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
           <span class="v" id="sStay">—</span>
           <span class="sub-k" id="sStaySub">—</span>
         </div>
+      </div>
+
+      <div class="cost-bar-wrap pass-box" id="passBox" hidden>
+        <div class="cost-bar-head"><span>食材の仕入れ値が下がらなかったら</span></div>
+        <div class="seg-switch" role="group" aria-label="1%になった時の食材の仕入れ値">
+          <button type="button" class="seg-btn" data-pass="1">1%分下がる</button>
+          <button type="button" class="seg-btn" data-pass="0.5">半分だけ</button>
+          <button type="button" class="seg-btn" data-pass="0">下がらない</button>
+        </div>
+        <table id="passLines"></table>
+        <p class="opt-note" id="passNote"></p>
       </div>
 
       <div class="todo" id="todo"></div>
@@ -2485,13 +2506,13 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
   var MONEY = ['baseSales', 'eatIn', 'foodSales', 'otherSales', 'foodBuy', 'otherBuy'];
   var FLOWS = ['eatIn', 'foodSales', 'otherSales', 'foodBuy', 'otherBuy']; // 1か月で入れられる金額
   var CHECKS = ['invoice', 'specifiedOver', 'tokurei'];
-  var FIELDS = MONEY.concat(['kind', 'current', 'who', 'endMonth', 'per', 'tax', 'foodKubun', 'eatInKubun', 'otherKubun']).concat(CHECKS);
+  var FIELDS = MONEY.concat(['kind', 'current', 'who', 'endMonth', 'per', 'tax', 'foodKubun', 'eatInKubun', 'otherKubun', 'foodPass']).concat(CHECKS);
   // 税込で入れた時に割る数（食料品は今の8%で割る）
   var TAXR = { eatIn: 1.10, foodSales: 1.08, otherSales: 1.10, foodBuy: 1.08, otherBuy: 1.10 };
   var EXAMPLE = {
     kind: 'restaurant', current: 'general', who: 'individual', endMonth: '3', per: 'year', tax: 'excl',
     baseSales: 38000000, eatIn: 36000000, foodSales: 4000000, otherSales: 0, foodBuy: 12000000, otherBuy: 9000000,
-    foodKubun: '3', eatInKubun: '4', otherKubun: '4'
+    foodKubun: '3', eatInKubun: '4', otherKubun: '4', foodPass: '1'
   };
 
   var man = function (n) {
@@ -2649,6 +2670,43 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
     });
   }
 
+  // 1%になった時、食材の仕入れ値がどれだけ下がるか（1・0.5・0。ほかの値は 1）
+  function passVal(x) { return x === '0' || x === '0.5' ? Number(x) : 1; }
+  var signMan = function (n) { return Math.round(n) === 0 ? '0円' : (n > 0 ? '+' : '−') + man(Math.abs(n)); };
+  function renderPass(c, cargs, vals) {
+    var box = $('passBox');
+    box.hidden = !(vals.foodBuy > 0);
+    if (box.hidden) return;
+    document.querySelectorAll('[data-pass]').forEach(function (b) {
+      var on = Number(b.dataset.pass) === c.foodPass;
+      b.classList.toggle('active', on); b.setAttribute('aria-pressed', String(on));
+    });
+    var tb = $('passLines'); tb.textContent = '';
+    function line(label, n, cls, good) {
+      var tr = document.createElement('tr'); if (cls) tr.className = cls;
+      var a = document.createElement('td'); a.textContent = label;
+      var b = document.createElement('td'); b.className = 'num' + (Math.round(n) === 0 ? '' : (good ? n > 0 : n < 0) ? ' plus' : ' minus');
+      b.textContent = signMan(n);
+      tr.appendChild(a); tr.appendChild(b); tb.appendChild(tr);
+    }
+    var who = c.current === 'tokurei' ? '3割特例' : LABEL[c.current];
+    line('納める消費税（' + who + 'のまま）', c.changeIfStay, '', false);
+    line('食材に払うお金（税込）', c.foodCostChange, '', false);
+    if (vals.foodSales > 0) line('持ち帰りなどの売上（税込・1%分値下げ）', c.foodSalesCashChange, '', true);
+    line('手元に残るお金', c.handIfStay, 'total', true);
+    var worst = c.foodPass === 0 ? c : S.compare(Object.assign({}, cargs, { foodPass: 0 }));
+    var lost = -worst.handIfStay;
+    var head = 'この期間を今の1年と比べた増減です。店内の値段・ほかの経費・売れる量は今と同じとしています。';
+    var up = c.changeIfStay > 0;
+    var tail = lost > 0 ? '値下げされなければ、手元に残るお金はこの期間に約' + man(lost) + '減ります。' : '';
+    var body = c.foodPass === 1
+      ? (up ? '仕入れ先が1%分を値下げすれば、増える納税は安くなった食材でほぼ埋まります。' : '仕入れ先が1%分を値下げすれば、安くなった分が手元に残ります。') + tail
+      : (up ? '仕入れ先が値下げしないと、増えた納税を食材の値下がりで取り戻せません。' : '仕入れ先が値下げしないと、食材の値下がりの分が手元に残りません。') + (c.handIfStay < 0 ? '手元に残るお金は、この期間に約' + man(-c.handIfStay) + '減ります。' : '');
+    var simpleNote = c.current === 'simple' ? '簡易課税は、仕入れの額で納税が変わりません。' : '';
+    var gen = c.current === 'general' ? '本則課税は、食材の消費税を売上の消費税から差し引いて納めます。1%になると差し引ける額が減るので、メニューの値段がそのままなら納税は増えます。' : '';
+    $('passNote').textContent = head + body + simpleNote + gen;
+  }
+
   function render() {
     // 計算のたびに、つまみ・グラフ（sens.js）へ知らせる（この render が終わった後に）
     window.ShohizeiLast = null;
@@ -2700,7 +2758,7 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
       foodBuy: vals.foodBuy, otherBuy: vals.otherBuy, baseSales: vals.baseSales, current: current,
       foodKubun: Number(v.foodKubun), eatInKubun: Number(v.eatInKubun), otherKubun: Number(v.otherKubun),
       invoice: v.invoice === '1' || tokureiOn, specifiedOver: v.specifiedOver === '1', share: share,
-      tokurei: tokureiOn
+      tokurei: tokureiOn, foodPass: passVal(v.foodPass)
     };
     var c = S.compare(cargs);
     window.ShohizeiLast = { args: cargs, months: months, per: state.per, tax: state.tax };
@@ -2772,6 +2830,8 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
       + '1%が丸1年続く期間であれば、' + LABEL[fullBest] + 'が最も少なく、' + taxText(c.full.bestTax) + 'です。';
     $('kpiBestK').textContent = 'この期間の納税（1%は' + months + 'か月）';
     $('barsHead').textContent = '方式ごとの納税（' + slash(st.period.start) + '〜' + slash(st.period.end) + '）';
+
+    renderPass(c, cargs, vals);
 
     // 届出
     var t = $('todo'); t.textContent = '';
@@ -2930,6 +2990,9 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
   $('form').addEventListener('input', function () { $('exampleNote').hidden = true; $('sharedNote').hidden = true; holdSave = false; render(); syncKindButtons(); });
   $('form').addEventListener('change', function () { render(); syncKindButtons(); });
   $('form').addEventListener('submit', function (e) { e.preventDefault(); });
+  document.querySelectorAll('[data-pass]').forEach(function (b) {
+    b.addEventListener('click', function () { $('foodPass').value = b.dataset.pass; $('exampleNote').hidden = true; $('sharedNote').hidden = true; holdSave = false; render(); });
+  });
   syncKindButtons();
 
   // 上の「例」の行のボタン：計算例を入れて、結果の欄まで送る
