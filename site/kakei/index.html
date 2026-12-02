@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<script>/* 計算の画面で選んだ「表示（ライト／ダーク）」を、ほかのページでも同じにする */try{var t=localStorage.getItem('ck-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>家計の消費税チェッカー｜1年にいくら払っているか・食料品1%でいくら変わるか｜消費税1%チェッカー</title>
+<meta name="description" content="毎月の買い物の額を入れるだけで、ご家庭が1年に払っている消費税と、食料品の消費税が8%から1%になった時に変わる額を計算します。値段が下がらなかった時の差も出します。入力は保存しません。">
+<meta property="og:title" content="家計の消費税チェッカー｜1年にいくら払っているか・食料品1%でいくら変わるか">
+<meta property="og:description" content="毎月の買い物の額から、1年に払っている消費税と、食料品1%で変わる額を計算します。">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://shohizei-check.com/kakei/">
+<meta property="og:image" content="https://shohizei-check.com/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://shohizei-check.com/kakei/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#1d4ed8">
+<script src="/pwa.js" defer></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=IBM+Plex+Mono:wght@500;600&display=swap">
+<link rel="stylesheet" href="/guide/guide.css">
+<style>
+.kk-form { display: grid; gap: 14px; }
+.kk-row { display: grid; gap: 6px; }
+.kk-row label { font-weight: 700; }
+.kk-row .hint { margin: 0; color: var(--muted); font-size: .88rem; }
+.kk-in { display: flex; align-items: center; gap: 8px; }
+.kk-in input { width: 100%; max-width: 220px; min-height: 44px; padding: 8px 10px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--field); color: var(--ink); font-family: var(--font-num); font-size: 1rem; text-align: right; }
+.kk-row.err input { border-color: var(--bad); }
+.kk-pass { display: grid; gap: 6px; }
+.kk-pass input[type="range"] { width: 100%; max-width: 360px; accent-color: var(--accent); }
+.kk-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.kk-btn { min-height: 40px; padding: 6px 14px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--paper); color: var(--ink); font: inherit; cursor: pointer; }
+.kk-big { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); margin: 4px 0 12px; }
+.kk-cell { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 12px; background: var(--paper-subtle); }
+.kk-cell span { display: block; color: var(--muted); font-size: .85rem; }
+.kk-cell b { display: block; font-family: var(--font-num); font-size: 1.45rem; margin-top: 2px; }
+.kk-cell b.good { color: var(--good); }
+.kk-cell small { display: block; color: var(--muted); font-size: .82rem; margin-top: 2px; }
+.kk-note { color: var(--muted); font-size: .88rem; }
+</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"家計の消費税チェッカー","url":"https://shohizei-check.com/kakei/","applicationCategory":"FinanceApplication","operatingSystem":"Any","inLanguage":"ja","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"JPY"},"publisher":{"@type":"Organization","name":"チェッカー編集室"}}</script>
+<script src="/kakei/kakei.js"></script>
+</head>
+<body class="g-body">
+<header class="g-head"><a class="g-brand" href="/"><span class="mark" aria-hidden="true">消</span><span>消費税1%チェッカー</span></a><a class="g-try" href="/">お店の申告方式を試算する</a></header>
+<main class="g-main">
+<nav class="g-crumbs" aria-label="現在の位置"><a href="/">消費税1%チェッカー</a><i>›</i><span>家計の消費税</span></nav>
+<div class="view doc">
+<div class="page-head"><div class="page-head-text"><p class="kicker">ご家庭向け・無料</p><h1 class="page-title">家計の消費税チェッカー</h1><p class="lead">毎月の支払いの額を入れると、ご家庭が<b>1年に払っている消費税</b>と、食料品の消費税が<b>8%から1%</b>になった時に変わる額を出します。数字はこの画面の中だけで計算し、どこにも送らず、保存もしません。</p></div></div>
+
+<section class="doc-card">
+<h2>1か月の支払い（税込み）</h2>
+<form class="kk-form" id="kkForm" novalidate>
+<div class="kk-row" data-f="food"><label for="kk-food">食料品・飲み物の買い物</label><p class="hint">スーパー・コンビニ・持ち帰り・出前など（いまは8%）。お酒は入れません。</p><div class="kk-in"><input id="kk-food" name="food" inputmode="numeric" autocomplete="off" placeholder="0"><span>円</span></div></div>
+<div class="kk-row" data-f="out"><label for="kk-out">外食・お酒</label><p class="hint">お店の中で食べる分と、お酒（10%のまま）。</p><div class="kk-in"><input id="kk-out" name="out" inputmode="numeric" autocomplete="off" placeholder="0"><span>円</span></div></div>
+<div class="kk-row" data-f="other"><label for="kk-other">そのほかの買い物・サービス</label><p class="hint">日用品・服・電気・ガス・水道・携帯・交通・習い事など（10%のまま）。</p><div class="kk-in"><input id="kk-other" name="other" inputmode="numeric" autocomplete="off" placeholder="0"><span>円</span></div></div>
+<div class="kk-row" data-f="nontax"><label for="kk-nontax">消費税のかからない支払い（任意）</label><p class="hint">住まいの家賃・保険がきく医療費・学校の授業料・保険料など。支出に占める割合を出すためだけに使います。</p><div class="kk-in"><input id="kk-nontax" name="nontax" inputmode="numeric" autocomplete="off" placeholder="0"><span>円</span></div></div>
+<div class="kk-row" data-f="income"><label for="kk-income">1年の手取り（任意）</label><p class="hint">入れると、手取りの何%を消費税で払っているかを出します。</p><div class="kk-in"><input id="kk-income" name="income" inputmode="numeric" autocomplete="off" placeholder="0"><span>円</span></div></div>
+<div class="kk-row kk-pass" data-f="pass"><label for="kk-pass">1%になった時、食料品の値段はどこまで下がるか</label><p class="hint">税率の差のとおりに下がるとは限りません。お店が値段を据え置くと、家計の支払いは減りません。</p><input type="range" id="kk-pass" name="pass" min="0" max="100" step="10" value="100"><p><b id="kk-passv">100%</b>（100%＝税率の差のとおり下がる、0%＝まったく下がらない）</p></div>
+<div class="kk-actions"><button type="button" class="kk-btn" id="kkExample">例の数字を入れる</button><button type="button" class="kk-btn" id="kkClear">すべて消す</button></div>
+</form>
+</section>
+
+<section class="doc-card" id="kkResult" aria-live="polite">
+<h2>結果</h2>
+<p id="kkEmpty">上の欄に、1か月の支払いを入れてください。</p>
+<div id="kkOut" hidden>
+<div class="kk-big">
+<div class="kk-cell"><span>いま1年に払っている消費税</span><b id="r-now">0円</b><small id="r-nowm"></small></div>
+<div class="kk-cell"><span>食料品が1%の時の消費税（1年）</span><b id="r-after">0円</b><small id="r-afterm"></small></div>
+<div class="kk-cell"><span>家計の支払いが減る額</span><b class="good" id="r-save">0円</b><small id="r-savep"></small></div>
+</div>
+<ul id="r-list"></ul>
+<p class="kk-note" id="r-pass"></p>
+</div>
+<p class="kk-note">1円未満は四捨五入しています。結果は目安です。</p>
+</section>
+
+<section class="doc-card">
+<h2>計算のしかた</h2>
+<ul>
+<li>税込みの支払いに入っている消費税は、8%の物は「税込み×8÷108」、10%の物は「税込み×10÷110」で出します。</li>
+<li>1%になると、税抜きの値段が同じなら、税込みは今の「101÷108」になります（10,800円が10,100円）。下がる度合いを100%より小さくすると、その分だけ値段が残る計算にします。</li>
+<li>減る額の2年間分は、1年分の2倍です。1%の期間は、令和9年4月1日から令和11年3月31日までの2年間（法案）です。</li>
+<li>外食・お酒・そのほかの買い物は10%のままなので、変わらない計算にしています。</li>
+</ul>
+</section>
+
+<section class="doc-card">
+<h2>ご注意</h2>
+<ul>
+<li>食料品を1%にする法案は、令和8年11月6日に衆議院で可決され、参議院で審議中です（まだ成立していません）。このページは、法案の成立を前提としています。</li>
+<li>消費税を国に納めるのはお店や会社です。このページは、ご家庭の支払いの中に入っている消費税の目安を出します。</li>
+<li>法案には、働く方への支援金も入っていますが、金額や対象がまだ決まっていないため、この計算には入れていません。</li>
+<li>新聞の定期購読など、扱いが食料品と違う物は「そのほか」にも入れず、計算から外してください。</li>
+</ul>
+<p class="src">出典（令和8年12月2日に確認）：国税庁「<a href="https://www.nta.go.jp/taxes/shiraberu/zeimokubetsu/shohi/keigenzeiritsu/pdf/0026008-127_pamphlet.pdf" target="_blank" rel="noopener">飲食料品に係る2年間の消費税率引下げについて（パンフレット）</a>」（令和8年9月）</p>
+</section>
+
+<section class="doc-card g-cta">
+<h2>お店を営んでいる方へ</h2>
+<p>飲食店や食品のお店は、1%の2年間に納税が増えることがあります。1年分の売上と仕入れから、本則課税・簡易課税・免税のどれが少ないかと、届出の期限をお示しします。</p>
+<p class="bk-actions"><a class="bk-btn primary" href="/">お店の申告方式を試算する（無料）</a><a class="bk-btn" href="/guide/">解説を見る</a></p>
+</section>
+<section class="doc-card g-sisters">
+<h2>姉妹サイトのご案内</h2>
+<ul><li><a href="https://menzei-check.com/">免税チェッカー</a>：免税販売（リファンド方式）の返金額、手数料、税関確認の期限を計算できます。</li><li><a href="https://yunyu-rieki.com/">輸入利益チェッカー</a>：関税・輸入消費税・送料を含めた、輸入仕入れの1個あたりの利益を計算できます。</li></ul>
+</section>
+</div>
+</main>
+<footer class="g-foot"><p><a href="/">消費税1%チェッカー</a><a href="/guide/">解説の一覧</a><a href="/#about">運営者情報・プライバシーポリシー</a></p><p>内容は一般的なご説明と目安であり、法案の成立を前提としています。</p></footer>
+<script>
+(function () {
+  var F = ["food", "out", "other", "nontax", "income"];
+  var EX = { food: 60000, out: 15000, other: 80000, nontax: 90000, income: 4000000 };
+  var $ = function (id) { return document.getElementById(id); };
+  var yen = function (n) { return Math.round(n).toLocaleString("ja-JP") + "円"; };
+  var pct = function (x) { return (x * 100).toFixed(1) + "%"; };
+  function read() {
+    var o = {};
+    F.forEach(function (k) { o[k] = $("kk-" + k).value; });
+    o.pass = Number($("kk-pass").value) / 100;
+    return o;
+  }
+  function li(t) { var e = document.createElement("li"); e.textContent = t; return e; }
+  function render() {
+    var input = read();
+    $("kk-passv").textContent = $("kk-pass").value + "%";
+    var r = Kakei.calc(input);
+    document.querySelectorAll(".kk-row").forEach(function (row) { row.classList.remove("err"); });
+    if (!r.ok) {
+      r.errors.forEach(function (k) { var row = document.querySelector('.kk-row[data-f="' + k + '"]'); if (row) row.classList.add("err"); });
+      $("kkEmpty").textContent = "0以上の数字でご入力ください。";
+      $("kkEmpty").hidden = false; $("kkOut").hidden = true; return;
+    }
+    var any = ["food", "out", "other"].some(function (k) { return String(input[k]).trim() !== ""; });
+    $("kkEmpty").textContent = "上の欄に、1か月の支払いを入れてください。";
+    $("kkEmpty").hidden = any; $("kkOut").hidden = !any;
+    if (!any) return;
+    $("r-now").textContent = yen(r.now.total);
+    $("r-nowm").textContent = "1か月あたり " + yen(r.now.month);
+    $("r-after").textContent = yen(r.after.total);
+    $("r-afterm").textContent = "1か月あたり " + yen(r.after.month);
+    $("r-save").textContent = yen(r.save.year) + "／年";
+    $("r-savep").textContent = "2年間で " + yen(r.save.period) + "（1か月 " + yen(r.save.month) + "）";
+    var ul = $("r-list"); ul.textContent = "";
+    ul.appendChild(li("いまの内訳：食料品 " + yen(r.now.food) + "、外食・お酒 " + yen(r.now.out) + "、そのほか " + yen(r.now.other) + "（1年）"));
+    if (r.now.shareOfSpend !== null) ul.appendChild(li("支出全体のうち " + pct(r.now.shareOfSpend) + " が消費税です。"));
+    if (r.now.shareOfIncome !== null) ul.appendChild(li("1年の手取りのうち " + pct(r.now.shareOfIncome) + " を消費税で払っています。"));
+    $("r-pass").textContent = r.pass < 1
+      ? "値段が税率の差のとおりに下がらない分、1年に " + yen(r.save.notPassedYear) + " は家計の支払いが減らず、お店側に残る計算です。"
+      : "食料品の値段が、税率の差のとおりに下がった場合の計算です。";
+  }
+  F.forEach(function (k) { $("kk-" + k).addEventListener("input", render); });
+  $("kk-pass").addEventListener("input", render);
+  $("kkExample").addEventListener("click", function () { F.forEach(function (k) { $("kk-" + k).value = EX[k]; }); render(); });
+  $("kkClear").addEventListener("click", function () { F.forEach(function (k) { $("kk-" + k).value = ""; }); $("kk-pass").value = 100; render(); });
+  render();
+})();
+</script>
+</body>
+</html>
