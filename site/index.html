@@ -1968,6 +1968,7 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
         <input type="file" id="bkFile" accept=".csv,.tsv,.txt,text/csv,text/plain">
         <b>CSVファイルを選ぶ</b>
         <span>こちらへドラッグしていただいても読み込めます。freee の「取引」、マネーフォワードや弥生の「仕訳帳」の書き出しに対応しています。Shift_JIS の文字コードも読み込めます。</span>
+        <span class="bk-limit" id="bkLimit">1回に読み込めるのは、10万行・30MBまでです。</span>
       </label>
       <div class="bk-actions">
         <button type="button" class="bk-btn" id="bkSample">見本で試す</button>
@@ -3091,7 +3092,7 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
     state.res = res;
     if (!res.rows) { msg('表の中身（2行目以降）が見つかりませんでした。ファイルを確認してください。', true); $('bkMapCard').hidden = $('bkResCard').hidden = true; return; }
     state.map = res.map;
-    msg((state.info.name ? state.info.name + (state.info.encoding ? '（' + state.info.encoding + '）' : '') + 'を' : '') + res.rows + '行読み込みました。' + (res.truncated ? '行数が多いため、最初の' + window.CsvKit.MAX_ROWS + '行のみ読み込んでいます。' : ''));
+    msg((state.info.name ? state.info.name + (state.info.encoding ? '（' + state.info.encoding + '）' : '') + 'を' : '') + res.rows + '行読み込みました。' + (res.truncated ? '行数が多いため、最初の' + window.CsvKit.MAX_ROWS.toLocaleString('ja-JP') + '行のみ読み込んでいます。読んだ期間を「1年分に直す」でお使いください。' : '') + U.readNote(res.read) + U.dateNote(res.dateIssues));
     $('bkMapCard').hidden = false;
     U.renderMapping($('bkMap'), B.FIELDS, res.headers, res.map, function (m) { state.map = m; run(); });
     render(res);
@@ -3116,8 +3117,8 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
     $('bkResCard').hidden = false;
   }
 
-  function load(text, info) { state.text = text; state.info = info; state.map = null; run(); }
-  U.setupInput({ zone: $('bkZone'), input: $('bkFile'), paste: $('bkPaste'), pasteBtn: $('bkPasteBtn'), onText: load, onError: function (t) { msg(t, true); } });
+  function load(text, info) { state.text = text; state.info = info; state.map = null; msg('読み込んでいます…'); setTimeout(run, 30); }
+  U.setupInput({ zone: $('bkZone'), input: $('bkFile'), paste: $('bkPaste'), pasteBtn: $('bkPasteBtn'), onText: load, onError: function (t) { msg(t, true); }, passKey: 'shohizei_pass', limitEl: $('bkLimit') });
   $('bkSample').addEventListener('click', function () { load(B.SAMPLE, { name: '見本', encoding: '' }); });
   $('bkSampleDl').addEventListener('click', function () { U.download('shohizei-check-mihon.csv', B.SAMPLE); });
   $('bkCopy').addEventListener('click', function () { U.copy(B.AI_PROMPT, $('bkCopy')); });

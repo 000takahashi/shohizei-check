@@ -75,7 +75,7 @@
 
     var totals = { saleR: 0, saleS: 0, buyR: 0, buyS: 0 };
     var counts = { saleR: 0, saleS: 0, buyR: 0, buyS: 0 };
-    var skipped = {}, used = 0, from = '', to = '';
+    var skipped = {}, used = 0, from = '', to = '', dateIssues = {};
     function skip(reason) { skipped[reason] = (skipped[reason] || 0) + 1; }
     function add(c, amount, taxV, sign) {
       if (!has(amount)) { skip('金額が読めない'); return false; }
@@ -102,14 +102,15 @@
       }
       if (ok) {
         used++;
-        var d = K.date(get(raw, map, 'date'));
+        var dv = get(raw, map, 'date'), d = K.date(dv);
         if (d) { if (!from || d < from) from = d; if (!to || d > to) to = d; }
+        else { var why = K.dateIssue(dv); if (why) dateIssues[why] = (dateIssues[why] || 0) + 1; }
       }
     });
     var months = 0;
     if (from && to) months = (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 + Number(to.slice(5, 7)) - Number(from.slice(5, 7)) + 1;
     Object.keys(totals).forEach(function (k) { totals[k] = Math.round(totals[k]); });
-    return { headers: t.headers, map: map, journal: journal, included: included, totals: totals, counts: counts, used: used, rows: t.rows.length, skipped: skipped, from: from, to: to, months: months, truncated: t.truncated };
+    return { headers: t.headers, map: map, journal: journal, included: included, totals: totals, counts: counts, used: used, rows: t.rows.length, skipped: skipped, from: from, to: to, months: months, truncated: t.truncated, read: t.read, dateIssues: dateIssues };
   }
 
   /*

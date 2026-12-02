@@ -5,11 +5,14 @@
  * 輸入利益チェッカー・消費税1%チェッカー・免税チェッカーで同じファイルを使う
  * （直す時は3つのリポジトリをそろえる）。
  *
- *   decode(bytes)            UTF-8 か Shift_JIS（Excel の既定）かを見分けて文字にする
+ *   decode(bytes)            UTF-8・Shift_JIS（Excel の既定）・EUC-JP を見分けて文字にする
  *   parse(text)              CSV・タブ区切りを行の配列にする（"..." の中の改行・カンマも読む）
  *   findHeader(rows, fields) 見出しの行を探す（上に題名の行があっても飛ばす）
  *   guess(headers, fields)   見出しの言葉から「どの列が何か」を当てる
- *   num(s) / date(s)         「¥1,200」「1,200円」「2026/11/1」「令和8年11月1日」などを読む
+ *   num(s) / date(s)         「¥1,200」「1,200円」「1.5万」「2026/11/1」「令和8年11月1日」などを読む
+ *   dateIssue(s)             読めない日付の理由（'ambiguous'＝月と日の順が分からない など）
+ *   table(text, fields)      上の一式。囲まれていない「1,000」で列がずれた行も直す
+ *   setWide(on, rows) / limits()  読み込める大きさの上限（ふだんの上限と、広い上限）
  *   toCsv(rows)              結果を CSV の文字にする（Excel で文字化けしないよう BOM は呼ぶ側で付ける）
  */
 (function (root, factory) {
@@ -19,8 +22,32 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  var MAX_BYTES = 5 * 1024 * 1024; // 5MB まで（ブラウザが固まらないように）
-  var MAX_ROWS = 5000;
+  // 読み込める大きさ。端末の中で読むので、大きすぎると画面が固まる。
+  // 広い上限は、パソコンとスマホのブラウザで実際に読ませて、固まらなかった所まで（2026-12 に計測）。
+  var SMALL = { rows: 5000, bytes: 5 * 1024 * 1024 };
+  var WIDE = { rows: 100000, bytes: 30 * 1024 * 1024 };
+  var cur = SMALL;
+  var api = {};
+
+  // rows を渡すと、広い上限の行数をそれより小さくできる（1行ごとの計算が重い画面のため）
+  function wideFor(rows) { return { rows: rows > 0 ? Math.min(Math.floor(rows), WIDE.rows) : WIDE.rows, bytes: WIDE.bytes }; }
+  function setWide(on, rows) {
+    cur = on ? wideFor(rows) : SMALL;
+    api.MAX_ROWS = cur.rows;
+    api.MAX_BYTES = cur.bytes;
+    return limits();
+  }
+  function limits() { return { rows: cur.rows, bytes: cur.bytes, wide: cur !== SMALL }; }
+
+  // 日本語らしさの点数（ひらがな・カタカナ・漢字は＋、半角カナと置き換え文字は－）
+  function jpScore(t) {
+    var good = (t.match(/[぀-ヿ一-鿿]/g) || []).length;
+    var bad = (t.match(/[｡-ﾟ�]/g) || []).length;
+    return good - bad * 3;
+  }
+  function tryDecode(name, u8) {
+    try { return new TextDecoder(name, { fatal: true }).decode(u8); } catch (e) { return null; }
+  }
 
   function decode(bytes) {
     var u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
@@ -30,20 +57,25 @@
     if (u8.length >= 2 && u8[0] === 0xff && u8[1] === 0xfe) {
       return { text: new TextDecoder('utf-16le').decode(u8.subarray(2)), encoding: 'UTF-16' };
     }
+    var utf8 = tryDecode('utf-8', u8);
+    if (utf8 !== null) return { text: utf8, encoding: 'UTF-8' };
+    // UTF-8 でなければ、Shift_JIS と EUC-JP の両方で読んでみて、日本語らしい方を選ぶ
+    var sample = u8.subarray(0, Math.min(u8.length, 65536));
+    var cands = [['shift_jis', 'Shift_JIS'], ['euc-jp', 'EUC-JP']].map(function (c) {
+      var t = tryDecode(c[0], sample);
+      return { name: c[0], label: c[1], score: t === null ? -Infinity : jpScore(t) };
+    });
+    var best = cands[1].score > cands[0].score ? cands[1] : cands[0];
     try {
-      return { text: new TextDecoder('utf-8', { fatal: true }).decode(u8), encoding: 'UTF-8' };
-    } catch (e) {
-      try {
-        return { text: new TextDecoder('shift_jis').decode(u8), encoding: 'Shift_JIS' };
-      } catch (e2) {
-        return { text: new TextDecoder('utf-8').decode(u8), encoding: 'UTF-8' };
-      }
+      return { text: new TextDecoder(best.name).decode(u8), encoding: best.label };
+    } catch (e2) {
+      return { text: new TextDecoder('utf-8').decode(u8), encoding: 'UTF-8' };
     }
   }
 
   // 区切り文字: 最初の数行で、カンマ・タブ・セミコロンのどれが一番多いか
   function sniff(text) {
-    var head = text.split(/\r\n|\n|\r/).slice(0, 5).join('\n');
+    var head = String(text || '').split(/\r\n|\n|\r/).slice(0, 5).join('\n');
     var best = ',', bestN = 0;
     [',', '\t', ';'].forEach(function (d) {
       var n = head.split(d).length - 1;
@@ -72,7 +104,7 @@
         rows.push(row); row = [];
         if (c === '\r' && text[i + 1] === '\n') i++;
         i++;
-        if (rows.length > MAX_ROWS + 20) break;
+        if (rows.length > cur.rows + 20) break;
         continue;
       }
       cell += c; i++;
@@ -127,13 +159,21 @@
   }
 
   // 上から10行のうち、項目の言葉に一番多く当たる行を見出しとみなす（無ければ1行目）
-  function findHeader(rows, fields) {
+  function headerScan(rows, fields) {
     var best = 0, bestN = -1;
     for (var i = 0; i < Math.min(rows.length, 10); i++) {
       var n = Object.keys(guess(rows[i], fields)).length;
       if (n > bestN) { best = i; bestN = n; }
     }
-    return best;
+    return { row: best, hits: Math.max(bestN, 0) };
+  }
+  function findHeader(rows, fields) { return headerScan(rows, fields).row; }
+
+  // 「1.5万」「3億2000万」「2千」を数にする（中は半角の数字と小数点だけ）
+  function kanjiUnits(s) {
+    var m = /^(?:(\d*\.?\d+)億)?(?:(\d*\.?\d+)万)?(?:(\d*\.?\d+)千)?(\d*\.?\d+)?$/.exec(s);
+    if (!m || !(m[1] || m[2] || m[3])) return NaN;
+    return (Number(m[1] || 0) * 1e8) + (Number(m[2] || 0) * 1e4) + (Number(m[3] || 0) * 1e3) + Number(m[4] || 0);
   }
 
   function num(s) {
@@ -142,13 +182,21 @@
     if (s.normalize) s = s.normalize('NFKC');
     s = s.trim();
     if (!s) return NaN;
+    // 数字の入らない かっこ書き（「(税込)」「（参考）」）と、税込・税抜などの言葉は読み飛ばす
+    s = s.replace(/[(（][^0-9()（）]*[)）]/g, '').replace(/税込み?|税抜き?|税別|内税|外税/g, '').trim();
+    if (!s) return NaN;
     var neg = false;
     if (/^\(.*\)$/.test(s)) { neg = true; s = s.slice(1, -1); }
     if (/^[△▲]/.test(s)) { neg = true; s = s.slice(1); }
-    s = s.replace(/[¥\\$€£,\s円元%]|ドル|ウォン|ユーロ|ポンド|jpy|usd|cny|rmb|krw|eur/gi, '');
-    if (/^-/.test(s)) { neg = !neg; s = s.slice(1); }
-    if (!/^\d*\.?\d+$/.test(s)) return NaN;
-    var v = Number(s);
+    s = s.replace(/[¥\\$€£\s円元%]|ドル|ウォン|ユーロ|ポンド|jpy|usd|cny|rmb|krw|eur/gi, '');
+    if (/^[-−]/.test(s)) { neg = !neg; s = s.slice(1); }
+    if (/^\d{1,3}(\.\d{3})+,\d+$/.test(s)) s = s.replace(/\./g, '').replace(',', '.'); // 1.234,5（ヨーロッパの書き方）
+    else if (/^\d+,\d{1,2}$/.test(s)) s = s.replace(',', '.'); // 12,5（小数点がカンマ）
+    else s = s.replace(/,/g, '');
+    var v;
+    if (/[億万千]/.test(s)) v = kanjiUnits(s);
+    else v = /^\d*\.?\d+$/.test(s) ? Number(s) : NaN;
+    if (!isFinite(v)) return NaN;
     return neg ? -v : v;
   }
 
@@ -159,17 +207,42 @@
     if (t.getUTCFullYear() !== y || t.getUTCMonth() !== m - 1 || t.getUTCDate() !== d) return '';
     return t.toISOString().slice(0, 10);
   }
-  function date(s) {
+  function dclean(s) {
     s = String(s === undefined || s === null ? '' : s);
     if (s.normalize) s = s.normalize('NFKC');
-    s = s.trim().toLowerCase();
+    return s.trim().toLowerCase();
+  }
+  // 戻り値: 'YYYY-MM-DD'、読めなければ ''。月と日の順が決まらない日付（4/1/2026 など）は当てずに '' を返す
+  function date(s) {
+    s = dclean(s);
     var m;
     if ((m = /^(\d{4})[\/\-.年](\d{1,2})[\/\-.月](\d{1,2})日?/.exec(s))) return iso(m[1], m[2], m[3]);
     if ((m = /^(\d{4})(\d{2})(\d{2})$/.exec(s))) return iso(m[1], m[2], m[3]);
     if ((m = /^(令和|平成|r|h)\s*(\d{1,2}|元)[\/\-.年](\d{1,2})[\/\-.月](\d{1,2})日?/.exec(s))) {
       return iso(ERA[m[1]] + (m[2] === '元' ? 1 : Number(m[2])), m[3], m[4]);
     }
+    // 日/月/年 か 月/日/年（年が後ろ・4けた）。片方が13以上なら順が決まる
+    if ((m = /^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})(\D|$)/.exec(s))) {
+      var a = Number(m[1]), b = Number(m[2]);
+      if (a > 12 && b <= 12) return iso(m[3], b, a);
+      if (b > 12 && a <= 12) return iso(m[3], a, b);
+      if (a === b) return iso(m[3], a, b);
+      return '';
+    }
+    // Excel の日付の通し番号（46113 など）。日付の列にだけ使うので、5けたの数は日付と読む
+    if ((m = /^(\d{5})(\.\d+)?$/.exec(s))) {
+      var n = Number(m[1]);
+      if (n >= 20000 && n <= 80000) return new Date(Date.UTC(1899, 11, 30) + n * 86400000).toISOString().slice(0, 10);
+    }
     return '';
+  }
+  // 読めなかった日付の理由。'ambiguous'＝月と日の順が分からない、'shortYear'＝年が2けた、'unknown'＝そのほか、''＝読める・空
+  function dateIssue(s) {
+    var t = dclean(s);
+    if (!t || date(t)) return '';
+    if (/^\d{1,2}[\/\-.]\d{1,2}[\/\-.]\d{4}(\D|$)/.test(t)) return 'ambiguous';
+    if (/^\d{1,2}[\/\-.]\d{1,2}[\/\-.]\d{1,2}(\D|$)/.test(t)) return 'shortYear';
+    return 'unknown';
   }
 
   function cell(v) {
@@ -183,18 +256,91 @@
   }
 
   /*
-   * 表を読む一式: 見出しの行を探し、列を当て、データの行を返す。
-   * 戻り値: { headers, map, rows, headerRow, truncated }
+   * カンマ区切りで「1,000」が "" で囲まれていないと、1 と 000 の2つに分かれて列がずれる。
+   * 見出しより列が多い行だけ、「1〜3けたの数」＋「ちょうど3けたの数」の並びをつなぎ直す。
+   * つないで見出しと同じ数になった時だけ直す（ならなければ元のまま）。
    */
-  function table(text, fields) {
-    var all = parse(text);
-    if (!all.length) return { headers: [], map: {}, rows: [], headerRow: 0, truncated: false };
-    var h = findHeader(all, fields);
-    var headers = all[h];
-    var body = all.slice(h + 1);
-    var truncated = body.length > MAX_ROWS;
-    return { headers: headers, map: guess(headers, fields), rows: body.slice(0, MAX_ROWS), headerRow: h, truncated: truncated };
+  var LEFT_NUM = /^[(（\-−△▲¥$￥]*\d{1,3}(,\d{3})*$/;
+  var RIGHT_NUM = /^\d{3}(\.\d+)?(円|元|[)）])*$/;
+  function joinThousands(row, want) {
+    if (row.length <= want) return null;
+    var r = row.slice(), i = 0;
+    while (r.length > want && i < r.length - 1) {
+      if (LEFT_NUM.test(r[i]) && RIGHT_NUM.test(r[i + 1])) { r.splice(i, 2, r[i] + ',' + r[i + 1]); continue; }
+      i++;
+    }
+    return r.length === want ? r : null;
   }
 
-  return { MAX_BYTES: MAX_BYTES, MAX_ROWS: MAX_ROWS, decode: decode, parse: parse, sniff: sniff, norm: norm, guess: guess, findHeader: findHeader, num: num, date: date, toCsv: toCsv, table: table };
+  function hasValue(r) { return r.some(function (s) { return isFinite(num(s)) || date(s); }); }
+
+  /*
+   * 表を読む一式: 見出しの行を探し、列を当て、データの行を返す。
+   * 戻り値: { headers, map, rows, headerRow, truncated, read }
+   *   read = { noHeader, subHeader, joined, ragged }（読み方で気をつけた所。画面の知らせに使う）
+   *   noHeader＝見出しの行が見つからず、1行目から中身として読んだ（headerRow は -1）
+   *   subHeader＝見出しが2行あったので、下の行の言葉も見出しに足した
+   *   joined＝囲まれていない「1,000」をつなぎ直した行の数、ragged＝それでも列の数が合わない行の数
+   */
+  function table(text, fields) {
+    var read = { noHeader: false, subHeader: false, joined: 0, ragged: 0 };
+    var all = parse(text);
+    if (!all.length) return { headers: [], map: {}, rows: [], headerRow: 0, truncated: false, read: read };
+    var scan = headerScan(all, fields);
+    var h = scan.row, headers, body;
+    if (scan.hits === 0) {
+      // 見出しらしい行が無い: 1行目から中身として読み、列は画面で選んでもらう
+      read.noHeader = true;
+      var width = all.reduce(function (n, r) { return Math.max(n, r.length); }, 0);
+      headers = [];
+      for (var c = 0; c < width; c++) headers.push((c + 1) + '列目');
+      h = -1;
+      body = all;
+    } else {
+      headers = all[h].slice();
+      body = all.slice(h + 1);
+      // 見出しが2行（例: 上に「金額」、下に「税込」「税抜」）。数も日付も無い行が見出しのすぐ下にあれば見出しに足す
+      var k = 0;
+      while (k < 2 && body.length && !hasValue(body[0])) {
+        var sub = body[0], merged = headers.map(function (top, ci) { return (top || '') + (sub[ci] || ''); });
+        for (var x = headers.length; x < sub.length; x++) merged.push(sub[x]);
+        if (Object.keys(guess(merged, fields)).length >= Object.keys(guess(headers, fields)).length) headers = merged;
+        body = body.slice(1); h++; k++; read.subHeader = true;
+      }
+    }
+    var want = headers.length;
+    if (!read.noHeader && sniff(text) === ',') {
+      body = body.map(function (r) {
+        if (r.length <= want) return r;
+        var extra = r.slice(want);
+        if (extra.every(function (v) { return v === ''; })) return r.slice(0, want); // 行の終わりの余分なカンマ
+        var j = joinThousands(r, want);
+        if (j) { read.joined++; return j; }
+        read.ragged++;
+        return r;
+      });
+    }
+    var truncated = body.length > cur.rows;
+    return { headers: headers, map: read.noHeader ? {} : guess(headers, fields), rows: body.slice(0, cur.rows), headerRow: h, truncated: truncated, read: read };
+  }
+
+  api.MAX_BYTES = cur.bytes;
+  api.MAX_ROWS = cur.rows;
+  api.SMALL = SMALL;
+  api.WIDE = WIDE;
+  api.setWide = setWide;
+  api.wideFor = wideFor;
+  api.limits = limits;
+  api.decode = decode;
+  api.parse = parse;
+  api.sniff = sniff;
+  api.norm = norm;
+  api.guess = guess;
+  api.findHeader = findHeader;
+  api.num = num;
+  api.date = date;
+  api.dateIssue = dateIssue;
+  api.toCsv = toCsv;
+  api.table = table;
+  return api;
 });

@@ -39,3 +39,4 @@
 .tablewrap table.bk-table { min-width: 980px; }
 .bk-table td { vertical-align: top; }
 .tablewrap table.bk-table.bk-small { min-width: 460px; }
+.bk-drop .bk-limit { color: inherit; font-weight: 600; }

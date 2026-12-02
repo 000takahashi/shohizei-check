@@ -66,3 +66,100 @@ test("試算の画面へ：10%の売上の入れ先と、1年分への換算", (
   assert.deepEqual(B.toForm(r, "eatIn", 12), { eatIn: 12000000, foodSales: 2400000, otherSales: 0, foodBuy: 4800000, otherBuy: 3000000 });
   assert.equal(B.toForm(r, "otherSales").otherSales, 1000000);
 });
+
+// 2026-12 読み込みの直し（3サイト共通の部品）
+test('読み込みの直し：言葉の混ざった金額・万の単位・ヨーロッパの書き方', () => {
+  assert.equal(K.num('1万'), 10000);
+  assert.equal(K.num('1.5万'), 15000);
+  assert.equal(K.num('1万2000'), 12000);
+  assert.equal(K.num('3億2000万円'), 320000000);
+  assert.equal(K.num('1,000円(税込)'), 1000);
+  assert.equal(K.num('1,000円（税抜）'), 1000);
+  assert.equal(K.num('(1,000)'), -1000);
+  assert.equal(K.num('1.234,5'), 1234.5);
+  assert.equal(K.num('12,5'), 12.5);
+  assert.ok(Number.isNaN(K.num('約30')));
+  assert.ok(Number.isNaN(K.num('-')));
+});
+
+test('読み込みの直し：日付は順が決まる物だけ読み、あいまいな物は理由を返す', () => {
+  assert.equal(K.date('13/4/2026'), '2026-04-13');
+  assert.equal(K.date('4/13/2026'), '2026-04-13');
+  assert.equal(K.date('5/5/2026'), '2026-05-05');
+  assert.equal(K.date('4/1/2026'), '');
+  assert.equal(K.dateIssue('4/1/2026'), 'ambiguous');
+  assert.equal(K.dateIssue('26/4/1'), 'shortYear');
+  assert.equal(K.dateIssue('あした'), 'unknown');
+  assert.equal(K.dateIssue('2026/4/1'), '');
+  assert.equal(K.dateIssue(''), '');
+  assert.equal(K.date('46113'), '2026-04-01'); // Excel の日付の通し番号
+});
+
+test('読み込みの直し：囲まれていない 1,000 をつなぎ直す・見出しなし・見出し2行', () => {
+  const F = [{ key: 'name', words: ['商品名'] }, { key: 'price', words: ['金額', '税込'] }, { key: 'qty', words: ['数量'] }];
+  let t = K.table('商品名,金額,数量\nA,1,000,3\nB,"2,500",1\nC,1,234,567,2\nD,5,6,7,8\nE,100,2,\n', F);
+  assert.deepEqual(t.rows, [['A', '1,000', '3'], ['B', '2,500', '1'], ['C', '1,234,567', '2'], ['D', '5', '6', '7', '8'], ['E', '100', '2']]);
+  assert.equal(t.read.joined, 2);
+  assert.equal(t.read.ragged, 1);
+  t = K.table('A,1000,3\nB,2500,1', F);
+  assert.equal(t.read.noHeader, true);
+  assert.equal(t.headerRow, -1);
+  assert.deepEqual(t.headers, ['1列目', '2列目', '3列目']);
+  assert.equal(t.rows.length, 2);
+  assert.deepEqual(t.map, {});
+  t = K.table('商品名,金額,数量\n,税込,\nA,1000,3', F);
+  assert.equal(t.read.subHeader, true);
+  assert.equal(t.headers[1], '金額税込');
+  assert.deepEqual(t.rows, [['A', '1000', '3']]);
+  t = K.table('商品名\t金額\t数量\nA\t1,000\t3', F); // タブ区切りではカンマをつながない（もともと1つ）
+  assert.deepEqual(t.rows, [['A', '1,000', '3']]);
+  assert.equal(t.read.joined, 0);
+});
+
+test('読み込みの直し：EUC-JP も見分ける', () => {
+  const euc = Uint8Array.from([0xb6, 0xe2, 0xb3, 0xdb]); // 「金額」
+  assert.deepEqual(K.decode(euc), { text: '金額', encoding: 'EUC-JP' });
+  const sjis = Uint8Array.from([0x8b, 0xe0, 0x8a, 0x7a]);
+  assert.equal(K.decode(sjis).encoding, 'Shift_JIS');
+});
+
+test('読み込める大きさ：ふだんは5,000行・5MB、広い上限は画面ごとに行数を下げられる', () => {
+  K.setWide(false);
+  assert.deepEqual(K.limits(), { rows: 5000, bytes: 5 * 1024 * 1024, wide: false });
+  assert.equal(K.MAX_ROWS, 5000);
+  K.setWide(true);
+  assert.deepEqual(K.limits(), { rows: 100000, bytes: 30 * 1024 * 1024, wide: true });
+  K.setWide(true, 20000);
+  assert.equal(K.MAX_ROWS, 20000);
+  const many = 'a,b\n' + Array.from({ length: 20005 }, (_, i) => 'x' + i + ',' + i).join('\n');
+  const t = K.table(many, [{ key: 'a', words: ['a'] }, { key: 'b', words: ['b'] }]);
+  assert.equal(t.rows.length, 20000);
+  assert.equal(t.truncated, true);
+  K.setWide(false);
+});
+
+test('画面の部品：上限の説明と、読み方の知らせ', () => {
+  globalThis.self = globalThis;
+  globalThis.CsvKit = K;
+  require('../site/csvui.js');
+  const U = globalThis.CsvUI;
+  globalThis.ShopInfo = { freeOpen: () => false };
+  U.applyLimits('', 20000);
+  assert.match(U.limitText(), /5,000行・5MBまで.*パスをお持ちの間は、2万行・30MBまで広がります/);
+  globalThis.ShopInfo = { freeOpen: () => true };
+  U.applyLimits('', 0);
+  assert.match(U.limitText(), /^1回に読み込めるのは、10万行・30MBまでです。/);
+  assert.match(U.readNote({ noHeader: true }), /見出しの行が見つからなかった/);
+  assert.match(U.readNote({ joined: 2, ragged: 1 }), /つなぎ直して読みました.*合わない行が1行/);
+  assert.match(U.dateNote({ ambiguous: 3 }), /月と日の順が分からない行が3行/);
+  assert.equal(U.dateNote({}), '');
+  delete globalThis.ShopInfo;
+  K.setWide(false);
+});
+
+test("日付が読めない行は数えたうえで、理由ごとの件数を返す", () => {
+  const res = B.run("日付,収支区分,勘定科目,税区分,金額\n4/1/2026,収入,売上高,課税売上10%,1100\n2026/5/1,収入,売上高,課税売上10%,1100\n", {});
+  assert.equal(res.used, 2);
+  assert.equal(res.from, "2026-05-01");
+  assert.deepEqual(res.dateIssues, { ambiguous: 1 });
+});
