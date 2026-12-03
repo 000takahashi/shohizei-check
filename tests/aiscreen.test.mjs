@@ -162,3 +162,20 @@ test('リンクの値下げの割合が 1・0.5・0 以外なら、1 で計算�
   assert.ok(html.includes('id="sharedPassNote"'));
   assert.ok(html.includes('は選べないので、「1%分下がる」で計算しています'));
 });
+
+test('特例の案内先は、公式の https・ホスト名・ポートなしで組み直す（受け取った URL をそのまま返さない）', () => {
+  const evil = TOKUREI_LINK.replace('https://shohizei-check.com/', 'http://user@shohizei-check.com:8443/evil') + '&x=<b>#frag';
+  for (const name of ['compare_tax_methods', 'what_if_tax_methods']) {
+    const r = TOOL[name].run({ screenLink: evil, ...(name === 'what_if_tax_methods' ? { vary: 'foodSales', changePct: [10] } : {}) });
+    const u = new URL(r.fromScreenLink.specialRuleLink);
+    assert.equal(u.origin, 'https://shohizei-check.com');
+    assert.equal(u.port, '');
+    assert.equal(u.username, '');
+    assert.equal(u.pathname, '/');
+    assert.equal(u.hash, '');
+    assert.equal(u.searchParams.get('x'), null);
+    assert.equal(u.searchParams.get('current'), 'tokurei');
+    assert.equal(u.searchParams.get('foodPass'), '0.5');
+    assert.equal(u.searchParams.get('eatIn'), '6000000');
+  }
+});

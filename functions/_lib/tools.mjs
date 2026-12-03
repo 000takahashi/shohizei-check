@@ -213,6 +213,7 @@ export const TOOLS = [
 
 // ---- 画面のリンクを、道具の入力に戻す（人が画面で直した条件を AI に返すため） ----
 // 画面の欄：金額6つ・kind・current・who・endMonth・per（year/month）・tax（excl/incl）・区分3つ・invoice/specifiedOver/tokurei（'1'）
+const SCREEN_KEYS = FLOWS.concat(['baseSales', 'kind', 'current', 'who', 'endMonth', 'per', 'tax', 'foodKubun', 'eatInKubun', 'otherKubun', 'foodPass', 'invoice', 'specifiedOver', 'tokurei']);
 export function fromScreenLink(link) {
   let u;
   try { u = new URL(String(link)); } catch { return { error: 'invalid_input', code: 'invalid_link', details: ['screenLink is not a valid URL.'], problems: [{ field: 'screenLink', message: 'screenLink is not a valid URL.' }] }; }
@@ -242,7 +243,13 @@ export function fromScreenLink(link) {
   const warning = tokureiOnScreen
     ? 'On the site this person chose the 20%/30% special rule (2割・3割特例). These tools do not calculate it, so the taxes here (including the current tax) are for standard taxation, simplified taxation and tax-exempt status only and can differ from the site. Tell the person. To see the special rule, send them fromScreenLink.specialRuleLink (their own link, which keeps the special rule); openInBrowser opens these results without it.'
     : null;
-  const specialRuleLink = tokureiOnScreen ? u.toString() : null;
+  // 特例の残った元のリンク。受け取った URL をそのまま返さず、公式の https・ホスト名・ポートなし・画面の欄だけで組み直す
+  let specialRuleLink = null;
+  if (tokureiOnScreen) {
+    const keep = new URLSearchParams();
+    for (const k of SCREEN_KEYS) if (q.has(k)) keep.set(k, q.get(k));
+    specialRuleLink = SITE + '/?' + keep.toString();
+  }
   return { args, ignored, warning, specialRuleLink, monthly, hash: u.hash || '' };
 }
 // screenLink を受け取れる道具は、リンクの数字を土台にして、渡された欄で上書きする
