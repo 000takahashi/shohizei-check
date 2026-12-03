@@ -26,7 +26,7 @@
    * 確かめ方：パスの印を /api/v1/pass/check に送り、本物で期限の内なら、このタブの間だけ覚える
    * （sessionStorage の「<パスの置き場所>_ok」）。送るのはパスの印だけで、表の中身は送らない。
    */
-  var passState = {}; // passKey → { state: 'checking' | 'fail' | '', ok: 確かめたパス, at: 最後に確かめに行った時刻 }（このページを開いている間だけ）
+  var passState = {}; // passKey → { state: 'checking' | 'fail' | '', ok: 確かめたパス, at: 最後に確かめに行った時刻, wait: 結果を待つ処理 }（このページを開いている間だけ）
   var RETRY_MS = 15000; // 確かめられなかった時、次に確かめに行くまでの間（何度も通信しないように）
   function ps(passKey) { return passState[passKey] || (passState[passKey] = { state: '', ok: '', at: 0 }); }
   function passToken(passKey) {
@@ -41,18 +41,27 @@
     if (ps(passKey).ok === token) return true;
     try { return sessionStorage.getItem(passKey + '_ok') === token; } catch (e) { return false; }
   }
+  // done(ok) は必ず1回呼ぶ（確かめ済み・確かめ中・すぐには確かめ直さない間も）。
+  // 同じページのほかの処理（販売先の比較など）もこれを使えば、確かめの通信は1回で済み、結果も同じになる
   function checkPass(passKey, done) {
     var token = passToken(passKey), st = ps(passKey);
-    if (!token || passVerified(passKey, token) || st.state === 'checking' || typeof fetch !== 'function') return;
-    if (st.state === 'fail' && Date.now() - st.at < RETRY_MS) return;
+    if (!token) { if (done) done(false); return; }
+    if (passVerified(passKey, token)) { if (done) done(true); return; }
+    if (typeof fetch !== 'function') { if (done) done(false); return; }
+    if (st.state === 'fail' && Date.now() - st.at < RETRY_MS) { if (done) done(false); return; }
+    st.wait = st.wait || [];
+    if (done) st.wait.push(done);
+    if (st.state === 'checking') return;
     st.state = 'checking'; st.at = Date.now();
+    function finish(ok) {
+      st.state = ok ? '' : 'fail';
+      if (ok) { st.ok = token; try { sessionStorage.setItem(passKey + '_ok', token); } catch (e) {} }
+      var w = st.wait; st.wait = [];
+      w.forEach(function (fn) { try { fn(ok); } catch (e) {} });
+    }
     fetch('/api/v1/pass/check', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: '{}' })
       .then(function (res) { return res.json().catch(function () { return {}; }).then(function (d) { return res.status === 200 && d && d.ok === true; }); })
-      .then(function (ok) {
-        st.state = ok ? '' : 'fail';
-        if (ok) { st.ok = token; try { sessionStorage.setItem(passKey + '_ok', token); } catch (e) {} }
-        if (done) done(ok);
-      }, function () { st.state = 'fail'; if (done) done(false); });
+      .then(finish, function () { finish(false); });
   }
   // パスはあるが、まだ確かめていない時の様子: 'checking'（確かめている途中）| 'fail'（確かめられなかった）| ''
   function passPending(passKey) {
@@ -133,7 +142,7 @@
       applyLimits(opt.passKey, opt.wideRows);
       if (opt.limitEl) opt.limitEl.textContent = limitText();
       // 確かめに成功した時だけ、もう一度上限を当てはめる（失敗した時は、次に操作した時に確かめ直す）
-      if (!K.limits().wide && opt.passKey) checkPass(opt.passKey, function (ok) { if (ok) refresh(); });
+      if (!K.limits().wide && opt.passKey) checkPass(opt.passKey, function (ok) { if (ok && !K.limits().wide) refresh(); });
     }
     // 続けて2つ選んだ時に、先に選んだ方の結果で上書きしないよう、いちばん新しい読み込みだけを使う
     var gen = 0;

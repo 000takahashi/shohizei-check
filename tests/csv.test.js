@@ -323,3 +323,59 @@ test("パスの確かめ（Codex 12/3）：保存できない設定でも繰り�
     K.setWide(false);
   }
 });
+
+test("パスの確かめ（Codex 12/3・4回目）：読む大きさと計算の行数は同じ結果に従う・通信は1回", async () => {
+  globalThis.self = globalThis;
+  globalThis.CsvKit = K;
+  require("../site/csvui.js");
+  const U = globalThis.CsvUI;
+  const token = "v1." + Math.floor(Date.now() / 1000 + 86400) + ".abc.xxxxxxxxxxxxxxxxxxxxxxxx";
+  const saved = { ls: globalThis.localStorage, ss: globalThis.sessionStorage, f: globalThis.fetch };
+  const setG = (k, v) => Object.defineProperty(globalThis, k, { value: v, configurable: true, writable: true });
+  globalThis.ShopInfo = { freeOpen: () => false };
+  try {
+    setG("localStorage", { getItem: (k) => (k === "pq" ? token : null) });
+    setG("sessionStorage", { getItem: () => null, setItem: () => { throw new Error("blocked"); } });
+    // 1回目は通信に失敗。読む側・計算の側・案内の側が同時に聞いても通信は1回で、3つとも同じ答え
+    let n = 0, release;
+    globalThis.fetch = () => { n++; return new Promise((r, j) => { release = () => j(new Error("offline")); }); };
+    const got = [];
+    U.checkPass("pq", (ok) => got.push(ok));
+    U.checkPass("pq", (ok) => got.push(ok));
+    U.checkPass("pq", (ok) => got.push(ok));
+    assert.equal(n, 1);
+    release();
+    await new Promise((r) => setTimeout(r, 10));
+    assert.deepEqual(got, [false, false, false]);
+    assert.equal(U.applyLimits("pq").wide, false);
+    assert.equal(K.limits().wide, false);
+    // 失敗の直後に聞かれても、通信せずにすぐ「いいえ」と答える（待たせたままにしない）
+    let quick = null;
+    U.checkPass("pq", (ok) => { quick = ok; });
+    assert.equal(quick, false);
+    assert.equal(n, 1);
+    // 回復して確かめられたら、読む大きさと計算の行数の両方が同じ判断で広がる
+    globalThis.fetch = () => { n++; return Promise.resolve({ status: 200, json: () => Promise.resolve({ ok: true }) }); };
+    setG("localStorage", { getItem: (k) => (k === "pr" ? token : null) });
+    const both = [];
+    U.checkPass("pr", (ok) => both.push(ok));
+    U.checkPass("pr", (ok) => both.push(ok));
+    await new Promise((r) => setTimeout(r, 10));
+    assert.deepEqual(both, [true, true]);
+    assert.equal(n, 2);
+    assert.equal(U.applyLimits("pr").wide, true);
+    assert.equal(K.limits().wide, true);
+    // 確かめ済みなら、聞かれてもすぐ「はい」で、通信しない
+    let again = null;
+    U.checkPass("pr", (ok) => { again = ok; });
+    assert.equal(again, true);
+    assert.equal(n, 2);
+  } finally {
+    setG("localStorage", saved.ls);
+    setG("sessionStorage", saved.ss);
+    globalThis.fetch = saved.f;
+    delete globalThis.ShopInfo;
+    K.setWide(false);
+  }
+});
+
