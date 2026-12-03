@@ -1515,6 +1515,7 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
 .pass-box .seg-switch { margin: 0 0 10px; flex-wrap: wrap; }
 .pass-box table { width: 100%; border-collapse: collapse; font-size: .88rem; }
 .pass-box td { padding: 5px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+.give-note { margin: 10px 0 0; font-size: .85rem; line-height: 1.6; color: var(--muted); }
 .pass-box td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; padding-left: 10px; }
 .pass-box tr.total td { font-weight: 700; border-bottom: 2px solid var(--ink); }
 .pass-box td.num.minus { color: var(--bad); }

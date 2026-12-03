@@ -1545,6 +1545,7 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
 .pass-box .seg-switch { margin: 0 0 10px; flex-wrap: wrap; }
 .pass-box table { width: 100%; border-collapse: collapse; font-size: .88rem; }
 .pass-box td { padding: 5px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+.give-note { margin: 10px 0 0; font-size: .85rem; line-height: 1.6; color: var(--muted); }
 .pass-box td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; padding-left: 10px; }
 .pass-box tr.total td { font-weight: 700; border-bottom: 2px solid var(--ink); }
 .pass-box td.num.minus { color: var(--bad); }
@@ -1641,6 +1642,7 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
     <div class="example-banner-text">
       <span class="example-pill">受け取ったリンクの数字を表示中</span>
       <span>あなたが前に入れた数字は、そのまま残してあります。この数字を書き直すと、あなたの入力として保存します。</span>
+      <span id="sharedPassNote" hidden></span>
     </div>
     <div class="example-actions">
       <button type="button" class="mini-btn" id="btnBackMine2">自分の入力に戻す</button>
@@ -1889,6 +1891,7 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
           <button type="button" class="action-btn primary" id="btnToAi" title="今入れている条件を、AI（ChatGPT や Claude など）に渡す文にしてコピーします。AI はこの条件で計算し直せます"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H8l-4 4z"/><path d="M8 10h8M8 13h5"/></svg><span class="lbl">AIに渡す</span></button>
           <button type="button" class="action-btn" id="btnShareUrl" title="売上・仕入れなど、今入れている数字が入ったURLをコピーします。サイトのご紹介には、下の「URLをコピー」をお使いください"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg><span class="lbl">数字ごとURLで渡す</span></button>
         </div>
+        <p class="give-note" id="aiTokureiNote" hidden>2割・3割特例は、AI の窓口では計算できません。AI に渡すと、本則課税・簡易課税・免税の3つだけで計算し直します。特例の納税は、この画面でご確認ください。</p>
         <div class="bk-actions sheet-print"><button type="button" class="bk-btn" data-print="brief">結果だけ印刷する</button><button type="button" class="bk-btn" data-print="full">くわしく印刷する（入力と内訳まで）</button></div>
       </div>
       <p class="bk-hint sheet-print no-print">税理士の先生へのご相談には、くわしい方が便利です。</p>
@@ -2758,6 +2761,7 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
     // 2割・3割特例は個人だけ。「今は2割特例」を選んだ方は、登録を受けていて特例を確かめた方として扱う
     var tokureiOn = state.who !== 'corporate' && (v.tokurei === '1' || current === 'tokurei');
     if (state.who === 'corporate' && current === 'tokurei') current = 'general';
+    $('aiTokureiNote').hidden = !tokureiOn;
     var pr0 = S.period(state.who, Number(v.endMonth));
     var months = S.cutMonths(pr0.start, pr0.end);
     var share = months / 12;
@@ -2926,6 +2930,13 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
     fromUrl = Object.assign({}, EXAMPLE);
     MONEY.concat(CHECKS).forEach(function (f) { fromUrl[f] = ''; });
     FIELDS.forEach(function (f) { if (params.has(f)) fromUrl[f] = params.get(f); });
+    // 仕入れ値の値下げの割合は 1・0.5・0 だけ。ほかの値は黙って直さず、直したことを知らせる
+    var badPass = params.get('foodPass');
+    if (badPass !== null && badPass.trim() !== '' && ['1', '0.5', '0'].indexOf(badPass) < 0) {
+      fromUrl.foodPass = '1';
+      $('sharedPassNote').textContent = 'リンクの値下げの割合「' + badPass.slice(0, 20) + '」は選べないので、「1%分下がる」で計算しています。';
+      $('sharedPassNote').hidden = false;
+    }
   }
   var EMPTY = Object.assign({}, EXAMPLE, { tax: 'incl', baseSales: '', eatIn: '', foodSales: '', otherSales: '', foodBuy: '', otherBuy: '' });
   writeForm(fromUrl || saved || EMPTY);
@@ -3030,6 +3041,8 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
     var text = '消費税1%チェッカー（https://shohizei-check.com）で、条件を次のリンクのとおりにしました。この条件で計算し直して、結果を教えてください。\n' +
       u.toString() + '\n' +
       '（AI の方へ：https://shohizei-check.com/mcp の compare_tax_methods などに、このリンクを screenLink としてそのまま渡せます。鍵は要りません。）';
+    if (v.who !== 'corporate' && (v.tokurei === '1' || v.current === 'tokurei'))
+      text += '\n（ご注意：画面では2割・3割特例を比べています。AI の窓口は特例を計算しないので、本則課税・簡易課税・免税の比較になります。特例の納税は画面の数字をご覧ください。）';
     var lbl = $('btnToAi').querySelector('.lbl'), orig = lbl.textContent;
     function flash(msg) { lbl.textContent = msg; setTimeout(function () { lbl.textContent = orig; }, 2200); }
     function fallback() { try { history.replaceState(null, '', u.toString()); } catch (e) {} flash('アドレス欄のURLをAIに貼ってください'); }

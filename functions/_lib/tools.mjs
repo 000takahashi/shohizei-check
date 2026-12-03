@@ -226,7 +226,9 @@ export function fromScreenLink(link) {
   if (n('baseSales') !== undefined) args.baseSales = n('baseSales');
   if (q.get('tax') === 'incl') args.amountsIncludeTax = true;
   if (q.get('kind') && S.PRESETS[q.get('kind')]) args.preset = q.get('kind');
+  const tokureiOnScreen = q.get('who') !== 'corporate' && (q.get('current') === 'tokurei' || q.get('tokurei') === '1');
   if (['general', 'simple', 'exempt'].includes(q.get('current'))) args.current = q.get('current');
+  else if (q.get('current') === 'tokurei') ignored.push('current=tokurei (the 20% special rule is not calculated by these tools; standard taxation is used as the current method)');
   else if (q.get('current')) ignored.push('current=' + q.get('current') + ' (not supported here)');
   if (q.get('who') === 'corporate') args.who = 'corporate';
   else if (q.get('who') === 'individual') args.who = 'individual';
@@ -235,8 +237,12 @@ export function fromScreenLink(link) {
   if (q.get('invoice') === '1') args.invoice = true;
   if (q.get('specifiedOver') === '1') args.specifiedOver = true;
   if (['1', '0.5', '0'].includes(q.get('foodPass'))) args.foodPass = q.get('foodPass');
+  else if (q.get('foodPass') !== null && q.get('foodPass').trim() !== '') ignored.push('foodPass=' + q.get('foodPass') + ' (allowed values are 1, 0.5 and 0; the default 1 was used)');
   if (q.get('tokurei') === '1') ignored.push('tokurei (the 20%/30% special rule is not calculated by these tools; see assumptions)');
-  return { args, ignored, monthly, hash: u.hash || '' };
+  const warning = tokureiOnScreen
+    ? 'On the site this person chose the 20%/30% special rule (2割・3割特例). These tools do not calculate it, so the taxes here (including the current tax) are for standard taxation, simplified taxation and tax-exempt status only and can differ from the site. Tell the person, and send them openInBrowser or the site to see the special rule.'
+    : null;
+  return { args, ignored, warning, monthly, hash: u.hash || '' };
 }
 // screenLink を受け取れる道具は、リンクの数字を土台にして、渡された欄で上書きする
 function withLink(run) {
@@ -246,7 +252,10 @@ function withLink(run) {
     const L = fromScreenLink(screenLink);
     if (L.error) return L;
     const out = run({ ...L.args, ...rest }, ctx);
-    if (out && !out.error) out.fromScreenLink = { used: L.args, ignored: L.ignored, overriddenByArguments: Object.keys(rest) };
+    if (out && !out.error) {
+      out.fromScreenLink = { used: L.args, ignored: L.ignored, overriddenByArguments: Object.keys(rest) };
+      if (L.warning) { out.fromScreenLink.warning = L.warning; if (Array.isArray(out.notes)) out.notes.unshift(L.warning); }
+    }
     return out;
   };
 }
@@ -276,6 +285,7 @@ TOOLS.push({
       if (L.error) return L;
       base = { ...L.args, ...rest };
       fromLink = { used: L.args, ignored: L.ignored };
+      if (L.warning) fromLink.warning = L.warning;
     }
     const r = runWhatIf(base, {
       run: (x) => TOOL.compare_tax_methods.run(x, ctx),

@@ -119,3 +119,36 @@ test('画面の説明：本則課税の納税が減るお店に「納税は増�
   assert.ok(!html.includes('メニューの値段がそのままなら納税は増えます'));
   assert.ok(html.includes('どちらが多く減るかで、納税は増えも減りもします'));
 });
+
+// Codex 2回目（2026-12-03）：2割特例の画面を AI に渡した時と、リンクの無効な値下げの割合
+const TOKUREI_LINK = 'https://shohizei-check.com/?eatIn=6000000&foodSales=1000000&otherSales=&foodBuy=2000000&otherBuy=1000000&baseSales=9000000&tax=excl&per=year&current=tokurei&who=individual&tokurei=&invoice=&foodPass=0.5';
+test('2割特例のリンク：AI の答えに、特例は計算していないと一番上の注意で書く', () => {
+  const r = TOOL.compare_tax_methods.run({ screenLink: TOKUREI_LINK });
+  assert.equal(r.nowMethod, 'general');
+  assert.equal(r.foodPurchasePrices.foodPass, '0.5');
+  assert.match(r.fromScreenLink.warning, /special rule/);
+  assert.equal(r.notes[0], r.fromScreenLink.warning);
+  assert.ok(r.fromScreenLink.ignored.some((x) => x.startsWith('current=tokurei')));
+  const w = TOOL.what_if_tax_methods.run({ screenLink: TOKUREI_LINK, vary: 'foodSales', changePct: [10] });
+  assert.match(w.fromScreenLink.warning, /special rule/);
+  const plain = TOOL.compare_tax_methods.run({ screenLink: TOKUREI_LINK.replace('current=tokurei', 'current=general') });
+  assert.equal(plain.fromScreenLink.warning, undefined);
+  const corp = TOOL.compare_tax_methods.run({ screenLink: TOKUREI_LINK.replace('who=individual', 'who=corporate') });
+  assert.equal(corp.fromScreenLink.warning, undefined);
+});
+
+test('画面：2割・3割特例の時は「AIに渡す」の下と、コピーする文に注意を出す', () => {
+  assert.ok(html.includes('id="aiTokureiNote"'));
+  assert.ok(html.includes("$('aiTokureiNote').hidden = !tokureiOn;"));
+  assert.ok(/btnToAi'\)\.addEventListener[\s\S]{0,1200}AI の窓口は特例を計算しない/.test(html));
+});
+
+test('リンクの値下げの割合が 1・0.5・0 以外なら、1 で計算したことを知らせる', () => {
+  const r = TOOL.compare_tax_methods.run({ screenLink: TOKUREI_LINK.replace('foodPass=0.5', 'foodPass=0.3') });
+  assert.equal(r.foodPurchasePrices.foodPass, '1');
+  assert.ok(r.fromScreenLink.ignored.some((x) => x.startsWith('foodPass=0.3')));
+  const ok = TOOL.compare_tax_methods.run({ screenLink: TOKUREI_LINK.replace('&foodPass=0.5', '') });
+  assert.ok(!ok.fromScreenLink.ignored.some((x) => x.startsWith('foodPass')));
+  assert.ok(html.includes('id="sharedPassNote"'));
+  assert.ok(html.includes('は選べないので、「1%分下がる」で計算しています'));
+});
