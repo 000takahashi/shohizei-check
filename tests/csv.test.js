@@ -241,3 +241,39 @@ test("Codex の指摘（12/3・3回目）：改行が CR だけでも行番号�
   require("../site/csvui.js");
   assert.match(globalThis.CsvUI.readNote(u.read), /残りの1,000行は読み込んでいません/);
 });
+
+test("上限を広げるのは、本物と確かめたパスだけ（2026-12-03 決定 B）", async () => {
+  globalThis.self = globalThis;
+  globalThis.CsvKit = K;
+  require("../site/csvui.js");
+  const U = globalThis.CsvUI;
+  const mem = (o = {}) => ({ getItem: (k) => (k in o ? o[k] : null), setItem: (k, v) => { o[k] = String(v); } });
+  const token = "v1." + Math.floor(Date.now() / 1000 + 86400) + ".abc.xxxxxxxxxxxxxxxxxxxxxxxx";
+  const saved = { ls: globalThis.localStorage, ss: globalThis.sessionStorage, f: globalThis.fetch };
+  Object.defineProperty(globalThis, "localStorage", { value: mem({ test_pass: token }), configurable: true, writable: true });
+  Object.defineProperty(globalThis, "sessionStorage", { value: mem(), configurable: true, writable: true });
+  globalThis.ShopInfo = { freeOpen: () => false };
+  try {
+    // まだ確かめていないパスでは広げない
+    assert.equal(U.applyLimits("test_pass", 0).wide, false);
+    // 偽のパス（サーバーが 401）では広げない。送るのはパスの印だけ
+    let sent = null;
+    globalThis.fetch = (url, o) => { sent = { url, o }; return Promise.resolve({ status: 401, json: () => Promise.resolve({ ok: false }) }); };
+    await new Promise((done) => U.checkPass("test_pass", done));
+    assert.equal(sent.url, "/api/v1/pass/check");
+    assert.equal(sent.o.headers.Authorization, "Bearer " + token);
+    assert.equal(sent.o.body, "{}");
+    assert.equal(U.applyLimits("test_pass", 0).wide, false);
+    // 本物（200・ok）なら、このタブの間は広げる
+    globalThis.fetch = () => Promise.resolve({ status: 200, json: () => Promise.resolve({ ok: true }) });
+    await new Promise((done) => U.checkPass("test_pass", done));
+    assert.equal(U.applyLimits("test_pass", 0).wide, true);
+    assert.equal(sessionStorage.getItem("test_pass_ok"), token);
+  } finally {
+    Object.defineProperty(globalThis, "localStorage", { value: saved.ls, configurable: true, writable: true });
+    Object.defineProperty(globalThis, "sessionStorage", { value: saved.ss, configurable: true, writable: true });
+    globalThis.fetch = saved.f;
+    delete globalThis.ShopInfo;
+    K.setWide(false);
+  }
+});
