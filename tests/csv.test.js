@@ -150,7 +150,7 @@ test('画面の部品：上限の説明と、読み方の知らせ', () => {
   U.applyLimits('', 0);
   assert.match(U.limitText(), /^1回に読み込めるのは、10万行・30MBまでです。/);
   assert.match(U.readNote({ noHeader: true }), /見出しの行が見つからなかった/);
-  assert.match(U.readNote({ joined: 2, ragged: 1 }), /つなぎ直して読みました.*合わない行が1行/);
+  assert.match(U.readNote({ joined: 2, ragged: 1, held: [5] }), /つなぎ直して読みました.*決まらない行が1行あります（5行目）.*確認待ち/);
   assert.match(U.dateNote({ ambiguous: 3 }), /月と日の順が分からない行が3行/);
   assert.equal(U.dateNote({}), '');
   delete globalThis.ShopInfo;
@@ -162,4 +162,48 @@ test("日付が読めない行は数えたうえで、理由ごとの件数を�
   assert.equal(res.used, 2);
   assert.equal(res.from, "2026-05-01");
   assert.deepEqual(res.dateIssues, { ambiguous: 1 });
+});
+
+test("Codex の指摘（12/3）：別の列の数字をつながない・どちらにも読める行は確認待ち", () => {
+  const F = [{ key: 'name', words: ['商品名'] }, { key: 'qty', words: ['数量'] }, { key: 'unit', words: ['仕入れ単価'] }];
+  // "" で囲んだ 2 の後ろの 300 と 500 は、つなげない（数量が 2,300 にならない）
+  let t = K.table('商品名,数量,仕入れ単価\nA,"2",300,500\n', F);
+  assert.deepEqual(t.rows, [['A', '2', '300', '500']]);
+  assert.equal(t.rows[0].held, true);
+  assert.deepEqual(t.read.held, [2]);
+  // 囲みが無くても、2,300|500 と 2|300,500 の2通りに読めるので、当てずに確認待ち
+  t = K.table('商品名,数量,仕入れ単価\nA,2,300,500\nB,1,000,3\n', F);
+  assert.equal(t.rows[0].held, true);
+  assert.deepEqual(t.rows[1], ['B', '1,000', '3']);
+  assert.ok(!t.rows[1].held);
+  assert.equal(t.read.joined, 1);
+  // 日付は終わりまで確かめる
+  assert.equal(K.date('2026/11/130'), '');
+  assert.equal(K.date('2026年11月130日'), '');
+  assert.equal(K.date('2026/11/13 10:00'), '2026-11-13');
+  assert.equal(K.date('2026-11-13T10:00:00'), '2026-11-13');
+  assert.equal(K.date('令和8年11月13日'), '2026-11-13');
+  // 貼り付けの大きさは文字の数でなく UTF-8 のバイト数で数える
+  globalThis.self = globalThis;
+  globalThis.CsvKit = K;
+  require('../site/csvui.js');
+  assert.equal(globalThis.CsvUI.byteSize('あいう'), 9);
+  assert.equal(globalThis.CsvUI.byteSize('abc'), 3);
+  assert.equal(globalThis.CsvUI.byteSize('😀'), 4);
+});
+
+test("Codex の指摘（12/3）：日付の読めない行があれば1年分に直さない・確認待ちの行は集めない", () => {
+  const csv = "日付,収支区分,勘定科目,税区分,金額\n2026/01/10,収入,売上高,課税売上10%,100000\n4/1/2026,収入,売上高,課税売上10%,200000\n";
+  const res = B.run(csv, { included: false });
+  assert.equal(res.totals.saleS, 300000);
+  assert.equal(res.undated, 1);
+  assert.deepEqual(res.undatedLines, [3]);
+  assert.equal(B.canScale(res), false);
+  assert.equal(B.toForm(res, "otherSales", 12).otherSales, 300000); // 360万円にしない
+  const ok = B.run("日付,収支区分,勘定科目,税区分,金額\n2026/01/10,収入,売上高,課税売上10%,100000\n", { included: false });
+  assert.equal(B.canScale(ok), true);
+  assert.equal(B.toForm(ok, "otherSales", 12).otherSales, 1200000);
+  const held = B.run('日付,収支区分,勘定科目,税区分,金額\n2026/01/10,収入,売上高,課税売上10%,100,000,5\n2026/01/11,収入,売上高,課税売上10%,"2,000"\n', { included: false });
+  assert.equal(held.totals.saleS, 2000);
+  assert.equal(held.skipped["確認待ち（列の数が見出しと合わない）"], 1);
 });

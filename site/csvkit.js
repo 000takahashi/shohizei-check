@@ -84,10 +84,16 @@
     return best;
   }
 
+  // 行に印を付ける（数えたり比べたりする時に邪魔をしないよう、見えない印にする）
+  function mark(r, k, v) { Object.defineProperty(r, k, { value: v, enumerable: false, configurable: true, writable: true }); return r; }
+
+  // 戻り値: 行の配列。各行には、"" で囲まれていたセルの印 row.q（true/false の配列・見えない印）が付く
   function parse(text, delim) {
-    text = String(text || '').replace(/^﻿/, '');
+    text = String(text || '').replace(/^\uFEFF/, '');
     var d = delim || sniff(text);
-    var rows = [], row = [], cell = '', q = false, i = 0, c;
+    var rows = [], row = [], qs = [], cell = '', cq = false, q = false, i = 0, c;
+    function endCell() { row.push(cell); qs.push(cq); cell = ''; cq = false; }
+    function endRow() { rows.push(mark(row, 'q', qs)); row = []; qs = []; }
     while (i < text.length) {
       c = text[i];
       if (q) {
@@ -97,11 +103,10 @@
         }
         cell += c; i++; continue;
       }
-      if (c === '"' && cell === '') { q = true; i++; continue; }
-      if (c === d) { row.push(cell); cell = ''; i++; continue; }
+      if (c === '"' && cell === '') { q = true; cq = true; i++; continue; }
+      if (c === d) { endCell(); i++; continue; }
       if (c === '\r' || c === '\n') {
-        row.push(cell); cell = '';
-        rows.push(row); row = [];
+        endCell(); endRow();
         if (c === '\r' && text[i + 1] === '\n') i++;
         i++;
         if (rows.length > cur.rows + 20) break;
@@ -109,10 +114,10 @@
       }
       cell += c; i++;
     }
-    if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+    if (cell !== '' || row.length) { endCell(); endRow(); }
     // 空の行は捨てる。前後の空白も落とす
     return rows
-      .map(function (r) { return r.map(function (s) { return s.trim(); }); })
+      .map(function (r) { return mark(r.map(function (s) { return s.trim(); }), 'q', r.q); })
       .filter(function (r) { return r.some(function (s) { return s !== ''; }); });
   }
 
@@ -216,9 +221,9 @@
   function date(s) {
     s = dclean(s);
     var m;
-    if ((m = /^(\d{4})[\/\-.年](\d{1,2})[\/\-.月](\d{1,2})日?/.exec(s))) return iso(m[1], m[2], m[3]);
+    if ((m = /^(\d{4})[\/\-.年](\d{1,2})[\/\-.月](\d{1,2})日?(?=$|[\st])/.exec(s))) return iso(m[1], m[2], m[3]);
     if ((m = /^(\d{4})(\d{2})(\d{2})$/.exec(s))) return iso(m[1], m[2], m[3]);
-    if ((m = /^(令和|平成|r|h)\s*(\d{1,2}|元)[\/\-.年](\d{1,2})[\/\-.月](\d{1,2})日?/.exec(s))) {
+    if ((m = /^(令和|平成|r|h)\s*(\d{1,2}|元)[\/\-.年](\d{1,2})[\/\-.月](\d{1,2})日?(?=$|[\st])/.exec(s))) {
       return iso(ERA[m[1]] + (m[2] === '元' ? 1 : Number(m[2])), m[3], m[4]);
     }
     // 日/月/年 か 月/日/年（年が後ろ・4けた）。片方が13以上なら順が決まる
@@ -258,18 +263,32 @@
   /*
    * カンマ区切りで「1,000」が "" で囲まれていないと、1 と 000 の2つに分かれて列がずれる。
    * 見出しより列が多い行だけ、「1〜3けたの数」＋「ちょうど3けたの数」の並びをつなぎ直す。
-   * つないで見出しと同じ数になった時だけ直す（ならなければ元のまま）。
+   * "" で囲まれたセルはつながない。つなぎ方を全部試し、見出しと同じ数になる読み方が
+   * ちょうど1つの時だけ直す（2つ以上あれば、どれが正しいか分からないので直さない＝null）。
    */
   var LEFT_NUM = /^[(（\-−△▲¥$￥]*\d{1,3}(,\d{3})*$/;
   var RIGHT_NUM = /^\d{3}(\.\d+)?(円|元|[)）])*$/;
   function joinThousands(row, want) {
     if (row.length <= want) return null;
-    var r = row.slice(), i = 0;
-    while (r.length > want && i < r.length - 1) {
-      if (LEFT_NUM.test(r[i]) && RIGHT_NUM.test(r[i + 1])) { r.splice(i, 2, r[i] + ',' + r[i + 1]); continue; }
-      i++;
+    var found = {}, first = null, n = 0, steps = 0;
+    function go(r, q, i) {
+      if (n > 1 || ++steps > 5000) return;
+      if (r.length === want) {
+        var key = r.join('\u0001');
+        if (!found[key]) { found[key] = true; n++; first = r; }
+        return;
+      }
+      if (i >= r.length - 1) return;
+      go(r, q, i + 1);
+      if (!q[i] && !q[i + 1] && LEFT_NUM.test(r[i]) && RIGHT_NUM.test(r[i + 1])) {
+        var r2 = r.slice(), q2 = q.slice();
+        r2.splice(i, 2, r[i] + ',' + r[i + 1]);
+        q2.splice(i, 2, false);
+        go(r2, q2, i);
+      }
     }
-    return r.length === want ? r : null;
+    go(row.slice(), (row.q || []).slice(), 0);
+    return n === 1 && steps <= 5000 ? first : null;
   }
 
   function hasValue(r) { return r.some(function (s) { return isFinite(num(s)) || date(s); }); }
@@ -281,9 +300,11 @@
    *   noHeader＝見出しの行が見つからず、1行目から中身として読んだ（headerRow は -1）
    *   subHeader＝見出しが2行あったので、下の行の言葉も見出しに足した
    *   joined＝囲まれていない「1,000」をつなぎ直した行の数、ragged＝それでも列の数が合わない行の数
+   *   held＝ragged と同じ行の、元のファイルの行番号（はじめの10件）。この行は rows に残すが、
+   *   row.held（見えない印）が付く。計算では使わず「確認待ち」として見せる
    */
   function table(text, fields) {
-    var read = { noHeader: false, subHeader: false, joined: 0, ragged: 0 };
+    var read = { noHeader: false, subHeader: false, joined: 0, ragged: 0, held: [] };
     var all = parse(text);
     if (!all.length) return { headers: [], map: {}, rows: [], headerRow: 0, truncated: false, read: read };
     var scan = headerScan(all, fields);
@@ -310,14 +331,16 @@
     }
     var want = headers.length;
     if (!read.noHeader && sniff(text) === ',') {
-      body = body.map(function (r) {
+      body = body.map(function (r, bi) {
         if (r.length <= want) return r;
         var extra = r.slice(want);
         if (extra.every(function (v) { return v === ''; })) return r.slice(0, want); // 行の終わりの余分なカンマ
-        var j = joinThousands(r, want);
+        // "" で囲んだセルがある行は、書き出した側が囲み方を守っている。囲まれていない所をつなぐと別の列を混ぜるので、つながない
+        var j = r.q && r.q.some(Boolean) ? null : joinThousands(r, want);
         if (j) { read.joined++; return j; }
         read.ragged++;
-        return r;
+        if (bi < cur.rows && read.held.length < 10) read.held.push(h + bi + 2);
+        return mark(r.slice(), 'held', true);
       });
     }
     var truncated = body.length > cur.rows;

@@ -44,13 +44,28 @@
   }
 
   // 表の読み方で気をつけた所を、利用者向けの文にする（read は CsvKit.table の read）
+  // 文字の大きさ（ファイルにした時の UTF-8 のバイト数）。日本語は1文字3バイトなので、文字の数では数えない
+  function byteSize(t) {
+    t = String(t || '');
+    if (typeof TextEncoder !== 'undefined') return new TextEncoder().encode(t).length;
+    var n = 0;
+    for (var i = 0; i < t.length; i++) {
+      var c = t.charCodeAt(i);
+      if (c < 0x80) n += 1; else if (c < 0x800) n += 2;
+      else if (c >= 0xd800 && c <= 0xdbff) { n += 4; i++; } else n += 3;
+    }
+    return n;
+  }
   function readNote(read) {
     if (!read) return '';
     var n = [];
     if (read.noHeader) n.push('見出しの行が見つからなかったため、1行目から中身として読みました。下の「列の当てはめ」で、どの列が何かをお選びください。');
     if (read.subHeader) n.push('見出しが2行あったため、2行を合わせて見出しとして読みました。');
     if (read.joined) n.push('「1,000」のように "" で囲まれていない数字で列がずれていた' + read.joined + '行は、つなぎ直して読みました。');
-    if (read.ragged) n.push('列の数が見出しと合わない行が' + read.ragged + '行あります。数字のカンマ（1,000 など）を "" で囲むか、カンマを消してから読み込み直すと正しく読めます。');
+    if (read.ragged) {
+      var at = read.held && read.held.length ? '（' + read.held.join('・') + '行目' + (read.ragged > read.held.length ? 'など' : '') + '）' : '';
+      n.push('列の数が見出しと合わず、どう読めばよいか決まらない行が' + read.ragged + '行あります' + at + '。この行は確認待ちとして、計算に入れていません。数字のカンマ（1,000 など）を "" で囲むか、カンマを消してから読み込み直してください。');
+    }
     return n.join('');
   }
 
@@ -79,8 +94,11 @@
         (L.wide ? '' : 'パスをお持ちの間は' + mb(K.WIDE.bytes) + 'まで読み込めます。') + '期間などで分けると読み込めます。';
     }
     function refresh() { applyLimits(opt.passKey, opt.wideRows); if (opt.limitEl) opt.limitEl.textContent = limitText(); }
+    // 続けて2つ選んだ時に、先に選んだ方の結果で上書きしないよう、いちばん新しい読み込みだけを使う
+    var gen = 0;
     function readFile(f) {
       if (!f) return;
+      var my = ++gen;
       refresh();
       if (/\.(xlsx|xlsm|xls|numbers|ods)$/i.test(f.name)) {
         openPaste();
@@ -94,10 +112,11 @@
       if (f.size > K.MAX_BYTES) { opt.onError(tooBig()); return; }
       var fr = new FileReader();
       fr.onload = function () {
+        if (my !== gen) return;
         var d = K.decode(fr.result);
         opt.onText(d.text, { name: f.name, encoding: d.encoding });
       };
-      fr.onerror = function () { opt.onError('ファイルを読み込めませんでした。'); };
+      fr.onerror = function () { if (my === gen) opt.onError('ファイルを読み込めませんでした。'); };
       fr.readAsArrayBuffer(f);
     }
     refresh();
@@ -115,9 +134,10 @@
     if (opt.paste && opt.pasteBtn) {
       opt.pasteBtn.addEventListener('click', function () {
         var t = opt.paste.value;
+        gen++; // 読み込み中のファイルがあっても、貼り付けた表を優先する
         refresh();
         if (!t.trim()) { opt.onError('貼り付ける欄が空欄です。表を貼り付けてください。'); return; }
-        if (t.length > K.MAX_BYTES) { opt.onError(tooBig()); return; }
+        if (byteSize(t) > K.MAX_BYTES) { opt.onError(tooBig()); return; }
         opt.onText(t, { name: '貼り付けた表', encoding: '' });
       });
     }
@@ -191,5 +211,5 @@
     }
   }
 
-  root.CsvUI = { esc: esc, setupInput: setupInput, applyLimits: applyLimits, limitText: limitText, readNote: readNote, dateNote: dateNote, renderMapping: renderMapping, download: download, copy: copy };
+  root.CsvUI = { esc: esc, setupInput: setupInput, applyLimits: applyLimits, limitText: limitText, readNote: readNote, dateNote: dateNote, byteSize: byteSize, renderMapping: renderMapping, download: download, copy: copy };
 })(typeof self !== 'undefined' ? self : this);
