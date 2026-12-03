@@ -7,7 +7,7 @@ import { TOOL } from '../functions/_lib/tools.mjs';
 const SAMPLE = { preset: 'restaurant', eatIn: 30000000, foodSales: 8000000, foodBuy: 9000000, otherBuy: 6000000, baseSales: 38000000, current: 'general' };
 const html = readFileSync(new URL('../site/index.html', import.meta.url), 'utf8');
 const list = (name) => JSON.parse(html.match(new RegExp('var ' + name + ' = (\\[[^\\]]+\\])'))[1].replace(/'/g, '"'));
-const FIELDS = list('MONEY').concat(['kind', 'current', 'who', 'endMonth', 'per', 'tax', 'foodKubun', 'eatInKubun', 'otherKubun']).concat(list('CHECKS'));
+const FIELDS = list('MONEY').concat(['kind', 'current', 'who', 'endMonth', 'per', 'tax', 'foodKubun', 'eatInKubun', 'otherKubun', 'foodPass']).concat(list('CHECKS'));
 
 test('答えに画面で開くリンクと使った条件が付き、リンクは画面が読む欄の名前だけを使う', () => {
   for (const [name, hash] of [['compare_tax_methods', ''], ['compare_normal_year', '#year']]) {
@@ -97,4 +97,25 @@ test('自動で見つける案内：/.well-known/mcp.json に窓口と道具と�
 test('画面に「AIに渡す」があり、リンクに今の条件を入れる', () => {
   assert.ok(html.includes('id="btnToAi"'));
   assert.ok(/btnToAi'\)\.addEventListener[\s\S]{0,400}FIELDS\.forEach/.test(html));
+});
+
+// 食材の仕入れ値が下がらなかったら（2026-12-03）：画面の選択を AI の窓口でも引き継ぐ
+test('foodPass：リンクから読み、答えとリンクに戻し、計算は画面と同じ', () => {
+  const m = fromScreenLink('https://shohizei-check.com/?eatIn=36000000&foodSales=4000000&foodBuy=12000000&otherBuy=9000000&tax=excl&per=year&foodPass=0');
+  assert.equal(m.args.foodPass, '0');
+  const base = { eatIn: 36e6, foodSales: 4e6, foodBuy: 12e6, otherBuy: 9e6, baseSales: 38e6, current: 'general' };
+  const r0 = TOOL.compare_tax_methods.run({ ...base, foodPass: '0' });
+  const r1 = TOOL.compare_tax_methods.run(base);
+  assert.equal(r1.foodPurchasePrices.foodPass, '1');
+  assert.ok(r1.inputsUsed.defaulted.includes('foodPass'));
+  assert.equal(r1.foodPurchasePrices.cashChangeIfStayYen, 0);
+  assert.ok(r0.foodPurchasePrices.cashChangeIfStayYen < -600000);
+  assert.equal(new URL(r0.openInBrowser).searchParams.get('foodPass'), '0');
+  const viaLink = TOOL.compare_tax_methods.run({ screenLink: r0.openInBrowser });
+  assert.equal(viaLink.foodPurchasePrices.cashChangeIfStayYen, r0.foodPurchasePrices.cashChangeIfStayYen);
+});
+
+test('画面の説明：本則課税の納税が減るお店に「納税は増えます」と言い切らない', () => {
+  assert.ok(!html.includes('メニューの値段がそのままなら納税は増えます'));
+  assert.ok(html.includes('どちらが多く減るかで、納税は増えも減りもします'));
 });

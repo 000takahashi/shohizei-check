@@ -237,3 +237,9 @@ test('1%の月が一部の期間は、食材と売上の増減もその月の分
   assert.equal(Math.round(c.foodSalesCashChange), -210000);
   assert.equal(Math.round(c.handIfStay), 0);
 });
+
+test('持ち帰りが多く食材が少ないお店は、本則課税の納税が減る（説明はそれに合わせて出し分ける）', () => {
+  const c = S.compare({ eatIn: 36e6, foodSales: 12e6, foodBuy: 4e6, otherBuy: 9e6, current: 'general', share: 9 / 12, foodPass: 1 });
+  assert.equal(Math.round(c.changeIfStay), -420000);
+  assert.ok(Math.abs(c.handIfStay) < 1);
+});

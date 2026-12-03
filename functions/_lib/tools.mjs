@@ -37,6 +37,7 @@ const BUSINESS = {
   amountsIncludeTax: { type: 'boolean', description: 'true if the five sales and purchase amounts include tax (food at 8%, others at 10%), as on the site\'s 税込 input. Default false (excluding tax).' },
   invoice: { type: 'boolean', description: 'Registered as a qualified invoice issuer (then tax-exempt status is not allowed). Default false.' },
   specifiedOver: { type: 'boolean', description: 'In the specified period (e.g. January-June of the previous year) both sales and salaries exceeded 10 million yen. Default false.' },
+  foodPass: { type: 'string', enum: ['1', '0.5', '0'], description: 'compare_tax_methods only: how much suppliers lower food purchase prices when the rate drops to 1%. "1" = by the full tax cut (tax-excluded price unchanged), "0.5" = half, "0" = not at all (tax-included price stays the same as today). Default "1". The site\'s 「食材の仕入れ値が下がらなかったら」 choice.' },
   ...WHO,
   screenLink: {
     type: 'string', maxLength: 4000,
@@ -58,6 +59,7 @@ function toInput(a) {
     eatInKubun: a.eatInKubun || 4,
     otherKubun: a.otherKubun || (pre ? pre.otherKubun : 2),
     invoice: !!a.invoice, specifiedOver: !!a.specifiedOver,
+    foodPass: a.foodPass === undefined ? 1 : Number(a.foodPass),
   };
 }
 const blank = (a) => FLOWS.every((k) => !a[k]);
@@ -68,13 +70,13 @@ const method = (o) => ({ key: o.key, label: LABEL[o.key], labelEn: LABEL_EN[o.ke
 
 
 // 計算に使った条件の一覧（defaulted は、呼んだ側が渡さず、こちらが既定の値で埋めた項目）
-const DEFAULTS = { current: 'general', who: 'individual', endMonth: 3, foodKubun: null, eatInKubun: 4, otherKubun: null, amountsIncludeTax: false, invoice: false, specifiedOver: false };
+const DEFAULTS = { foodPass: '1', current: 'general', who: 'individual', endMonth: 3, foodKubun: null, eatInKubun: 4, otherKubun: null, amountsIncludeTax: false, invoice: false, specifiedOver: false };
 function inputsUsed(a, p) {
   const used = {
     eatIn: a.eatIn || 0, foodSales: a.foodSales || 0, otherSales: a.otherSales || 0, foodBuy: a.foodBuy || 0, otherBuy: a.otherBuy || 0,
     amountsIncludeTax: !!a.amountsIncludeTax, baseSales: a.baseSales === undefined ? null : a.baseSales,
     current: p.current, preset: a.preset || null, foodKubun: p.foodKubun, eatInKubun: p.eatInKubun, otherKubun: p.otherKubun,
-    invoice: p.invoice, specifiedOver: p.specifiedOver, who: who(a), endMonth: who(a) === 'corporate' ? endMonth(a) : null,
+    invoice: p.invoice, specifiedOver: p.specifiedOver, foodPass: String(p.foodPass), who: who(a), endMonth: who(a) === 'corporate' ? endMonth(a) : null,
   };
   const defaulted = Object.keys(DEFAULTS).filter((k) => a[k] === undefined && !(k === 'endMonth' && who(a) !== 'corporate'));
   if (a.baseSales === undefined) defaulted.push('baseSales');
@@ -98,6 +100,7 @@ function screenLink(a, p, hash) {
   q.set('invoice', p.invoice ? '1' : '');
   q.set('specifiedOver', p.specifiedOver ? '1' : '');
   q.set('tokurei', '');
+  q.set('foodPass', String(p.foodPass));
   return SITE + '/?' + q.toString() + (hash || '');
 }
 const HUMAN = 'inputsUsed lists every value used (defaulted = values you did not pass that this tool filled in). openInBrowser opens the same numbers on the site (Japanese) so a person can check and change them; show it to the user. ';
@@ -129,6 +132,13 @@ export const TOOLS = [
         changeIfStayYen: yen(c.changeIfStay),
         saveBySwitchYen: yen(c.saveBySwitch),
         shouldSwitch: c.shouldSwitch,
+        foodPurchasePrices: {
+          foodPass: String(c.foodPass),
+          foodCostChangeYen: yen(c.foodCostChange),
+          foodSalesCashChangeYen: yen(c.foodSalesCashChange),
+          cashChangeIfStayYen: yen(c.handIfStay),
+          note: 'Change for this period compared with one year today, keeping the current method. foodCost = what the business pays for food (tax included); foodSalesCash = takeout and other food sales received (tax included, takeout prices lowered by the cut); cashChange = money left in hand (sales cash minus tax and food cost). Eat-in prices, other costs and volumes are assumed unchanged.',
+        },
         fullYearAt1Percent: { bestKey: c.full.bestKey, bestTaxYen: yen(c.full.bestTax), stayTaxYen: yen(c.full.stayTax) },
         filing: { needed: !!st.need, form: st.form || null, deadline: st.deadline || null, specialRule: !!st.special, note: st.text },
         notes: c.notes,
@@ -224,6 +234,7 @@ export function fromScreenLink(link) {
   for (const k of ['foodKubun', 'eatInKubun', 'otherKubun']) { const x = n(k); if (Number.isInteger(x) && x >= 1 && x <= 6) args[k] = x; }
   if (q.get('invoice') === '1') args.invoice = true;
   if (q.get('specifiedOver') === '1') args.specifiedOver = true;
+  if (['1', '0.5', '0'].includes(q.get('foodPass'))) args.foodPass = q.get('foodPass');
   if (q.get('tokurei') === '1') ignored.push('tokurei (the 20%/30% special rule is not calculated by these tools; see assumptions)');
   return { args, ignored, monthly, hash: u.hash || '' };
 }
