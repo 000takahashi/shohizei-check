@@ -12,11 +12,13 @@
   // kintoAdd: 県民税の均等割の上乗せ（県の条例）。
   // kintoFree: 住民税の均等割がかからない合計所得の線（ひとり暮らし。市の区分で違う）。
   // iryoLow: 都の独自の軽減（所得割を、もとの所得15万円以下は5割・20万円以下は2.5割軽く）。東京都だけ。
+  // round: 後期高齢者医療の保険料の端数（広域連合ごと）。省略＝医療分・子ども分それぞれ100円未満切り捨て（東京都・北海道・岩手県）。
+  //   1＝均等割と所得割をそれぞれ1円未満で切り捨てて足すだけ（大阪府・沖縄県）。
   const CITIES = {
     shinjuku: { name: "新宿区", pref: "東京都", iryo: { eq: 53300, rate: 0.0988 }, kodomo: { eq: 1300, rate: 0.0026 }, kaigo: 87120, kaigoMax: 1250000, kaigoMaxIn: false, kintoAdd: 0, kintoFree: 450000, iryoLow: true },
-    osaka: { name: "大阪市", pref: "大阪府", iryo: { eq: 64931, rate: 0.1151 }, kodomo: { eq: 1373, rate: 0.0024 }, kaigo: 122087, kaigoMax: 1250000, kaigoMaxIn: true, kintoAdd: 300, kintoFree: 450000 },
+    osaka: { name: "大阪市", pref: "大阪府", iryo: { eq: 64931, rate: 0.1151 }, kodomo: { eq: 1373, rate: 0.0024 }, kaigo: 122087, kaigoMax: 1250000, kaigoMaxIn: true, kintoAdd: 300, kintoFree: 450000, round: 1 },
     sapporo: { name: "札幌市", pref: "北海道", iryo: { eq: 59963, rate: 0.1161 }, kodomo: { eq: 1364, rate: 0.0028 }, kaigo: 79661, kaigoMax: 1350000, kaigoMaxIn: false, kintoAdd: 0, kintoFree: 450000 },
-    naha: { name: "那覇市", pref: "沖縄県", iryo: { eq: 61000, rate: 0.1081 }, kodomo: { eq: 1290, rate: 0.0026 }, kaigo: 92424, kaigoMax: 1200000, kaigoMaxIn: false, kintoAdd: 0, kintoFree: 420000 },
+    naha: { name: "那覇市", pref: "沖縄県", iryo: { eq: 61000, rate: 0.1081 }, kodomo: { eq: 1290, rate: 0.0026 }, kaigo: 92424, kaigoMax: 1200000, kaigoMaxIn: false, kintoAdd: 0, kintoFree: 420000, round: 1 },
     morioka: { name: "盛岡市", pref: "岩手県", iryo: { eq: 48800, rate: 0.0850 }, kodomo: { eq: 1366, rate: 0.0026 }, kaigo: 90200, kaigoMax: 1200000, kaigoMaxIn: false, kintoAdd: 1000, kintoFree: 415000 },
   };
   const PENSION = { min: 0, max: 4000000 };
@@ -50,7 +52,7 @@
 
   // 後期高齢者医療の保険料（ひとり暮らし）。均等割は世帯の所得で7割・5割・2割軽くなる（令和8年度の線）。
   // 令和8・9年度は、7割の区分の医療分だけ7.2割軽くなる（国が用意した仕組みを、各県の広域連合が採用した。対象の5地域はすべて採用）。
-  // 医療分と子ども分をそれぞれ計算し、それぞれ100円未満を切り捨てて足す。
+  // 医療分と子ども分をそれぞれ計算して足す。端数の扱いは広域連合ごと（CITIES の round）。
   function iryoPremium(income, c) {
     const kei = Math.max(0, income - 150000); // 65歳以上は年金の所得から15万円を引いて判定する
     let cut = 1, cutIryo = 1;
@@ -60,8 +62,13 @@
     const base = Math.max(0, income - 430000);
     let low = 1;
     if (c.iryoLow && base > 0) low = base <= 150000 ? 0.5 : base <= 200000 ? 0.75 : 1;
-    // 円未満を途中で落とさず、均等割と所得割を足してから100円未満を切り捨てる（東京都の公式の試算と同じ）
-    const part = (eq, rate, k) => floor(eq * k + base * rate * low + 1e-6, 100);
+    // 軽減後の均等割は1円未満を切り捨てる（岩手県の計算例・北海道の試算）。
+    // round 100 の地域は、均等割と所得割を足してから100円未満を切り捨てる（東京都・北海道・岩手県の公式の試算と同じ）。
+    // round 1 の地域は、所得割も1円未満を切り捨てて足すだけ（大阪府の試算・沖縄県のモデルケース）。
+    const part = (eq, rate, k) => {
+      const e = Math.floor(eq * k + 1e-6), w = base * rate * low;
+      return c.round === 1 ? e + Math.floor(w + 1e-6) : floor(e + w + 1e-6, 100);
+    };
     const iryo = part(c.iryo.eq, c.iryo.rate, cutIryo);
     const kodomo = part(c.kodomo.eq, c.kodomo.rate, cut);
     return { total: iryo + kodomo, iryo, kodomo, cut, low };
