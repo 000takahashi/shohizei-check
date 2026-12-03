@@ -288,3 +288,22 @@ test('個人で3割特例の方が少ない時：画面は「届出不要」な�
   const corp = TOOL.compare_tax_methods.run({ screenLink: TOKUREI_LINK.replace('who=individual', 'who=corporate') });
   assert.equal(corp.thirtyPercentRule2027, undefined);
 });
+
+// Codex 8回目（2026-12-03）：比較用のチェックだけ（令和8年分は本則）でも、3割特例が一番少ない時は添える
+test('3割特例の比較：チェックだけの個人にも、画面と同じ条件で添える（令和8年分の2割適用とは分けて判定）', () => {
+  const L = TOKUREI_LINK.replace('current=tokurei', 'current=general').replace('tokurei=&', 'tokurei=1&');
+  const r = TOOL.compare_tax_methods.run({ screenLink: L });
+  assert.equal(r.inputsUsed.becameTaxableByInvoice, true);
+  assert.equal(r.inputsUsed.usedTwentyPercentRuleLastPeriod, false);
+  assert.equal(r.filing.deadline, '2026-12-31'); // 令和8年分に2割特例を使っていないので延びない
+  assert.equal(r.thirtyPercentRule2027.cheapestOnSite, true);
+  assert.ok(r.notes.includes(r.thirtyPercentRule2027.note));
+  assert.equal(new URL(r.openInBrowser).searchParams.get('tokurei'), '1');
+  // 直接入力でも同じ。登録欄を省いても登録済み
+  const d = TOOL.compare_tax_methods.run({ eatIn: 6e6, foodSales: 1e6, foodBuy: 2e6, otherBuy: 1e6, baseSales: 9e6, preset: 'restaurant', becameTaxableByInvoice: true });
+  assert.equal(d.inputsUsed.invoice, true);
+  assert.equal(d.thirtyPercentRule2027.cheapestOnSite, true);
+  // チェックも適用歴も無い個人・法人には出さない
+  assert.equal(TOOL.compare_tax_methods.run({ eatIn: 6e6, foodSales: 1e6, foodBuy: 2e6, otherBuy: 1e6, baseSales: 9e6, invoice: true }).thirtyPercentRule2027, undefined);
+  assert.equal(TOOL.compare_tax_methods.run({ eatIn: 6e6, foodSales: 1e6, foodBuy: 2e6, otherBuy: 1e6, baseSales: 9e6, who: 'corporate', becameTaxableByInvoice: true }).thirtyPercentRule2027, undefined);
+});

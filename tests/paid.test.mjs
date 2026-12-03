@@ -342,6 +342,21 @@ test('2割・3割特例の個人: 最初の期間から簡易課税にする届�
   assert.equal(noUse.best.filings.find((x) => x.index === 0 && x.to === 'simple').deadline, '2026-12-31');
   assert.equal(noUse.best.filings.find((x) => x.index === 0 && x.to === 'simple').tokurei, undefined);
   assert.equal(S.steps('general', 'simple', 'individual', 12, false, false).deadline, '2026-12-31');
-  // 法人には当てはめない
-  assert.equal(cleanPlan({ ...base, who: 'corporate', current: 'tokurei', tokurei: true }).input.tokurei, false);
+  // 法人も、前の事業年度に2割特例を使ったなら、この事業年度の申告期限まで（国税庁の例：3月決算 2028-05-31、12月決算 2028-02-29）
+  const corp = { ...base, foodSales: 1_000_000, foodBuy: 2_000_000, otherBuy: 1_000_000, eatIn: 6_000_000, foodKubun: 3, otherKubun: 4, invoice: false, who: 'corporate', current: 'tokurei' };
+  for (const [m, dl] of [[3, '2028-05-31'], [12, '2028-02-29']]) {
+    const c = cleanPlan({ ...corp, endMonth: m }).input;
+    assert.equal(c.tokurei, true);
+    assert.equal(c.invoice, true); // 2割特例を使った＝登録を受けている
+    const r = plan(c, '2026-12-03');
+    const fc = r.best.filings.find((x) => x.index === 0 && x.to === 'simple');
+    assert.equal(fc.deadline, dl);
+    assert.equal(fc.tokurei, true);
+    assert.ok(r.notes.some((x) => x.includes(dl)));
+    // 基準日を 2027-04-02 に進めても、申告期限の前なら最初の期間から簡易課税の道が残る
+    assert.equal(plan(c, '2027-04-02').best.path[0], 'simple');
+  }
+  // 使っていない法人は、ふつうの期限（期間が始まる前日）
+  const corpGen = plan(cleanPlan({ ...corp, current: 'general', invoice: true, endMonth: 3 }).input, '2026-12-03');
+  assert.equal(corpGen.best.filings.find((x) => x.index === 0 && x.to === 'simple').deadline, '2027-03-31');
 });
