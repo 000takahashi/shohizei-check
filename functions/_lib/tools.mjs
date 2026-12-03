@@ -226,7 +226,8 @@ export function fromScreenLink(link) {
   for (const k of FLOWS) { const x = n(k); if (x !== undefined) args[k] = monthly ? x * 12 : x; }
   if (n('baseSales') !== undefined) args.baseSales = n('baseSales');
   if (q.get('tax') === 'incl') args.amountsIncludeTax = true;
-  if (q.get('kind') && S.PRESETS[q.get('kind')]) args.preset = q.get('kind');
+  // 業種が無い・読めないリンクは、画面と同じく飲食店として読む（区分の既定が画面とそろう）
+  args.preset = q.get('kind') && S.PRESETS[q.get('kind')] ? q.get('kind') : 'restaurant';
   const tokureiOnScreen = q.get('who') !== 'corporate' && (q.get('current') === 'tokurei' || q.get('tokurei') === '1');
   if (['general', 'simple', 'exempt'].includes(q.get('current'))) args.current = q.get('current');
   else if (q.get('current') === 'tokurei') ignored.push('current=tokurei (the 20% special rule is not calculated by these tools; standard taxation is used as the current method)');
@@ -235,7 +236,8 @@ export function fromScreenLink(link) {
   else if (q.get('who') === 'individual') args.who = 'individual';
   const em = n('endMonth'); if (em >= 1 && em <= 12 && Number.isInteger(em)) args.endMonth = em;
   for (const k of ['foodKubun', 'eatInKubun', 'otherKubun']) { const x = n(k); if (Number.isInteger(x) && x >= 1 && x <= 6) args[k] = x; }
-  if (q.get('invoice') === '1') args.invoice = true;
+  // 画面は、2割・3割特例を選んだ個人をインボイス登録済みとして計算する（特例の税額は外しても、登録は引き継ぐ）
+  if (q.get('invoice') === '1' || tokureiOnScreen) args.invoice = true;
   if (q.get('specifiedOver') === '1') args.specifiedOver = true;
   if (['1', '0.5', '0'].includes(q.get('foodPass'))) args.foodPass = q.get('foodPass');
   else if (q.get('foodPass') !== null && q.get('foodPass').trim() !== '') ignored.push('foodPass=' + q.get('foodPass') + ' (allowed values are 1, 0.5 and 0; the default 1 was used)');

@@ -15,7 +15,7 @@
 試算の結果の下に「1%分下がる・半分だけ・下がらない」の3つを選ぶ欄がある（`compare` の `foodPass`、1・0.5・0、省略時 1＝今までと同じ）。
 下がらない時は、食材の税込の値段が今と同じとして、税抜を 1.08/1.01 倍にして計算する。
 あわせて、納税・食材に払うお金・持ち帰りの売上（税抜はそのまま＝1%分値下げ）の増減と、手元に残るお金の増減（`handIfStay`）を出す。
-店内の値段・ほかの経費・売れる量は今と同じとする目安。AI 向けの道具 `compare_tax_methods` も `foodPass`（'1'・'0.5'・'0'）を受け取り、`foodPurchasePrices` で同じ増減を返す。画面のリンク（`openInBrowser`・`screenLink`）にも入る。 リンクの `foodPass` が 1・0.5・0 以外なら 1 で計算し、画面は受け取った時に、道具は `fromScreenLink.ignored` で知らせる。AI の道具は2割・3割特例を計算しないので、特例を選んだ画面のリンクでは `fromScreenLink.warning`（`notes` の先頭にも）で伝え、特例を見る先は特例の残った元のリンク `fromScreenLink.specialRuleLink` を案内する（`openInBrowser` は特例なし。受け取った URL はそのまま返さず、公式の https のアドレスに画面の欄だけを載せて組み直す）。画面の「AIに渡す」の下とコピーする文にも注意を出す（2026-12-03）。
+店内の値段・ほかの経費・売れる量は今と同じとする目安。AI 向けの道具 `compare_tax_methods` も `foodPass`（'1'・'0.5'・'0'）を受け取り、`foodPurchasePrices` で同じ増減を返す。画面のリンク（`openInBrowser`・`screenLink`）にも入る。 リンクの `foodPass` が 1・0.5・0 以外なら 1 で計算し、画面は受け取った時に、道具は `fromScreenLink.ignored` で知らせる。AI の道具は2割・3割特例を計算しないので、特例を選んだ画面のリンクでは `fromScreenLink.warning`（`notes` の先頭にも）で伝え、特例を見る先は特例の残った元のリンク `fromScreenLink.specialRuleLink` を案内する（`openInBrowser` は特例なし。受け取った URL はそのまま返さず、公式の https のアドレスに画面の欄だけを載せて組み直す）。画面と同じく登録済み（`invoice`）として読み、画面の「AIに渡す」の下とコピーする文にも注意を出す。業種の無いリンクは画面と同じく飲食店の区分で読む（2026-12-03）。
 
 ## 有料の機能（パス）
 

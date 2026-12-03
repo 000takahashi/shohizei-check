@@ -179,3 +179,33 @@ test('特例の案内先は、公式の https・ホスト名・ポートなし�
     assert.equal(u.searchParams.get('eatIn'), '6000000');
   }
 });
+
+// Codex 5回目（2026-12-03）：画面が自動で決める条件を、AI の窓口にも渡す
+test('2割特例のリンク：インボイス登録を引き継ぎ、免税を一番安いと言わない（画面と同じ）', () => {
+  const r = TOOL.compare_tax_methods.run({ screenLink: TOKUREI_LINK });
+  assert.equal(r.inputsUsed.invoice, true);
+  assert.equal(r.methods.find((m) => m.key === 'exempt').allowed, false);
+  assert.notEqual(r.best.key, 'exempt');
+  assert.equal(r.best.key, 'simple');
+  assert.equal(r.best.taxYen, 246000);
+  // 特例のチェックだけ（今は本則）でも、画面と同じく登録済み
+  const chk = TOOL.compare_tax_methods.run({ screenLink: TOKUREI_LINK.replace('current=tokurei', 'current=general').replace('tokurei=&', 'tokurei=1&') });
+  assert.equal(chk.inputsUsed.invoice, true);
+  // 法人は特例を使えない：登録は付けない
+  const corp = TOOL.compare_tax_methods.run({ screenLink: TOKUREI_LINK.replace('who=individual', 'who=corporate') });
+  assert.equal(corp.inputsUsed.invoice, false);
+});
+
+test('業種の無いリンクは、画面と同じく飲食店の区分で読む', () => {
+  const r = TOOL.compare_tax_methods.run({ screenLink: 'https://shohizei-check.com/?eatIn=6000000&foodSales=1000000&foodBuy=2000000&otherBuy=1000000&baseSales=9000000' });
+  assert.equal(r.inputsUsed.preset, 'restaurant');
+  assert.equal(r.inputsUsed.foodKubun, 3);
+  assert.equal(r.inputsUsed.otherKubun, 4);
+  const k = TOOL.compare_tax_methods.run({ screenLink: 'https://shohizei-check.com/?eatIn=6000000&foodBuy=2000000&kind=restaurant&foodKubun=2&otherKubun=2' });
+  assert.equal(k.inputsUsed.foodKubun, 2);
+});
+
+test('画面の説明：「半分だけ」の時は「値下げしないと」と言わない', () => {
+  assert.ok(html.includes("c.foodPass === 0.5"));
+  assert.ok(html.includes('仕入れ先が半分しか値下げしないと'));
+});
