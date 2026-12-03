@@ -7,17 +7,18 @@
 })(typeof self !== "undefined" ? self : this, function () {
   // 令和8年度（2026年度）の料率。すべて各市・各広域連合の公式ページで確かめた値（2026-12-02）。
   // iryo: 後期高齢者医療（都道府県ごと・2年ごと）均等割と所得割率。kodomo: 子ども・子育て支援金の分。
-  // kaigo: 介護保険料（市ごと・3年ごと）。本人に住民税がかかり、合計所得が120万円未満の段階の年額。
-  // kintoAdd: 県民税の均等割の上乗せ（県の条例）。級地は住民税の均等割が0円になる所得の線に使う。
+  // kaigo: 介護保険料（市ごと・3年ごと）。本人に住民税がかかる段階のうち、いちばん下の段階の年額。
+  //   kaigoMax: その段階の合計所得の上限（円）、kaigoMaxIn: 上限ちょうどを含むか（大阪市は「以下」）。
+  // kintoAdd: 県民税の均等割の上乗せ（県の条例）。
+  // kintoFree: 住民税の均等割がかからない合計所得の線（ひとり暮らし。市の区分で違う）。
+  // iryoLow: 都の独自の軽減（所得割を、もとの所得15万円以下は5割・20万円以下は2.5割軽く）。東京都だけ。
   const CITIES = {
-    shinjuku: { name: "新宿区", pref: "東京都", iryo: { eq: 53300, rate: 0.0988 }, kodomo: { eq: 1300, rate: 0.0026 }, kaigo: 87120, kintoAdd: 0 },
-    osaka: { name: "大阪市", pref: "大阪府", iryo: { eq: 64931, rate: 0.1151 }, kodomo: { eq: 1373, rate: 0.0024 }, kaigo: 122087, kintoAdd: 300 },
-    sapporo: { name: "札幌市", pref: "北海道", iryo: { eq: 59963, rate: 0.1161 }, kodomo: { eq: 1364, rate: 0.0028 }, kaigo: 79661, kintoAdd: 0 },
-    naha: { name: "那覇市", pref: "沖縄県", iryo: { eq: 61000, rate: 0.1081 }, kodomo: { eq: 1290, rate: 0.0026 }, kaigo: 92424, kintoAdd: 0 },
-    morioka: { name: "盛岡市", pref: "岩手県", iryo: { eq: 48800, rate: 0.0850 }, kodomo: { eq: 1366, rate: 0.0026 }, kaigo: 90200, kintoAdd: 1000 },
+    shinjuku: { name: "新宿区", pref: "東京都", iryo: { eq: 53300, rate: 0.0988 }, kodomo: { eq: 1300, rate: 0.0026 }, kaigo: 87120, kaigoMax: 1250000, kaigoMaxIn: false, kintoAdd: 0, kintoFree: 450000, iryoLow: true },
+    osaka: { name: "大阪市", pref: "大阪府", iryo: { eq: 64931, rate: 0.1151 }, kodomo: { eq: 1373, rate: 0.0024 }, kaigo: 122087, kaigoMax: 1250000, kaigoMaxIn: true, kintoAdd: 300, kintoFree: 450000 },
+    sapporo: { name: "札幌市", pref: "北海道", iryo: { eq: 59963, rate: 0.1161 }, kodomo: { eq: 1364, rate: 0.0028 }, kaigo: 79661, kaigoMax: 1350000, kaigoMaxIn: false, kintoAdd: 0, kintoFree: 450000 },
+    naha: { name: "那覇市", pref: "沖縄県", iryo: { eq: 61000, rate: 0.1081 }, kodomo: { eq: 1290, rate: 0.0026 }, kaigo: 92424, kaigoMax: 1200000, kaigoMaxIn: false, kintoAdd: 0, kintoFree: 420000 },
+    morioka: { name: "盛岡市", pref: "岩手県", iryo: { eq: 48800, rate: 0.0850 }, kodomo: { eq: 1366, rate: 0.0026 }, kaigo: 90200, kaigoMax: 1200000, kaigoMaxIn: false, kintoAdd: 1000, kintoFree: 415000 },
   };
-  // 市の表の介護保険料が使える年金額の範囲（本人課税・合計所得120万円未満＝年金156万〜229万円台）
-  const KAIGO_RANGE = { min: 1560000, max: 2299999 };
   const PENSION = { min: 0, max: 4000000 };
 
   // 介護保険料の全国平均（65歳以上・月額）。厚生労働省の公表資料。3年ごとに市が決める。
@@ -26,7 +27,7 @@
     ["2009〜2011年度", 4160], ["2012〜2014年度", 4972], ["2015〜2017年度", 5514],
     ["2018〜2020年度", 5869], ["2021〜2023年度", 6014], ["2024〜2026年度", 6225],
   ];
-  // 後期高齢者医療の保険料の全国平均（月額）。厚生労働省（2026年4月10日）。
+  // 後期高齢者医療の保険料の全国平均（月額の見込み）。厚生労働省（2026年4月10日）。
   const IRYO_AVG = { before: 7411, now: 7989 };
 
   const floor = (x, u) => Math.floor(x / u) * u;
@@ -47,34 +48,42 @@
     return Math.max(0, Math.floor(p - ded));
   }
 
-  // 後期高齢者医療の保険料（ひとり暮らし）。均等割は世帯の所得で7割・5割・2割軽くなる（令和8年度の線）
+  // 後期高齢者医療の保険料（ひとり暮らし）。均等割は世帯の所得で7割・5割・2割軽くなる（令和8年度の線）。
+  // 令和8・9年度は、7割の区分の医療分だけ7.2割軽くなる（国の決まり）。
+  // 医療分と子ども分をそれぞれ計算し、それぞれ100円未満を切り捨てて足す。
   function iryoPremium(income, c) {
     const kei = Math.max(0, income - 150000); // 65歳以上は年金の所得から15万円を引いて判定する
-    let cut = 1;
-    if (kei <= 430000) cut = 0.3;
-    else if (kei <= 430000 + 310000) cut = 0.5;
-    else if (kei <= 430000 + 570000) cut = 0.8;
+    let cut = 1, cutIryo = 1;
+    if (kei <= 430000) { cut = 0.3; cutIryo = 0.28; }
+    else if (kei <= 430000 + 310000) cut = cutIryo = 0.5;
+    else if (kei <= 430000 + 570000) cut = cutIryo = 0.8;
     const base = Math.max(0, income - 430000);
-    const eq = Math.floor(c.iryo.eq * cut) + Math.floor(c.kodomo.eq * cut);
-    const wari = Math.floor(base * c.iryo.rate) + Math.floor(base * c.kodomo.rate);
-    return { total: floor(eq + wari, 100), cut };
+    let low = 1;
+    if (c.iryoLow && base > 0) low = base <= 150000 ? 0.5 : base <= 200000 ? 0.75 : 1;
+    const part = (eq, rate, k) => floor(Math.floor(eq * k) + Math.floor(Math.floor(base * rate) * low), 100);
+    const iryo = part(c.iryo.eq, c.iryo.rate, cutIryo);
+    const kodomo = part(c.kodomo.eq, c.kodomo.rate, cut);
+    return { total: iryo + kodomo, iryo, kodomo, cut, low };
   }
 
   // 住民税。kintoAdd は県の上乗せ。均等割5,000円には国の森林環境税1,000円を含む。
-  function juminTax(income, premiums, kintoAdd) {
-    if (income <= 380000) return { total: 0, status: "none" };
+  // kintoFree は均等割がかからない所得の線（市の区分で41.5万〜45万円）。分からない時は null。
+  // 所得割は、所得45万円以下ならどの市でもかからない（ひとり暮らし）。
+  function juminTax(income, premiums, kintoAdd, kintoFree) {
+    const free = kintoFree === undefined ? null : kintoFree;
+    if (income <= 380000 || (free !== null && income <= free)) return { total: 0, status: "none" };
+    const kinto = 5000 + kintoAdd;
+    if (income <= 450000) return { total: kinto, status: free === null ? "depends" : "taxed", kinto, wari: 0 };
     const taxable = floor(Math.max(0, income - 430000 - premiums), 1000);
     const adj = taxable <= 2000000 ? Math.min(50000, taxable) * 0.05 : 2500;
-    const wari = income <= 450000 ? 0 : floor(Math.max(0, taxable * 0.10 - adj), 100);
-    const kinto = 5000 + kintoAdd;
-    // 所得38万円超〜45万円以下は、住む市の区分（級地）で均等割がかかるかどうかが変わる
-    if (income <= 450000) return { total: kinto, status: "depends", kinto, wari: 0 };
+    const wari = floor(Math.max(0, taxable * 0.10 - adj), 100);
     return { total: wari + kinto, status: "taxed", kinto, wari };
   }
 
-  // 所得税（令和8年分。基礎控除は所得132万円以下95万円・336万円以下88万円）＋復興特別所得税
+  // 所得税（令和8年分。令和8年12月1日施行の改正後の基礎控除：所得489万円以下104万円・655万円以下67万円・それより上62万円）
+  // ＋復興特別所得税。国税庁タックスアンサー No.1199。
   function incomeTax(income, premiums) {
-    const basic = income <= 1320000 ? 950000 : income <= 3360000 ? 880000 : 680000;
+    const basic = income <= 4890000 ? 1040000 : income <= 6550000 ? 670000 : 620000;
     const t = floor(Math.max(0, income - basic - premiums), 1000);
     let tax;
     if (t <= 1950000) tax = t * 0.05;
@@ -110,13 +119,13 @@
 
     let kaigo;
     if (kIn !== null) kaigo = kIn;
-    else if (c && pension >= KAIGO_RANGE.min && pension <= KAIGO_RANGE.max) kaigo = c.kaigo;
+    else if (c && kaigoAuto(income, c)) kaigo = c.kaigo;
     else { kaigo = null; need.push("kaigo"); }
 
     if (need.length) return { ok: true, complete: false, need, income, iryo, kaigo, cut };
 
     const premiums = iryo + kaigo;
-    const jm = juminTax(income, premiums, c ? c.kintoAdd : 0);
+    const jm = juminTax(income, premiums, c ? c.kintoAdd : 0, c ? c.kintoFree : null);
     const it = incomeTax(income, premiums);
     const deduct = iryo + kaigo + jm.total + it;
     const net = pension - deduct;
@@ -125,12 +134,23 @@
       ok: true, complete: true, pension, income, cut,
       iryo, kaigo, jumin: jm.total, juminStatus: jm.status, shotoku: it,
       deduct, net,
-      perPay: Math.floor(net / 6), // 年金は2か月に1回、年6回振り込まれる
+      perPay: Math.floor(net / 6), // 年6回で割った平均の目安（各回の額は通知書でちがうことがある）
       perMonth: Math.round(net / 12),
       share: pension > 0 ? deduct / pension : 0,
       kaigoAuto: kIn === null, iryoAuto: mIn === null,
       next: { raise, kaigoUp: kaigoNext, netAfter: net - kaigoNext },
     };
+  }
+
+  // 市の表の介護保険料が使えるか：本人に住民税がかかり（均等割の線を超える）、段階の上限より下
+  function kaigoAuto(income, c) {
+    if (income <= c.kintoFree) return false;
+    return c.kaigoMaxIn ? income <= c.kaigoMax : income < c.kaigoMax;
+  }
+  // 市の表の介護保険料が使える年金額の範囲（画面の案内用）
+  function kaigoPensionRange(c) {
+    const toPension = (inc) => inc + 1100000; // 年金330万円まで（控除110万円）
+    return { min: toPension(c.kintoFree) + 1, max: c.kaigoMaxIn ? toPension(c.kaigoMax) : toPension(c.kaigoMax) - 1 };
   }
 
   // 介護保険料の全国平均の伸び（最初の期から今の期まで）
@@ -140,5 +160,5 @@
     return { times: last / first, lastRaise: last / prev - 1 };
   }
 
-  return { calc, CITIES, KAIGO_RANGE, KAIGO_HISTORY, IRYO_AVG, kaigoGrowth, pensionIncome, iryoPremium, juminTax, incomeTax };
+  return { calc, CITIES, kaigoAuto, kaigoPensionRange, KAIGO_HISTORY, IRYO_AVG, kaigoGrowth, pensionIncome, iryoPremium, juminTax, incomeTax };
 });

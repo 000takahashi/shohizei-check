@@ -7,11 +7,11 @@ const N = require("../site/nenkin/nenkin.js");
 
 test("年金200万円・75歳以上・ひとり暮らしの、5つの市の天引きと振込額", () => {
   const want = {
-    shinjuku: [91300, 87120, 31600, 1789980],
+    shinjuku: [91200, 87120, 31600, 1790080],
     osaka: [108200, 122087, 26700, 1743013],
     sapporo: [104900, 79661, 31000, 1784439],
     naha: [101800, 92424, 30000, 1775776],
-    morioka: [81300, 90200, 33300, 1795200],
+    morioka: [81200, 90200, 33300, 1795300],
   };
   for (const [k, [iryo, kaigo, jumin, net]] of Object.entries(want)) {
     const r = N.calc({ pension: 2000000, city: k });
@@ -23,7 +23,7 @@ test("年金200万円・75歳以上・ひとり暮らしの、5つの市の天�
 
 test("振込は年6回。1回の額は1年の振込額の6分の1", () => {
   const r = N.calc({ pension: 2000000, city: "shinjuku" });
-  assert.equal(r.perPay, Math.floor(1789980 / 6));
+  assert.equal(r.perPay, Math.floor(1790080 / 6));
   assert.equal(r.deduct + r.net, 2000000);
 });
 
@@ -40,19 +40,19 @@ test("市の表の介護保険料が使えない年金額では、通知の額�
   assert.equal(r.cut, 0.3); // 所得40万−15万＝25万は7割軽減
   const r2 = N.calc({ pension: 1500000, city: "shinjuku", kaigo: 50000 });
   assert.equal(r2.complete, true);
-  assert.equal(r2.juminStatus, "depends"); // 所得38万超45万以下は市の区分で変わる
+  assert.equal(r2.jumin, 0); // 新宿区は所得45万円以下なら住民税がかからない（点検で見つかった誤り）
 });
 
 test("そのほかの市は、医療と介護の両方の通知の額を求め、入れれば住民税と所得税を出す", () => {
   assert.deepEqual(N.calc({ pension: 2000000, city: "other" }).need, ["iryo", "kaigo"]);
-  const r = N.calc({ pension: 2000000, city: "other", iryo: 91300, kaigo: 87120 });
-  assert.equal(r.net, 1789980); // 新宿区と同じ額を入れれば、新宿区と同じ（東京都は上乗せなし）
+  const r = N.calc({ pension: 2000000, city: "other", iryo: 91200, kaigo: 87120 });
+  assert.equal(r.net, 1790080); // 新宿区と同じ額を入れれば、新宿区と同じ（東京都は上乗せなし）
 });
 
-test("所得税：年金350万円（所得235万円）なら基礎控除88万円で計算する", () => {
+test("所得税：令和8年分の改正後の基礎控除104万円で計算する（年金350万円・所得235万円）", () => {
   const r = N.calc({ pension: 3500000, city: "osaka", kaigo: 150000 });
-  assert.equal(r.iryo, 291900);
-  assert.equal(r.shotoku, 52400); // (235万−88万−44.19万)→102.8万×5%×1.021＝52,479→100円未満切り捨て
+  assert.equal(r.iryo, 291800);
+  assert.equal(r.shotoku, 44300); // (235万−104万−44.18万)→86.8万×5%×1.021＝44,311→100円未満切り捨て
   assert.equal(r.juminStatus, "taxed");
 });
 
@@ -64,7 +64,7 @@ test("住民税：所得38万円以下はかからない", () => {
 test("次の見直しで介護保険料が上がった時の振込額", () => {
   const r = N.calc({ pension: 2000000, city: "shinjuku", raise: 0.1 });
   assert.equal(r.next.kaigoUp, 8712);
-  assert.equal(r.next.netAfter, 1789980 - 8712);
+  assert.equal(r.next.netAfter, 1790080 - 8712);
 });
 
 test("介護保険料の全国平均は24年で2.1倍、前回の上がり幅は3.5%", () => {
@@ -90,4 +90,58 @@ test("ページは計算を読み込み、外へ送らず、サイトマップ�
   assert.ok(site("sitemap.xml").includes("<loc>https://shohizei-check.com/nenkin/</loc>"));
   assert.ok(site("llms.txt").includes("https://shohizei-check.com/nenkin/"));
   assert.ok(site("index.html").includes('href="/nenkin/"'));
+});
+
+test("所得税：点検の例（年金250万円・医療7万円・介護9万円）は10,200円", () => {
+  assert.equal(N.calc({ pension: 2500000, city: "other", iryo: 70000, kaigo: 90000 }).shotoku, 10200);
+  assert.equal(N.incomeTax(1400000, 160000), 10200);
+});
+
+test("東京都の後期高齢者医療の保険料は、広域連合の公式の試算シートと一致する", () => {
+  // 東京都後期高齢者医療広域連合「保険料試算用シート（令和8年度分）」で 80歳・ひとり暮らし・年金だけ を入れた答え（2026-12-03）
+  const official = {
+    1000000: 15200, 1300000: 15200, 1500000: 15200, 1530000: 15200, 1550000: 16300,
+    1680000: 22800, 1681000: 38700, 1700000: 40100, 1730000: 42400, 1731000: 47600,
+    1740000: 48400, 1800000: 54600, 1880000: 62700, 1900000: 64800, 1950000: 69800,
+    2000000: 91200, 2500000: 152900, 3500000: 249100,
+  };
+  for (const [p, want] of Object.entries(official)) {
+    assert.equal(N.iryoPremium(N.pensionIncome(Number(p)), N.CITIES.shinjuku).total, want, p);
+  }
+});
+
+test("7割の区分は医療分だけ7.2割軽く、医療分と子ども分はそれぞれ100円未満を切り捨てる", () => {
+  const r = N.iryoPremium(0, N.CITIES.osaka);
+  assert.equal(r.iryo, Math.floor(Math.floor(64931 * 0.28) / 100) * 100);
+  assert.equal(r.kodomo, Math.floor(Math.floor(1373 * 0.3) / 100) * 100);
+});
+
+test("住民税の均等割がかからない線は市ごと（新宿45万・那覇42万・盛岡41.5万）", () => {
+  assert.equal(N.juminTax(450000, 0, 0, 450000).total, 0);
+  assert.equal(N.juminTax(450000, 0, 0, 420000).total, 5000);
+  assert.equal(N.juminTax(415000, 0, 1000, 415000).total, 0);
+  assert.equal(N.juminTax(416000, 0, 1000, 415000).total, 6000);
+  assert.equal(N.juminTax(420000, 0, 0, null).status, "depends"); // そのほかの市は分からない
+});
+
+test("介護保険料の段階の上限は市ごと（新宿125万未満・大阪125万以下・札幌135万未満）", () => {
+  const C = N.CITIES;
+  assert.equal(N.kaigoAuto(1249999, C.shinjuku), true);
+  assert.equal(N.kaigoAuto(1250000, C.shinjuku), false);
+  assert.equal(N.kaigoAuto(1250000, C.osaka), true);
+  assert.equal(N.kaigoAuto(1250001, C.osaka), false);
+  assert.equal(N.kaigoAuto(1349999, C.sapporo), true);
+  assert.equal(N.kaigoAuto(1200000, C.morioka), false);
+  assert.equal(N.kaigoAuto(450000, C.shinjuku), false); // 住民税がかからない人は別の段階
+  assert.equal(N.kaigoAuto(416000, C.morioka), true);
+  assert.equal(N.calc({ pension: 2400000, city: "sapporo" }).complete, true);
+  assert.equal(N.calc({ pension: 2400000, city: "shinjuku" }).complete, false);
+});
+
+test("画面は、1回の額を平均の目安と書き、医療の全国平均を見込みと書く", () => {
+  const page = fs.readFileSync(path.join(__dirname, "..", "site", "nenkin", "index.html"), "utf8");
+  assert.match(page, /年6回で割った平均/);
+  assert.match(page, /全国平均の見込み/);
+  assert.match(page, /104万円/);
+  assert.doesNotMatch(page, /所得が120万円未満」の段階/);
 });
