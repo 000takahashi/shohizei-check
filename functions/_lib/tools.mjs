@@ -240,9 +240,10 @@ export function fromScreenLink(link) {
   else if (q.get('foodPass') !== null && q.get('foodPass').trim() !== '') ignored.push('foodPass=' + q.get('foodPass') + ' (allowed values are 1, 0.5 and 0; the default 1 was used)');
   if (q.get('tokurei') === '1') ignored.push('tokurei (the 20%/30% special rule is not calculated by these tools; see assumptions)');
   const warning = tokureiOnScreen
-    ? 'On the site this person chose the 20%/30% special rule (2割・3割特例). These tools do not calculate it, so the taxes here (including the current tax) are for standard taxation, simplified taxation and tax-exempt status only and can differ from the site. Tell the person, and send them openInBrowser or the site to see the special rule.'
+    ? 'On the site this person chose the 20%/30% special rule (2割・3割特例). These tools do not calculate it, so the taxes here (including the current tax) are for standard taxation, simplified taxation and tax-exempt status only and can differ from the site. Tell the person. To see the special rule, send them fromScreenLink.specialRuleLink (their own link, which keeps the special rule); openInBrowser opens these results without it.'
     : null;
-  return { args, ignored, warning, monthly, hash: u.hash || '' };
+  const specialRuleLink = tokureiOnScreen ? u.toString() : null;
+  return { args, ignored, warning, specialRuleLink, monthly, hash: u.hash || '' };
 }
 // screenLink を受け取れる道具は、リンクの数字を土台にして、渡された欄で上書きする
 function withLink(run) {
@@ -254,7 +255,7 @@ function withLink(run) {
     const out = run({ ...L.args, ...rest }, ctx);
     if (out && !out.error) {
       out.fromScreenLink = { used: L.args, ignored: L.ignored, overriddenByArguments: Object.keys(rest) };
-      if (L.warning) { out.fromScreenLink.warning = L.warning; if (Array.isArray(out.notes)) out.notes.unshift(L.warning); }
+      if (L.warning) { out.fromScreenLink.warning = L.warning; out.fromScreenLink.specialRuleLink = L.specialRuleLink; if (Array.isArray(out.notes)) out.notes.unshift(L.warning); }
     }
     return out;
   };
@@ -285,7 +286,7 @@ TOOLS.push({
       if (L.error) return L;
       base = { ...L.args, ...rest };
       fromLink = { used: L.args, ignored: L.ignored };
-      if (L.warning) fromLink.warning = L.warning;
+      if (L.warning) { fromLink.warning = L.warning; fromLink.specialRuleLink = L.specialRuleLink; }
     }
     const r = runWhatIf(base, {
       run: (x) => TOOL.compare_tax_methods.run(x, ctx),

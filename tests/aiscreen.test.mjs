@@ -131,8 +131,18 @@ test('2割特例のリンク：AI の答えに、特例は計算していない�
   assert.ok(r.fromScreenLink.ignored.some((x) => x.startsWith('current=tokurei')));
   const w = TOOL.what_if_tax_methods.run({ screenLink: TOKUREI_LINK, vary: 'foodSales', changePct: [10] });
   assert.match(w.fromScreenLink.warning, /special rule/);
+  // 特例を見る案内は、特例が残った元のリンク（openInBrowser は本則で特例なし）
+  assert.match(r.fromScreenLink.warning, /specialRuleLink/);
+  const sp = new URL(r.fromScreenLink.specialRuleLink).searchParams;
+  assert.equal(sp.get('current'), 'tokurei');
+  assert.equal(sp.get('foodPass'), '0.5');
+  assert.equal(new URL(w.fromScreenLink.specialRuleLink).searchParams.get('current'), 'tokurei');
+  assert.equal(new URL(r.openInBrowser).searchParams.get('current'), 'general');
+  const tk = TOOL.compare_tax_methods.run({ screenLink: TOKUREI_LINK.replace('current=tokurei', 'current=general').replace('tokurei=&', 'tokurei=1&') });
+  assert.equal(new URL(tk.fromScreenLink.specialRuleLink).searchParams.get('tokurei'), '1');
   const plain = TOOL.compare_tax_methods.run({ screenLink: TOKUREI_LINK.replace('current=tokurei', 'current=general') });
   assert.equal(plain.fromScreenLink.warning, undefined);
+  assert.equal(plain.fromScreenLink.specialRuleLink, undefined);
   const corp = TOOL.compare_tax_methods.run({ screenLink: TOKUREI_LINK.replace('who=individual', 'who=corporate') });
   assert.equal(corp.fromScreenLink.warning, undefined);
 });
