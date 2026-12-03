@@ -86,7 +86,10 @@
       return true;
     }
 
+    var undatedAmt = 0;
+    function grand() { return totals.saleR + totals.saleS + totals.buyR + totals.buyS; }
     t.rows.forEach(function (raw, i) {
+      var g0 = grand();
       // 列の数が見出しと合わず、どの数字がどの列か決まらない行（確認待ち）は集めない
       if (raw.held) { skip('確認待ち（列の数が見出しと合わない）'); return; }
       var ok = false;
@@ -109,14 +112,14 @@
         else {
           var why = K.dateIssue(dv); if (why) dateIssues[why] = (dateIssues[why] || 0) + 1;
           // 日付の列があるのに読めない行。この行の時期が分からないので、期間を1年分に直す計算はしない
-          if (map.date !== undefined) { undated++; if (undatedLines.length < 10) undatedLines.push(t.headerRow + i + 2); }
+          if (map.date !== undefined) { undated++; undatedAmt += Math.abs(grand() - g0); if (undatedLines.length < 10) undatedLines.push(raw.line || t.headerRow + i + 2); }
         }
       }
     });
     var months = 0;
     if (from && to) months = (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 + Number(to.slice(5, 7)) - Number(from.slice(5, 7)) + 1;
     Object.keys(totals).forEach(function (k) { totals[k] = Math.round(totals[k]); });
-    return { headers: t.headers, map: map, journal: journal, included: included, totals: totals, counts: counts, used: used, rows: t.rows.length, skipped: skipped, from: from, to: to, months: months, truncated: t.truncated, read: t.read, dateIssues: dateIssues, undated: undated, undatedLines: undatedLines };
+    return { headers: t.headers, map: map, journal: journal, included: included, totals: totals, counts: counts, used: used, rows: t.rows.length, skipped: skipped, from: from, to: to, months: months, truncated: t.truncated, read: t.read, dateIssues: dateIssues, undated: undated, undatedLines: undatedLines, undatedAmount: Math.round(undatedAmt) };
   }
 
   /*

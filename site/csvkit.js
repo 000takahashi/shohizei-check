@@ -87,13 +87,21 @@
   // 行に印を付ける（数えたり比べたりする時に邪魔をしないよう、見えない印にする）
   function mark(r, k, v) { Object.defineProperty(r, k, { value: v, enumerable: false, configurable: true, writable: true }); return r; }
 
-  // 戻り値: 行の配列。各行には、"" で囲まれていたセルの印 row.q（true/false の配列・見えない印）が付く
+  // 戻り値: 行の配列。各行には見えない印が2つ付く。
+  //   row.q＝"" で囲まれていたセル（true/false の配列）、row.line＝元のファイルの何行目から始まる行か（1から・空の行も数える）
+  // 空の行は数えずに読み進める（空の行が多くても、中身のある行を上限まで読む）
   function parse(text, delim) {
     text = String(text || '').replace(/^\uFEFF/, '');
     var d = delim || sniff(text);
     var rows = [], row = [], qs = [], cell = '', cq = false, q = false, i = 0, c;
+    var line = 1, start = 1, filled = 0;
     function endCell() { row.push(cell); qs.push(cq); cell = ''; cq = false; }
-    function endRow() { rows.push(mark(row, 'q', qs)); row = []; qs = []; }
+    function endRow() {
+      var r = mark(row, 'q', qs);
+      mark(r, 'line', start);
+      if (r.some(function (v) { return v.trim() !== ''; })) { rows.push(r); filled++; }
+      row = []; qs = [];
+    }
     while (i < text.length) {
       c = text[i];
       if (q) {
@@ -101,6 +109,7 @@
           if (text[i + 1] === '"') { cell += '"'; i += 2; continue; }
           q = false; i++; continue;
         }
+        if (c === '\n') line++;
         cell += c; i++; continue;
       }
       if (c === '"' && cell === '') { q = true; cq = true; i++; continue; }
@@ -108,17 +117,15 @@
       if (c === '\r' || c === '\n') {
         endCell(); endRow();
         if (c === '\r' && text[i + 1] === '\n') i++;
-        i++;
-        if (rows.length > cur.rows + 20) break;
+        i++; line++; start = line;
+        if (filled > cur.rows + 50) break; // 上限を超えたと分かれば十分（見出しの分と余りを足して少し多めに読む）
         continue;
       }
       cell += c; i++;
     }
     if (cell !== '' || row.length) { endCell(); endRow(); }
-    // 空の行は捨てる。前後の空白も落とす
-    return rows
-      .map(function (r) { return mark(r.map(function (s) { return s.trim(); }), 'q', r.q); })
-      .filter(function (r) { return r.some(function (s) { return s !== ''; }); });
+    // 前後の空白を落とす
+    return rows.map(function (r) { return mark(mark(r.map(function (s) { return s.trim(); }), 'q', r.q), 'line', r.line); });
   }
 
   // 見出しの言葉をそろえる（全角→半角、大文字→小文字、空白・記号を落とす）
@@ -300,8 +307,9 @@
    *   noHeader＝見出しの行が見つからず、1行目から中身として読んだ（headerRow は -1）
    *   subHeader＝見出しが2行あったので、下の行の言葉も見出しに足した
    *   joined＝囲まれていない「1,000」をつなぎ直した行の数、ragged＝それでも列の数が合わない行の数
-   *   held＝ragged と同じ行の、元のファイルの行番号（はじめの10件）。この行は rows に残すが、
+   *   held＝ragged と同じ行の、元のファイルの行番号（はじめの10件・空の行も数える）。この行は rows に残すが、
    *   row.held（見えない印）が付く。計算では使わず「確認待ち」として見せる
+   *   各行の row.line（見えない印）は元のファイルの行番号。画面の「◯行目」はこれを使う
    */
   function table(text, fields) {
     var read = { noHeader: false, subHeader: false, joined: 0, ragged: 0, held: [] };
@@ -334,13 +342,13 @@
       body = body.map(function (r, bi) {
         if (r.length <= want) return r;
         var extra = r.slice(want);
-        if (extra.every(function (v) { return v === ''; })) return r.slice(0, want); // 行の終わりの余分なカンマ
+        if (extra.every(function (v) { return v === ''; })) return mark(r.slice(0, want), 'line', r.line); // 行の終わりの余分なカンマ
         // "" で囲んだセルがある行は、書き出した側が囲み方を守っている。囲まれていない所をつなぐと別の列を混ぜるので、つながない
         var j = r.q && r.q.some(Boolean) ? null : joinThousands(r, want);
-        if (j) { read.joined++; return j; }
+        if (j) { read.joined++; return mark(j, 'line', r.line); }
         read.ragged++;
-        if (bi < cur.rows && read.held.length < 10) read.held.push(h + bi + 2);
-        return mark(r.slice(), 'held', true);
+        if (bi < cur.rows && read.held.length < 10) read.held.push(r.line);
+        return mark(mark(r.slice(), 'held', true), 'line', r.line);
       });
     }
     var truncated = body.length > cur.rows;

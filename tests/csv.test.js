@@ -207,3 +207,22 @@ test("Codex の指摘（12/3）：日付の読めない行があれば1年分に
   assert.equal(held.totals.saleS, 2000);
   assert.equal(held.skipped["確認待ち（列の数が見出しと合わない）"], 1);
 });
+
+test("Codex の指摘（12/3・2回目）：空の行があっても上限まで読み、行番号は元のファイルのまま", () => {
+  const F = [{ key: "name", words: ["商品名"] }, { key: "qty", words: ["数量"] }, { key: "unit", words: ["仕入れ単価"] }];
+  let s = "商品名,数量,仕入れ単価\n";
+  for (let i = 0; i < 6000; i++) s += "A" + i + ",1,100\n\n";
+  const t = K.table(s, F);
+  assert.equal(t.rows.length, K.MAX_ROWS);
+  assert.equal(t.truncated, true);
+  assert.equal(t.rows[1].line, 4);
+  const u = K.table('商品名,数量,仕入れ単価\nA,1,100\n\nB,2,300,500\n"C\nx",1,2\nD,1,000,5\n', F);
+  assert.deepEqual(u.read.held, [4]);
+  assert.deepEqual(u.rows.map((r) => r.line), [2, 4, 5, 7]);
+});
+
+test("日付の読めない行：元の行番号と、合計に入れた金額を返す", () => {
+  const res = B.run("日付,収支区分,勘定科目,税区分,金額\n2026/01/10,収入,売上高,課税売上10%,100000\n\n4/1/2026,収入,売上高,課税売上10%,200000\n", { included: false });
+  assert.deepEqual(res.undatedLines, [4]);
+  assert.equal(res.undatedAmount, 200000);
+});
