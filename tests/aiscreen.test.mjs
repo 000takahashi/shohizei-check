@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { TOOL } from '../functions/_lib/tools.mjs';
+import SCALC from '../site/calc.js';
 
 const SAMPLE = { preset: 'restaurant', eatIn: 30000000, foodSales: 8000000, foodBuy: 9000000, otherBuy: 6000000, baseSales: 38000000, current: 'general' };
 const html = readFileSync(new URL('../site/index.html', import.meta.url), 'utf8');
@@ -192,9 +193,10 @@ test('2割特例のリンク：インボイス登録を引き継ぎ、免税を�
   // 特例のチェックだけ（今は本則）でも、画面と同じく登録済み
   const chk = TOOL.compare_tax_methods.run({ screenLink: TOKUREI_LINK.replace('current=tokurei', 'current=general').replace('tokurei=&', 'tokurei=1&') });
   assert.equal(chk.inputsUsed.invoice, true);
-  // 法人は特例を使えない：登録は付けない
+  // 法人が「今は2割特例」＝前の事業年度に2割特例を使った：登録を受けている（3割特例は無い）
   const corp = TOOL.compare_tax_methods.run({ screenLink: TOKUREI_LINK.replace('who=individual', 'who=corporate') });
-  assert.equal(corp.inputsUsed.invoice, false);
+  assert.equal(corp.inputsUsed.invoice, true);
+  assert.equal(corp.fromScreenLink.warning, undefined);
 });
 
 test('業種の無いリンクは、画面と同じく飲食店の区分で読む', () => {
@@ -217,7 +219,7 @@ test('令和8年分に2割特例を使った個人：簡易課税の届出は令
   assert.equal(r.best.key, 'simple');
   assert.equal(r.filing.form, '簡易課税制度選択届出書');
   assert.equal(r.filing.deadline, '2028-03-31');
-  assert.equal(r.inputsUsed.usedTwentyPercentRule2026, true);
+  assert.equal(r.inputsUsed.usedTwentyPercentRuleLastPeriod, true);
   // 「2027年は3割特例の対象外」（前年前半の売上と給与が1,000万円超）を足しても同じ
   const so = TOOL.compare_tax_methods.run({ screenLink: TOKUREI_LINK.replace('invoice=', 'specifiedOver=1&invoice=') });
   assert.equal(so.filing.deadline, '2028-03-31');
@@ -225,12 +227,13 @@ test('令和8年分に2割特例を使った個人：簡易課税の届出は令
   const chk = TOOL.compare_tax_methods.run({ screenLink: TOKUREI_LINK.replace('current=tokurei', 'current=general').replace('tokurei=&', 'tokurei=1&') });
   assert.equal(chk.filing.deadline, '2026-12-31');
   const corp = TOOL.compare_tax_methods.run({ screenLink: TOKUREI_LINK.replace('who=individual', 'who=corporate') });
-  assert.equal(corp.inputsUsed.usedTwentyPercentRule2026, false);
+  assert.equal(corp.inputsUsed.usedTwentyPercentRuleLastPeriod, true);
+  assert.equal(corp.filing.deadline, '2028-05-31');
   const base = { eatIn: 6e6, foodSales: 1e6, foodBuy: 2e6, otherBuy: 1e6, baseSales: 9e6, invoice: true, preset: 'restaurant' };
   assert.equal(TOOL.compare_tax_methods.run(base).filing.deadline, '2026-12-31');
-  assert.equal(TOOL.compare_tax_methods.run({ ...base, usedTwentyPercentRule2026: true }).filing.deadline, '2028-03-31');
+  assert.equal(TOOL.compare_tax_methods.run({ ...base, usedTwentyPercentRuleLastPeriod: true }).filing.deadline, '2028-03-31');
   // 本則が一番安い時は、届出は要らない（2割特例は申告の時に選ぶもの）
-  const gen = TOOL.compare_tax_methods.run({ eatIn: 1e6, foodSales: 1e6, foodBuy: 9e6, otherBuy: 5e6, baseSales: 9e6, invoice: true, usedTwentyPercentRule2026: true });
+  const gen = TOOL.compare_tax_methods.run({ eatIn: 1e6, foodSales: 1e6, foodBuy: 9e6, otherBuy: 5e6, baseSales: 9e6, invoice: true, usedTwentyPercentRuleLastPeriod: true });
   if (gen.best.key === 'general') assert.equal(gen.filing.needed, false);
 });
 
@@ -240,4 +243,48 @@ test('業種だけで区分の無いリンク：画面もその業種の区分�
   assert.equal(r.inputsUsed.foodKubun, 2);
   assert.equal(r.inputsUsed.otherKubun, 2);
   assert.equal(r.inputsUsed.eatInKubun, 4);
+});
+
+// Codex 7回目（2026-12-03）：法人の期限・直接入力の登録・3割特例との食い違い
+test('法人が前の事業年度に2割特例を使った：簡易課税の届出はこの事業年度の申告期限まで（国税庁の例）', () => {
+  const B = 'https://shohizei-check.com/?eatIn=6000000&foodSales=1000000&foodBuy=2000000&otherBuy=1000000&baseSales=9000000&foodPass=0.5&current=tokurei&who=corporate';
+  const m3 = TOOL.compare_tax_methods.run({ screenLink: B + '&endMonth=3' });
+  assert.equal(m3.best.key, 'simple');
+  assert.equal(m3.filing.deadline, '2028-05-31');
+  assert.equal(TOOL.compare_tax_methods.run({ screenLink: B + '&endMonth=12' }).filing.deadline, '2028-02-29');
+  // 使っていない法人は、これまでどおり始まる前日
+  assert.equal(TOOL.compare_tax_methods.run({ screenLink: B.replace('current=tokurei', 'current=general') + '&invoice=1&endMonth=3' }).filing.deadline, '2027-03-31');
+  // 申告期限（末日の翌日から2か月）・休日は次の平日
+  const S = SCALC;
+  assert.equal(S.corporateReturnDeadline('2028-03-31'), '2028-05-31');
+  assert.equal(S.corporateReturnDeadline('2027-12-31'), '2028-02-29');
+  assert.equal(S.corporateReturnDeadline('2028-02-29'), '2028-05-01'); // 4/30 は日曜
+  assert.equal(S.corporateReturnDeadline('2027-10-31'), '2028-01-04'); // 12/31〜1/3 は休み
+  assert.equal(S.corporateReturnDeadline('2027-05-31'), '2027-08-02'); // 7/31 は土曜
+  // 2年間の見通しなど、決算月を渡さない呼び出しは、これまでどおり延長なし
+  assert.equal(S.simpleDeadlineAfterTokurei('tokurei', 'corporate'), null);
+  // 画面も、法人の「今は2割特例」を期限の判定に渡す
+  assert.ok(html.includes("usedTk ? 'tokurei' : c.currentInput"));
+  assert.ok(html.includes('invoice: v.invoice === \'1\' || tokureiOn || usedTk'));
+});
+
+test('直接入力：前の期に2割特例を使ったなら、登録欄を省いても登録済みとして読む（免税をすすめない）', () => {
+  const d = TOOL.compare_tax_methods.run({ eatIn: 6e6, foodSales: 1e6, foodBuy: 2e6, otherBuy: 1e6, baseSales: 9e6, usedTwentyPercentRuleLastPeriod: true });
+  assert.equal(d.inputsUsed.invoice, true);
+  assert.notEqual(d.best.key, 'exempt');
+  assert.equal(d.methods.find((m) => m.key === 'exempt').allowed, false);
+  assert.equal(d.filing.deadline, '2028-03-31');
+});
+
+test('個人で3割特例の方が少ない時：画面は「届出不要」なので、答えにも3割特例が一番少ないと添える', () => {
+  const r = TOOL.compare_tax_methods.run({ screenLink: TOKUREI_LINK });
+  assert.equal(r.thirtyPercentRule2027.cheapestOnSite, true);
+  assert.equal(r.thirtyPercentRule2027.taxYen, 188250);
+  assert.equal(r.notes[0], r.fromScreenLink.warning);
+  assert.equal(r.notes[1], r.thirtyPercentRule2027.note);
+  const so = TOOL.compare_tax_methods.run({ screenLink: TOKUREI_LINK.replace('invoice=', 'specifiedOver=1&invoice=') });
+  assert.equal(so.thirtyPercentRule2027.allowed, false);
+  assert.equal(so.thirtyPercentRule2027.cheapestOnSite, false);
+  const corp = TOOL.compare_tax_methods.run({ screenLink: TOKUREI_LINK.replace('who=individual', 'who=corporate') });
+  assert.equal(corp.thirtyPercentRule2027, undefined);
 });

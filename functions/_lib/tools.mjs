@@ -37,7 +37,7 @@ const BUSINESS = {
   amountsIncludeTax: { type: 'boolean', description: 'true if the five sales and purchase amounts include tax (food at 8%, others at 10%), as on the site\'s 税込 input. Default false (excluding tax).' },
   invoice: { type: 'boolean', description: 'Registered as a qualified invoice issuer (then tax-exempt status is not allowed). Default false.' },
   specifiedOver: { type: 'boolean', description: 'In the specified period (e.g. January-June of the previous year) both sales and salaries exceeded 10 million yen. Default false.' },
-  usedTwentyPercentRule2026: { type: 'boolean', description: 'compare_tax_methods only: an individual who actually used the 20% special rule (2割特例) for 2026. These tools do not calculate the special rule itself, but it moves the deadline for switching to simplified taxation from 2027 to the 2027 return deadline (2028-03-31). Default false. Set automatically when a screenLink has current=tokurei.' },
+  usedTwentyPercentRuleLastPeriod: { type: 'boolean', description: 'compare_tax_methods only: the business actually used the 20% special rule (2割特例) in the taxable period just before the one that includes April 1, 2027 (individuals: 2026; corporations: the previous fiscal year). Using it requires invoice registration, so invoice is treated as true. It moves the deadline for switching to simplified taxation to the return deadline of the period that includes April 1, 2027 (individuals 2028-03-31; corporations two months after the period ends, moved to the next business day). These tools do not calculate the 30% rule for 2027. Default false. Set automatically when a screenLink has current=tokurei.' },
   foodPass: { type: 'string', enum: ['1', '0.5', '0'], description: 'compare_tax_methods only: how much suppliers lower food purchase prices when the rate drops to 1%. "1" = by the full tax cut (tax-excluded price unchanged), "0.5" = half, "0" = not at all (tax-included price stays the same as today). Default "1". The site\'s 「食材の仕入れ値が下がらなかったら」 choice.' },
   ...WHO,
   screenLink: {
@@ -59,9 +59,10 @@ function toInput(a) {
     foodKubun: a.foodKubun || (pre ? pre.foodKubun : 2),
     eatInKubun: a.eatInKubun || 4,
     otherKubun: a.otherKubun || (pre ? pre.otherKubun : 2),
-    invoice: !!a.invoice, specifiedOver: !!a.specifiedOver,
+    // 2割特例を使ったなら、インボイスの登録を受けている（画面と同じ）
+    invoice: !!a.invoice || !!a.usedTwentyPercentRuleLastPeriod, specifiedOver: !!a.specifiedOver,
     foodPass: a.foodPass === undefined ? 1 : Number(a.foodPass),
-    usedTokurei: !!a.usedTwentyPercentRule2026 && who(a) !== 'corporate',
+    usedTokurei: !!a.usedTwentyPercentRuleLastPeriod,
   };
 }
 const blank = (a) => FLOWS.every((k) => !a[k]);
@@ -72,13 +73,13 @@ const method = (o) => ({ key: o.key, label: LABEL[o.key], labelEn: LABEL_EN[o.ke
 
 
 // 計算に使った条件の一覧（defaulted は、呼んだ側が渡さず、こちらが既定の値で埋めた項目）
-const DEFAULTS = { usedTwentyPercentRule2026: false, foodPass: '1', current: 'general', who: 'individual', endMonth: 3, foodKubun: null, eatInKubun: 4, otherKubun: null, amountsIncludeTax: false, invoice: false, specifiedOver: false };
+const DEFAULTS = { usedTwentyPercentRuleLastPeriod: false, foodPass: '1', current: 'general', who: 'individual', endMonth: 3, foodKubun: null, eatInKubun: 4, otherKubun: null, amountsIncludeTax: false, invoice: false, specifiedOver: false };
 function inputsUsed(a, p) {
   const used = {
     eatIn: a.eatIn || 0, foodSales: a.foodSales || 0, otherSales: a.otherSales || 0, foodBuy: a.foodBuy || 0, otherBuy: a.otherBuy || 0,
     amountsIncludeTax: !!a.amountsIncludeTax, baseSales: a.baseSales === undefined ? null : a.baseSales,
     current: p.current, preset: a.preset || null, foodKubun: p.foodKubun, eatInKubun: p.eatInKubun, otherKubun: p.otherKubun,
-    invoice: p.invoice, specifiedOver: p.specifiedOver, foodPass: String(p.foodPass), usedTwentyPercentRule2026: p.usedTokurei, who: who(a), endMonth: who(a) === 'corporate' ? endMonth(a) : null,
+    invoice: p.invoice, specifiedOver: p.specifiedOver, foodPass: String(p.foodPass), usedTwentyPercentRuleLastPeriod: p.usedTokurei, who: who(a), endMonth: who(a) === 'corporate' ? endMonth(a) : null,
   };
   const defaulted = Object.keys(DEFAULTS).filter((k) => a[k] === undefined && !(k === 'endMonth' && who(a) !== 'corporate'));
   if (a.baseSales === undefined) defaulted.push('baseSales');
@@ -126,8 +127,21 @@ export const TOOLS = [
       const c = S.compare({ ...p, share: months / 12 });
       // 令和8年分に2割特例を使った個人は、画面と同じく「今は2割特例」として届出の要否と期限を決める（簡易課税へは令和10年3月31日まで）
       const st = p.usedTokurei
-        ? S.steps('tokurei', c.bestKey, who(a), endMonth(a), p.foodSales > 0, c.cut.canExempt, 'tokurei')
+        ? S.steps(who(a) === 'corporate' ? c.current : 'tokurei', c.bestKey, who(a), endMonth(a), p.foodSales > 0, c.cut.canExempt, 'tokurei')
         : S.steps(c.current, c.bestKey, who(a), endMonth(a), p.foodSales > 0, c.cut.canExempt, c.currentInput);
+      // 令和8年分に2割特例を使った個人は、画面では令和9年分の3割特例も比べる。そちらが一番少ない時は届出が要らないので、
+      // 簡易課税の届出は「3割特例を使わず簡易課税にする場合」の話だと分かるように添える（画面と答えが食い違わないように）
+      let thirty = null;
+      if (p.usedTokurei && who(a) !== 'corporate') {
+        const c3 = S.compare({ ...p, share: months / 12, tokurei: true, current: 'tokurei' });
+        const o3 = c3.options.find((o) => o.key === 'tokurei');
+        if (o3) thirty = {
+          allowed: !!o3.allowed, taxYen: o3.allowed ? yen(o3.tax) : null, cheapestOnSite: c3.bestKey === 'tokurei',
+          note: c3.bestKey === 'tokurei'
+            ? 'On the site, the 30% special rule (3割特例) for 2027 comes out cheapest and needs no notification (it is chosen on the return). The filing above applies only if the person uses simplified taxation instead. The 30% rule is not included in methods or best here.'
+            : o3.allowed ? 'The 30% special rule (3割特例) is also allowed for 2027 but is not the cheapest on the site.' : 'The 30% special rule (3割特例) is not allowed for 2027 under these conditions.',
+        };
+      }
       return {
         taxablePeriod: { start: pr.start, end: pr.end, monthsAt1Percent: months },
         currentMethod: c.current, currentMethodInput: c.currentInput, currentMethodAllowed: c.currentAllowed,
@@ -147,7 +161,8 @@ export const TOOLS = [
         },
         fullYearAt1Percent: { bestKey: c.full.bestKey, bestTaxYen: yen(c.full.bestTax), stayTaxYen: yen(c.full.stayTax) },
         filing: { needed: !!st.need, form: st.form || null, deadline: st.deadline || null, specialRule: !!st.special, note: st.text },
-        notes: c.notes,
+        ...(thirty ? { thirtyPercentRule2027: thirty } : {}),
+        notes: thirty && thirty.cheapestOnSite ? [thirty.note].concat(c.notes) : c.notes,
         assumptions: [
           'Sales and purchases occur evenly through the year (the period is prorated by month).',
           'Rounding and the 75% rule of simplified taxation are not included.',
@@ -176,7 +191,7 @@ export const TOOLS = [
         deadlines: [
           { form: '簡易課税制度選択不適用届出書', move: 'simplified → standard', deadline: pr.deadline, specialRule: true, condition: 'Only for businesses that sell food. Otherwise the day before the period starts: ' + before + '.' },
           { form: '課税事業者選択届出書', move: 'tax-exempt → taxable (standard)', deadline: pr.deadline, specialRule: true, condition: 'Only for businesses that sell food. Otherwise the day before the period starts: ' + before + '.' },
-          { form: '簡易課税制度選択届出書', move: 'standard → simplified', deadline: before, specialRule: false, condition: 'No special rule. Must be kept for 2 years. Exception: an individual who used the 20% special rule for 2026 can file by ' + S.SIMPLE_AFTER_TOKUREI.individual + ' (the 2027 return deadline) to use simplified taxation from 2027.' },
+          { form: '簡易課税制度選択届出書', move: 'standard → simplified', deadline: before, specialRule: false, condition: 'No special rule. Must be kept for 2 years. Exception: a business that used the 20% special rule in the previous period can file by the return deadline of this period: individuals (used it for 2026) by ' + S.SIMPLE_AFTER_TOKUREI.individual + '; corporations by ' + (who(a) === 'corporate' ? S.corporateReturnDeadline(pr.end) : 'two months after the period ends (next business day)') + ' (later if the return deadline is extended).' },
         ],
         page: SITE + '/#deadline', disclaimer: DISCLAIMER,
       };
@@ -238,7 +253,7 @@ export function fromScreenLink(link) {
   if (['general', 'simple', 'exempt'].includes(q.get('current'))) args.current = q.get('current');
   else if (q.get('current') === 'tokurei') {
     ignored.push('current=tokurei (the 20% special rule tax is not calculated by these tools; standard taxation is used as the current method for the tax amounts)');
-    if (q.get('who') !== 'corporate') args.usedTwentyPercentRule2026 = true;
+    args.usedTwentyPercentRuleLastPeriod = true; // 法人は前の事業年度に2割特例を使った（3割特例は無いが、届出の期限は延びる）
   }
   else if (q.get('current')) ignored.push('current=' + q.get('current') + ' (not supported here)');
   if (q.get('who') === 'corporate') args.who = 'corporate';
@@ -246,7 +261,7 @@ export function fromScreenLink(link) {
   const em = n('endMonth'); if (em >= 1 && em <= 12 && Number.isInteger(em)) args.endMonth = em;
   for (const k of ['foodKubun', 'eatInKubun', 'otherKubun']) { const x = n(k); if (Number.isInteger(x) && x >= 1 && x <= 6) args[k] = x; }
   // 画面は、2割・3割特例を選んだ個人をインボイス登録済みとして計算する（特例の税額は外しても、登録は引き継ぐ）
-  if (q.get('invoice') === '1' || tokureiOnScreen) args.invoice = true;
+  if (q.get('invoice') === '1' || tokureiOnScreen || q.get('current') === 'tokurei') args.invoice = true;
   if (q.get('specifiedOver') === '1') args.specifiedOver = true;
   if (['1', '0.5', '0'].includes(q.get('foodPass'))) args.foodPass = q.get('foodPass');
   else if (q.get('foodPass') !== null && q.get('foodPass').trim() !== '') ignored.push('foodPass=' + q.get('foodPass') + ' (allowed values are 1, 0.5 and 0; the default 1 was used)');

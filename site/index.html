@@ -1678,7 +1678,7 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
                 <option value="general">本則課税（一般課税）</option>
                 <option value="simple">簡易課税</option>
                 <option value="exempt">免税事業者</option>
-                <option value="tokurei">2割特例（インボイスの登録で課税になった個人）</option>
+                <option value="tokurei">2割特例（インボイスの登録で課税になった方）</option>
               </select>
               <span class="hint">分からない時は、去年の確定申告書の控えか、税理士さんに確かめてください。インボイスの登録をきっかけに課税事業者になった個人の方で、2割特例で申告している方は「2割特例」をお選びください。</span>
             </div>
@@ -2762,6 +2762,9 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
     var current = v.current;
     // 2割・3割特例は個人だけ。「今は2割特例」を選んだ方は、登録を受けていて特例を確かめた方として扱う
     var tokureiOn = state.who !== 'corporate' && (v.tokurei === '1' || current === 'tokurei');
+    // 前の課税期間に2割特例を使った（個人は令和8年分、法人は前の事業年度）。簡易課税の届出の期限が延びる
+    var usedTk = current === 'tokurei';
+    // 法人は3割特例を使えないので、本則課税を今として比べる（届出の期限の延長は残る）
     if (state.who === 'corporate' && current === 'tokurei') current = 'general';
     $('aiTokureiNote').hidden = !tokureiOn;
     var pr0 = S.period(state.who, Number(v.endMonth));
@@ -2771,13 +2774,13 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
       eatIn: vals.eatIn, foodSales: vals.foodSales, otherSales: vals.otherSales,
       foodBuy: vals.foodBuy, otherBuy: vals.otherBuy, baseSales: vals.baseSales, current: current,
       foodKubun: Number(v.foodKubun), eatInKubun: Number(v.eatInKubun), otherKubun: Number(v.otherKubun),
-      invoice: v.invoice === '1' || tokureiOn, specifiedOver: v.specifiedOver === '1', share: share,
+      invoice: v.invoice === '1' || tokureiOn || usedTk, specifiedOver: v.specifiedOver === '1', share: share,
       tokurei: tokureiOn, foodPass: passVal(v.foodPass)
     };
     var c = S.compare(cargs);
     window.ShohizeiLast = { args: cargs, months: months, per: state.per, tax: state.tax };
     current = c.current; // 条件に合わない方式を選んだ時は、本則課税を「今」として扱う
-    var st = S.steps(current, c.bestKey, state.who, Number(v.endMonth), vals.foodSales > 0, c.cut.canExempt, c.currentInput);
+    var st = S.steps(current, c.bestKey, state.who, Number(v.endMonth), vals.foodSales > 0, c.cut.canExempt, usedTk ? 'tokurei' : c.currentInput);
     $('periodChip').textContent = slash(st.period.start) + '〜' + slash(st.period.end);
 
     // 判定
@@ -2906,10 +2909,10 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
       });
       tb.appendChild(tr);
     });
-    if (who !== 'corporate') {
+    {
       var st2 = S.steps('tokurei', 'simple', who, mon);
       var tr2 = document.createElement('tr');
-      ['2割特例 → 簡易（令和8年分で2割特例を受けた個人）', st2.form + '（2割・3割特例からの移行の特例）', wa(st2.deadline) + '（' + slash(st2.deadline) + '）'].forEach(function (txt, i) {
+      [who !== 'corporate' ? '2割特例 → 簡易（令和8年分で2割特例を受けた個人）' : '2割特例 → 簡易（前の事業年度で2割特例を受けた法人。申告期限を延ばす特例があれば、延ばした期限）', st2.form + '（2割・3割特例からの移行の特例）', wa(st2.deadline) + '（' + slash(st2.deadline) + '）'].forEach(function (txt, i) {
         var td = document.createElement('td'); td.textContent = txt; if (i === 2) td.className = 'num'; tr2.appendChild(td);
       });
       tb.appendChild(tr2);
