@@ -31,7 +31,8 @@
 
   /** 食料品8%の1年分で、方式ごとの納税を比べる。p は compute と同じ（current を足す）。 */
   function normalYear(p) {
-    var r = S.compute(Object.assign({}, p, { foodRate: S.RATE.foodNow }));
+    // 2割・3割特例はこの画面の比べに入れない（画面の説明どおり）。登録済み（invoice）はそのまま引き継ぐ＝免税は選べない
+    var r = S.compute(Object.assign({}, p, { foodRate: S.RATE.foodNow, tokurei: false }));
     var pick = function (k) { for (var i = 0; i < r.options.length; i++) if (r.options[i].key === k) return r.options[i]; };
     var input = ['general', 'simple', 'exempt'].indexOf(p.current) >= 0 ? p.current : 'general';
     var current = pick(input).allowed ? input : 'general';
