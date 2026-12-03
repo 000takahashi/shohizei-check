@@ -75,7 +75,7 @@
 
     var totals = { saleR: 0, saleS: 0, buyR: 0, buyS: 0 };
     var counts = { saleR: 0, saleS: 0, buyR: 0, buyS: 0 };
-    var skipped = {}, used = 0, from = '', to = '';
+    var skipped = {}, used = 0, from = '', to = '', dateIssues = {}, undated = 0, undatedLines = [];
     function skip(reason) { skipped[reason] = (skipped[reason] || 0) + 1; }
     function add(c, amount, taxV, sign) {
       if (!has(amount)) { skip('金額が読めない'); return false; }
@@ -86,7 +86,9 @@
       return true;
     }
 
-    t.rows.forEach(function (raw) {
+    t.rows.forEach(function (raw, i) {
+      // 列の数が見出しと合わず、どの数字がどの列か決まらない行（確認待ち）は集めない
+      if (raw.held) { skip('確認待ち（列の数が見出しと合わない）'); return; }
       var ok = false;
       if (journal) {
         var dc = classify(get(raw, map, 'debitCat'), '', get(raw, map, 'debitAccount'));
@@ -102,22 +104,29 @@
       }
       if (ok) {
         used++;
-        var d = K.date(get(raw, map, 'date'));
+        var dv = get(raw, map, 'date'), d = K.date(dv);
         if (d) { if (!from || d < from) from = d; if (!to || d > to) to = d; }
+        else {
+          var why = K.dateIssue(dv); if (why) dateIssues[why] = (dateIssues[why] || 0) + 1;
+          // 日付の列があるのに読めない行。この行の時期が分からないので、期間を1年分に直す計算はしない
+          if (map.date !== undefined) { undated++; if (undatedLines.length < 10) undatedLines.push(raw.line || t.headerRow + i + 2); }
+        }
       }
     });
     var months = 0;
     if (from && to) months = (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 + Number(to.slice(5, 7)) - Number(from.slice(5, 7)) + 1;
     Object.keys(totals).forEach(function (k) { totals[k] = Math.round(totals[k]); });
-    return { headers: t.headers, map: map, journal: journal, included: included, totals: totals, counts: counts, used: used, rows: t.rows.length, skipped: skipped, from: from, to: to, months: months, truncated: t.truncated };
+    return { headers: t.headers, map: map, journal: journal, included: included, totals: totals, counts: counts, used: used, rows: t.rows.length, skipped: skipped, from: from, to: to, months: months, truncated: t.truncated, read: t.read, dateIssues: dateIssues, undated: undated, undatedLines: undatedLines };
   }
 
   /*
    * 試算の画面に入れる値（1年分・税抜き）。
    * where10 = 'eatIn'（10%の売上を店内飲食に）か 'otherSales'。scale = 12か月に直す倍率
    */
+  // 1年分に直せるか。日付の読めない行が残っている間は、期間が分からないので直さない
+  function canScale(res) { return res.months > 0 && res.months < 12 && !res.undated; }
   function toForm(res, where10, scale) {
-    var m = scale || 1, t = res.totals;
+    var m = canScale(res) ? scale || 1 : 1, t = res.totals;
     var out = { eatIn: 0, foodSales: Math.max(0, Math.round(t.saleR * m)), otherSales: 0, foodBuy: Math.max(0, Math.round(t.buyR * m)), otherBuy: Math.max(0, Math.round(t.buyS * m)) };
     out[where10 === 'otherSales' ? 'otherSales' : 'eatIn'] = Math.max(0, Math.round(t.saleS * m));
     return out;
@@ -142,5 +151,5 @@
     '・金額は税込みの円（数字だけ）。\n' +
     '・名前・口座番号などの個人情報は入れないでください。説明の文章は付けず、CSVだけを出してください。';
 
-  return { FIELDS: FIELDS, classify: classify, guessIncluded: guessIncluded, run: run, toForm: toForm, SAMPLE: SAMPLE, AI_PROMPT: AI_PROMPT };
+  return { FIELDS: FIELDS, classify: classify, guessIncluded: guessIncluded, run: run, canScale: canScale, toForm: toForm, SAMPLE: SAMPLE, AI_PROMPT: AI_PROMPT };
 });
