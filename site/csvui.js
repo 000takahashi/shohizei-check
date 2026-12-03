@@ -59,6 +59,7 @@
   function readNote(read) {
     if (!read) return '';
     var n = [];
+    if (read.rest) n.push('残りの' + read.rest.toLocaleString('ja-JP') + '行は読み込んでいません。期間などで分けて読み込んでください。');
     if (read.noHeader) n.push('見出しの行が見つからなかったため、1行目から中身として読みました。下の「列の当てはめ」で、どの列が何かをお選びください。');
     if (read.subHeader) n.push('見出しが2行あったため、2行を合わせて見出しとして読みました。');
     if (read.joined) n.push('「1,000」のように "" で囲まれていない数字で列がずれていた' + read.joined + '行は、つなぎ直して読みました。');

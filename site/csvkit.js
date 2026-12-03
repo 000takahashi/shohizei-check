@@ -94,12 +94,12 @@
     text = String(text || '').replace(/^\uFEFF/, '');
     var d = delim || sniff(text);
     var rows = [], row = [], qs = [], cell = '', cq = false, q = false, i = 0, c;
-    var line = 1, start = 1, filled = 0;
+    var line = 1, start = 1, filled = 0, keep = true;
     function endCell() { row.push(cell); qs.push(cq); cell = ''; cq = false; }
     function endRow() {
       var r = mark(row, 'q', qs);
       mark(r, 'line', start);
-      if (r.some(function (v) { return v.trim() !== ''; })) { rows.push(r); filled++; }
+      if (r.some(function (v) { return v.trim() !== ''; })) { if (keep) rows.push(r); filled++; }
       row = []; qs = [];
     }
     while (i < text.length) {
@@ -109,7 +109,7 @@
           if (text[i + 1] === '"') { cell += '"'; i += 2; continue; }
           q = false; i++; continue;
         }
-        if (c === '\n') line++;
+        if (c === '\n' || (c === '\r' && text[i + 1] !== '\n')) line++; // 改行が CR だけのファイルも数える
         cell += c; i++; continue;
       }
       if (c === '"' && cell === '') { q = true; cq = true; i++; continue; }
@@ -118,14 +118,15 @@
         endCell(); endRow();
         if (c === '\r' && text[i + 1] === '\n') i++;
         i++; line++; start = line;
-        if (filled > cur.rows + 50) break; // 上限を超えたと分かれば十分（見出しの分と余りを足して少し多めに読む）
+        // 上限を超えたら、それより後の行はしまわずに数だけ数える（残りの行数を知らせるため）
+        if (filled > cur.rows + 50) keep = false;
         continue;
       }
       cell += c; i++;
     }
     if (cell !== '' || row.length) { endCell(); endRow(); }
-    // 前後の空白を落とす
-    return rows.map(function (r) { return mark(mark(r.map(function (s) { return s.trim(); }), 'q', r.q), 'line', r.line); });
+    // 前後の空白を落とす。rows.total＝中身のある行の数（しまわなかった行も含む・見えない印）
+    return mark(rows.map(function (r) { return mark(mark(r.map(function (s) { return s.trim(); }), 'q', r.q), 'line', r.line); }), 'total', filled);
   }
 
   // 見出しの言葉をそろえる（全角→半角、大文字→小文字、空白・記号を落とす）
@@ -309,6 +310,7 @@
    *   joined＝囲まれていない「1,000」をつなぎ直した行の数、ragged＝それでも列の数が合わない行の数
    *   held＝ragged と同じ行の、元のファイルの行番号（はじめの10件・空の行も数える）。この行は rows に残すが、
    *   row.held（見えない印）が付く。計算では使わず「確認待ち」として見せる
+   *   rest＝上限を超えて読み込まなかった行の数（空の行は数えない）
    *   各行の row.line（見えない印）は元のファイルの行番号。画面の「◯行目」はこれを使う
    */
   function table(text, fields) {
@@ -352,6 +354,8 @@
       });
     }
     var truncated = body.length > cur.rows;
+    // 読み込まなかった行の数（空の行は数えない）
+    if (truncated) read.rest = Math.max(0, all.total - (all.length - body.length) - cur.rows);
     return { headers: headers, map: read.noHeader ? {} : guess(headers, fields), rows: body.slice(0, cur.rows), headerRow: h, truncated: truncated, read: read };
   }
 

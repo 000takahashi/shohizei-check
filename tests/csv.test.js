@@ -221,8 +221,23 @@ test("Codex の指摘（12/3・2回目）：空の行があっても上限まで
   assert.deepEqual(u.rows.map((r) => r.line), [2, 4, 5, 7]);
 });
 
-test("日付の読めない行：元の行番号と、合計に入れた金額を返す", () => {
+test("日付の読めない行：元の行番号を返す", () => {
   const res = B.run("日付,収支区分,勘定科目,税区分,金額\n2026/01/10,収入,売上高,課税売上10%,100000\n\n4/1/2026,収入,売上高,課税売上10%,200000\n", { included: false });
   assert.deepEqual(res.undatedLines, [4]);
-  assert.equal(res.undatedAmount, 200000);
+});
+
+test("Codex の指摘（12/3・3回目）：改行が CR だけでも行番号が合う・残りの行数を知らせる", () => {
+  const F = [{ key: "a", words: ["a"] }, { key: "b", words: ["b"] }, { key: "c", words: ["c"] }];
+  const t = K.table('a,b,c\r"x\ry",1,2\rD,1,2,3\r', F);
+  assert.deepEqual(t.rows.map((r) => r.line), [2, 4]);
+  assert.deepEqual(t.read.held, [4]);
+  let s = "a,b,c\n";
+  for (let i = 0; i < 6000; i++) s += "A" + i + ",1,100\n\n";
+  const u = K.table(s, F);
+  assert.equal(u.truncated, true);
+  assert.equal(u.read.rest, 6000 - K.MAX_ROWS);
+  globalThis.self = globalThis;
+  globalThis.CsvKit = K;
+  require("../site/csvui.js");
+  assert.match(globalThis.CsvUI.readNote(u.read), /残りの1,000行は読み込んでいません/);
 });

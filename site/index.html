@@ -3087,7 +3087,7 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
   function undatedNote(res) {
     if (!res.undated) return '';
     var at = res.undatedLines.join('・') + '行目' + (res.undated > res.undatedLines.length ? 'など' : '');
-    return '日付が読めない行が' + res.undated + '行あります（' + at + '）。この行の金額（税抜き ' + yen(res.undatedAmount) + '）は合計に入れています。時期が分からないため、「1年分に直す」は使えません。日付を 2026/04/01 の形に直すと使えます。';
+    return '日付が読めない行が' + res.undated + '行あります（' + at + '）。この行の金額も合計に入っています。時期が分からないため、「1年分に直す」は使えません。日付を 2026/04/01 の形に直すと使えます。';
   }
 
   function run() {
@@ -3112,7 +3112,7 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
     var m = scale(res), w = $('bk10').value;
     var form = B.toForm(res, w, m);
     var period = res.from ? res.from.replace(/-/g, '/') + '〜' + res.to.replace(/-/g, '/') + '（' + res.months + 'か月分）' : '日付が読めません';
-    $('bkSum').innerHTML = '<span>期間 <b>' + U.esc(period) + '</b></span><span>集めた取引 <b>' + res.used + '件</b></span><span>金額は <b>' + (res.included ? '税込み' : '税抜き') + '</b> として読み込みました</span>' + (m !== 1 ? '<span>×' + (Math.round(m * 100) / 100) + ' で1年分に換算しています</span>' : '') + (res.undated ? '<span>日付が読めない ' + res.undated + '行（税抜き ' + yen(res.undatedAmount) + '）も合計に入れています。このため「1年分に直す」は使えません</span>' : '');
+    $('bkSum').innerHTML = '<span>期間 <b>' + U.esc(period) + '</b></span><span>集めた取引 <b>' + res.used + '件</b></span><span>金額は <b>' + (res.included ? '税込み' : '税抜き') + '</b> として読み込みました</span>' + (m !== 1 ? '<span>×' + (Math.round(m * 100) / 100) + ' で1年分に換算しています</span>' : '') + (res.undated ? '<span>日付が読めない ' + res.undated + '行も合計に入っています。このため「1年分に直す」は使えません</span>' : '');
     var rows = [
       ['食料品の販売（8%→1%）', 'saleR', 'foodSales'],
       [w === 'eatIn' ? '店内飲食・ケータリング（10%）' : 'その他の売上（10%）', 'saleS', w],
