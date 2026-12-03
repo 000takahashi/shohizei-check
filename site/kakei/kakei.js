@@ -66,7 +66,7 @@
       },
       save: {
         month: r(v.food - foodAfter), year: r(saveYear), period: r(saveYear / 12 * PERIOD.months),
-        // 値段が下がらなかった時に、お店側に残る分（税の差のうち、値下げに回らなかった分）
+        // 値下げに全額反映された場合と比べて、家計の支払いが多くなる分（その差がどこへ行くかは、ここでは計算しない）
         notPassedYear: r(year(v.food - fullFood) * (1 - pass)),
       },
       pass,

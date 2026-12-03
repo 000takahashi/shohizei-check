@@ -23,7 +23,7 @@ test("1%になり値段が税率どおり下がると、10,800円の食料品は
   assert.equal(r.save.notPassedYear, 0);
 });
 
-test("値段がまったく下がらないと、家計の支払いは変わらず、差はお店に残る", () => {
+test("値段がまったく下がらないと、家計の支払いは変わらず、全額下がった時より年8,400円多い", () => {
   const r = K.calc({ food: 10800, pass: 0 });
   assert.equal(r.save.year, 0);
   assert.equal(r.after.foodMonth, 10800);
@@ -78,4 +78,10 @@ test("ページは計算を読み込み、外へ送らず、サイトマップ�
   assert.ok(site("sitemap.xml").includes("<loc>https://shohizei-check.com/kakei/</loc>"));
   assert.ok(site("llms.txt").includes("https://shohizei-check.com/kakei/"));
   assert.ok(site("index.html").includes('href="/kakei/"'));
+});
+
+test("値下げしない時の文は「お店側に残る」と言い切らず、家計の支払いの差として書く", () => {
+  const page = fs.readFileSync(path.join(__dirname, "..", "site", "kakei", "index.html"), "utf8");
+  assert.doesNotMatch(page, /お店側に残る/);
+  assert.match(page, /値下げに全額反映された場合と比べ、家計の支払いは年/);
 });
