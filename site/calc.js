@@ -138,8 +138,17 @@
     // 今（8%）の1年は2割特例、比べる課税期間（令和9年分）は8%の月も1%の月も3割特例
     const now = compute(Object.assign({}, p, { foodRate: RATE.foodNow, tokureiRate: TOKUREI.now }));
     const nowMix = compute(Object.assign({}, p, { foodRate: RATE.foodNow, tokureiRate: TOKUREI.cut }));
-    const cut = compute(Object.assign({}, p, { foodRate: RATE.foodCut, tokureiRate: TOKUREI.cut }));
+    // 1%になった時、仕入れ先が食材の値段をどれだけ下げるか（p.foodPass、0〜1、省略時 1）。
+    // 1 ＝ 税抜の値段はそのまま（税込は 1.08 → 1.01 に下がる）。0 ＝ 税込の値段が今と同じ（税抜は上がる）。
+    const pass = p.foodPass === undefined || p.foodPass === "" ? 1 : Math.min(1, Math.max(0, Number(p.foodPass)));
+    const foodBuyNow = num(p.foodBuy);
+    const foodBuyCut = foodBuyNow * (1 + RATE.foodNow - (RATE.foodNow - RATE.foodCut) * pass) / (1 + RATE.foodCut);
+    const cut = compute(Object.assign({}, p, { foodBuy: foodBuyCut, foodRate: RATE.foodCut, tokureiRate: TOKUREI.cut }));
     const share = p.share === undefined ? 1 : Math.min(1, Math.max(0, Number(p.share) || 0));
+    // 食材に払うお金（税込）の増減。この期間のうち1%の月の分だけ（マイナスは安くなる）
+    const foodCostChange = share * (foodBuyCut * (1 + RATE.foodCut) - foodBuyNow * (1 + RATE.foodNow));
+    // 持ち帰りなどの売上（税込）の増減。税抜の値段はそのまま＝1%分を値下げする前提（この期間）
+    const foodSalesCashChange = share * num(p.foodSales) * (RATE.foodCut - RATE.foodNow);
     const keys = cut.options.map((o) => o.key);
     const input = p.current && keys.includes(p.current) ? p.current : "general";
     const pick = (r, k) => r.options.find((o) => o.key === k);
@@ -165,6 +174,13 @@
       bestTax: best.tax,          // 比べる課税期間に一番少ない方式
       bestKey: best.key,
       changeIfStay: stayTax - nowTax,
+      foodPass: pass,
+      foodBuyCut,                 // 1%の時の食材の仕入れ（税抜・1年分）
+      foodCostChange,             // 食材に払うお金（税込）の増減（この期間）
+      foodSalesCashChange,        // 持ち帰りなどの売上（税込）の増減（この期間）
+      // 手元に残るお金の増減（今と比べて）。店内の値段・持ち帰りの税抜の値段・ほかの経費・売れる量は今と同じと仮定
+      handIfStay: foodSalesCashChange - (stayTax - nowTax) - foodCostChange,
+      handIfBest: foodSalesCashChange - (best.tax - nowTax) - foodCostChange,
       saveBySwitch: stayTax - best.tax,
       shouldSwitch: best.key !== current && stayTax - best.tax >= 1,
       notes: (currentAllowed ? [] : [input === "exempt"
@@ -230,8 +246,29 @@
    * 単年の画面・2年間の見通し・CSV・カレンダーは、どれもこの判定を使う。
    * @param current 令和8年分の申告方式（'tokurei' ＝ 2割特例を使った）
    */
-  function simpleDeadlineAfterTokurei(current, who) {
-    return current === "tokurei" && who !== "corporate" ? SIMPLE_AFTER_TOKUREI.individual : null;
+  function simpleDeadlineAfterTokurei(current, who, endMonth) {
+    if (current !== "tokurei") return null;
+    if (who !== "corporate") return SIMPLE_AFTER_TOKUREI.individual;
+    // 法人：前の事業年度に2割特例を使い、令和9年4月1日を含む事業年度から簡易課税にする場合。
+    // その事業年度の申告期限（末日の翌日から2か月以内）まで。休日なら次の平日（国税通則法10条2項）。
+    // endMonth を渡さない呼び出し（2年間の見通しなど）は、これまでどおり延長なしとして扱う。
+    if (endMonth === undefined || endMonth === null || endMonth === "") return null;
+    return corporateReturnDeadline(period("corporate", endMonth).end);
+  }
+  // 法人の消費税の申告期限：課税期間の末日の翌日から2か月以内（消費税法45条）。土日・祝日・12月29日〜1月3日なら次の平日。
+  // 国税庁の例：3月決算（令和10年3月期）→ 2028-05-31、12月決算（令和9年12月期）→ 2028-02-29
+  const HOLIDAYS = new Set([
+    "2027-07-19", "2027-08-11", "2027-09-20", "2027-09-23", "2027-10-11", "2027-11-03", "2027-11-23",
+    "2028-01-01", "2028-01-10", "2028-02-11", "2028-02-23", "2028-03-20", "2028-04-29", "2028-05-03", "2028-05-04", "2028-05-05",
+  ]);
+  function corporateReturnDeadline(end) {
+    const y = Number(end.slice(0, 4)), m = Number(end.slice(5, 7));
+    let d = new Date(Date.parse(lastDay(m + 2 > 12 ? y + 1 : y, ((m + 1) % 12) + 1) + "T00:00:00Z"));
+    for (;;) {
+      const iso = d.toISOString().slice(0, 10), md = iso.slice(5), wd = d.getUTCDay();
+      if (wd === 0 || wd === 6 || HOLIDAYS.has(iso) || md >= "12-29" || md <= "01-03") { d = new Date(d.getTime() + 86400000); continue; }
+      return iso;
+    }
   }
 
   // usedBefore: 令和8年分に実際に使った方式（省略時 current）。今年は条件に合わず本則とみなす時も、
@@ -248,9 +285,12 @@
     if (current === "tokurei" && best === "general") {
       return { need: false, period: pr, text: "本則課税で申告するのに、届出は要りません。2割特例は申告の時に選ぶものなので、令和9年分は本則課税で申告すれば足ります。" };
     }
-    if (best === "simple" && simpleDeadlineAfterTokurei(prev, who)) {
-      return { need: true, form: "簡易課税制度選択届出書", deadline: simpleDeadlineAfterTokurei(prev, who), special: true, period: pr,
-        text: "令和8年分で2割特例を受けた方は、令和9年分の申告期限（令和10年3月31日）までに届出を出せば、令和9年分から簡易課税で申告できます（2割・3割特例からの移行の特例）。原則として2年間は継続していただく必要があります。" };
+    if (best === "simple" && simpleDeadlineAfterTokurei(prev, who, endMonth)) {
+      const dl = simpleDeadlineAfterTokurei(prev, who, endMonth);
+      return { need: true, form: "簡易課税制度選択届出書", deadline: dl, special: true, period: pr,
+        text: who === "corporate"
+          ? "前の事業年度で2割特例を受けた法人は、この事業年度の申告期限（" + dl + "）までに届出を出せば、この事業年度から簡易課税で申告できます（2割・3割特例からの移行の特例）。申告期限を延ばす特例を受けている法人は、延ばした期限までです。原則として2年間は継続していただく必要があります。"
+          : "令和8年分で2割特例を受けた方は、令和9年分の申告期限（令和10年3月31日）までに届出を出せば、令和9年分から簡易課税で申告できます（2割・3割特例からの移行の特例）。原則として2年間は継続していただく必要があります。" };
     }
     if (current === best) {
       // 売上が1,000万円以下の人は、届出をしないと免税になる。課税事業者のままでいるには選択届が要る（国税庁 No.6501）
@@ -287,5 +327,5 @@
     return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
   }
 
-  return { RATE, KUBUN, LIMIT, TOKUREI, SIMPLE_AFTER_TOKUREI, simpleDeadlineAfterTokurei, PRESETS, CUT_START, CUT_END, PRICE_DISPLAY, compute, compare, period, steps, cutMonths };
+  return { RATE, KUBUN, LIMIT, TOKUREI, SIMPLE_AFTER_TOKUREI, simpleDeadlineAfterTokurei, corporateReturnDeadline, PRESETS, CUT_START, CUT_END, PRICE_DISPLAY, compute, compare, period, steps, cutMonths };
 });

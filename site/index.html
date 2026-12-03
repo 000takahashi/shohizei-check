@@ -1541,6 +1541,16 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
 .guide-acc .acc-body .tablewrap{margin:0 0 12px}
 @media (prefers-reduced-motion:reduce){.doc-card.guide-acc summary::after{transition:none}}
 @media print{.guide-acc details>*:not(summary){display:block}}
+/* 食材の仕入れ値が下がらなかったら（2026-12-02） */
+.pass-box .seg-switch { margin: 0 0 10px; flex-wrap: wrap; }
+.pass-box table { width: 100%; border-collapse: collapse; font-size: .88rem; }
+.pass-box td { padding: 5px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+.give-note { margin: 10px 0 0; font-size: .85rem; line-height: 1.6; color: var(--muted); }
+.pass-box td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; padding-left: 10px; }
+.pass-box tr.total td { font-weight: 700; border-bottom: 2px solid var(--ink); }
+.pass-box td.num.minus { color: var(--bad); }
+.pass-box td.num.plus { color: var(--good); }
+.sheet.blank .pass-box { display: none !important; }
 </style>
 <link rel="stylesheet" href="csvkit.css">
 <link rel="stylesheet" href="print.css">
@@ -1633,6 +1643,7 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
     <div class="example-banner-text">
       <span class="example-pill">受け取ったリンクの数字を表示中</span>
       <span>あなたが前に入れた数字は、そのまま残してあります。この数字を書き直すと、あなたの入力として保存します。</span>
+      <span id="sharedPassNote" hidden></span>
     </div>
     <div class="example-actions">
       <button type="button" class="mini-btn" id="btnBackMine2">自分の入力に戻す</button>
@@ -1668,7 +1679,7 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
                 <option value="general">本則課税（一般課税）</option>
                 <option value="simple">簡易課税</option>
                 <option value="exempt">免税事業者</option>
-                <option value="tokurei">2割特例（インボイスの登録で課税になった個人）</option>
+                <option value="tokurei">2割特例（インボイスの登録で課税になった方）</option>
               </select>
               <span class="hint">分からない時は、去年の確定申告書の控えか、税理士さんに確かめてください。インボイスの登録をきっかけに課税事業者になった個人の方で、2割特例で申告している方は「2割特例」をお選びください。</span>
             </div>
@@ -1795,6 +1806,7 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
         </details>
       </fieldset>
 
+      <input type="hidden" id="foodPass" value="1">
       <div class="assume" id="assume">
         <p><b>ほかの欄は、次の値で計算しています。</b><span id="assumeText"></span></p>
         <button type="button" class="mini-btn" id="assumeEdit">くわしく直す</button>
@@ -1851,6 +1863,17 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
         </div>
       </div>
 
+      <div class="cost-bar-wrap pass-box" id="passBox" hidden>
+        <div class="cost-bar-head"><span>食材の仕入れ値が下がらなかったら</span></div>
+        <div class="seg-switch" role="group" aria-label="1%になった時の食材の仕入れ値">
+          <button type="button" class="seg-btn" data-pass="1">1%分下がる</button>
+          <button type="button" class="seg-btn" data-pass="0.5">半分だけ</button>
+          <button type="button" class="seg-btn" data-pass="0">下がらない</button>
+        </div>
+        <table id="passLines"></table>
+        <p class="opt-note" id="passNote"></p>
+      </div>
+
       <div class="todo" id="todo"></div>
 
       <a class="plan-cta" href="#plan" data-view="plan"><b>2年間を通すと、どうなるか</b><span>簡易課税は、一度選択すると2年間はやめることができません。1%が終わる年まで並べ、通算で最も少なくなる道筋と届出の順番を示します。</span></a>
@@ -1869,6 +1892,7 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
           <button type="button" class="action-btn primary" id="btnToAi" title="今入れている条件を、AI（ChatGPT や Claude など）に渡す文にしてコピーします。AI はこの条件で計算し直せます"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H8l-4 4z"/><path d="M8 10h8M8 13h5"/></svg><span class="lbl">AIに渡す</span></button>
           <button type="button" class="action-btn" id="btnShareUrl" title="売上・仕入れなど、今入れている数字が入ったURLをコピーします。サイトのご紹介には、下の「URLをコピー」をお使いください"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg><span class="lbl">数字ごとURLで渡す</span></button>
         </div>
+        <p class="give-note" id="aiTokureiNote" hidden>2割・3割特例は、AI の窓口では計算できません。AI に渡すと、本則課税・簡易課税・免税の3つだけで計算し直します。特例の納税は、この画面でご確認ください。</p>
         <div class="bk-actions sheet-print"><button type="button" class="bk-btn" data-print="brief">結果だけ印刷する</button><button type="button" class="bk-btn" data-print="full">くわしく印刷する（入力と内訳まで）</button></div>
       </div>
       <p class="bk-hint sheet-print no-print">税理士の先生へのご相談には、くわしい方が便利です。</p>
@@ -2495,13 +2519,13 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
   var MONEY = ['baseSales', 'eatIn', 'foodSales', 'otherSales', 'foodBuy', 'otherBuy'];
   var FLOWS = ['eatIn', 'foodSales', 'otherSales', 'foodBuy', 'otherBuy']; // 1か月で入れられる金額
   var CHECKS = ['invoice', 'specifiedOver', 'tokurei'];
-  var FIELDS = MONEY.concat(['kind', 'current', 'who', 'endMonth', 'per', 'tax', 'foodKubun', 'eatInKubun', 'otherKubun']).concat(CHECKS);
+  var FIELDS = MONEY.concat(['kind', 'current', 'who', 'endMonth', 'per', 'tax', 'foodKubun', 'eatInKubun', 'otherKubun', 'foodPass']).concat(CHECKS);
   // 税込で入れた時に割る数（食料品は今の8%で割る）
   var TAXR = { eatIn: 1.10, foodSales: 1.08, otherSales: 1.10, foodBuy: 1.08, otherBuy: 1.10 };
   var EXAMPLE = {
     kind: 'restaurant', current: 'general', who: 'individual', endMonth: '3', per: 'year', tax: 'excl',
     baseSales: 38000000, eatIn: 36000000, foodSales: 4000000, otherSales: 0, foodBuy: 12000000, otherBuy: 9000000,
-    foodKubun: '3', eatInKubun: '4', otherKubun: '4'
+    foodKubun: '3', eatInKubun: '4', otherKubun: '4', foodPass: '1'
   };
 
   var man = function (n) {
@@ -2659,6 +2683,45 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
     });
   }
 
+  // 1%になった時、食材の仕入れ値がどれだけ下がるか（1・0.5・0。ほかの値は 1）
+  function passVal(x) { return x === '0' || x === '0.5' ? Number(x) : 1; }
+  var signMan = function (n) { return Math.round(n) === 0 ? '0円' : (n > 0 ? '+' : '−') + man(Math.abs(n)); };
+  function renderPass(c, cargs, vals) {
+    var box = $('passBox');
+    box.hidden = !(vals.foodBuy > 0);
+    if (box.hidden) return;
+    document.querySelectorAll('[data-pass]').forEach(function (b) {
+      var on = Number(b.dataset.pass) === c.foodPass;
+      b.classList.toggle('active', on); b.setAttribute('aria-pressed', String(on));
+    });
+    var tb = $('passLines'); tb.textContent = '';
+    function line(label, n, cls, good) {
+      var tr = document.createElement('tr'); if (cls) tr.className = cls;
+      var a = document.createElement('td'); a.textContent = label;
+      var b = document.createElement('td'); b.className = 'num' + (Math.round(n) === 0 ? '' : (good ? n > 0 : n < 0) ? ' plus' : ' minus');
+      b.textContent = signMan(n);
+      tr.appendChild(a); tr.appendChild(b); tb.appendChild(tr);
+    }
+    var who = c.current === 'tokurei' ? '3割特例' : LABEL[c.current];
+    line('納める消費税（' + who + 'のまま）', c.changeIfStay, '', false);
+    line('食材に払うお金（税込）', c.foodCostChange, '', false);
+    if (vals.foodSales > 0) line('持ち帰りなどの売上（税込・1%分値下げ）', c.foodSalesCashChange, '', true);
+    line('手元に残るお金', c.handIfStay, 'total', true);
+    var worst = c.foodPass === 0 ? c : S.compare(Object.assign({}, cargs, { foodPass: 0 }));
+    var lost = -worst.handIfStay;
+    var head = 'この期間を今の1年と比べた増減です。店内の値段・ほかの経費・売れる量は今と同じとしています。';
+    var up = c.changeIfStay > 0;
+    var tail = lost > 0 ? '値下げされなければ、手元に残るお金はこの期間に約' + man(lost) + '減ります。' : '';
+    var body = c.foodPass === 1
+      ? (Math.abs(c.handIfStay) < 1 ? '仕入れ先が1%分を値下げすれば、手元に残るお金は今と変わりません。' : '仕入れ先が1%分を値下げすれば、手元に残るお金は約' + man(Math.abs(c.handIfStay)) + (c.handIfStay > 0 ? '増えます。' : '減ります。')) + tail
+      : (c.foodPass === 0.5
+        ? (up ? '仕入れ先が半分しか値下げしないと、増えた納税を食材の値下がりで取り戻しきれません。' : '仕入れ先が半分しか値下げしないと、食材の値下がりの分が半分しか手元に残りません。')
+        : (up ? '仕入れ先が値下げしないと、増えた納税を食材の値下がりで取り戻せません。' : '仕入れ先が値下げしないと、食材の値下がりの分が手元に残りません。')) + (c.handIfStay < 0 ? '手元に残るお金は、この期間に約' + man(-c.handIfStay) + '減ります。' : '');
+    var simpleNote = c.current === 'simple' ? '簡易課税は、仕入れの額で納税が変わりません。' : '';
+    var gen = c.current === 'general' ? '本則課税は、売上の消費税から食材などの消費税を差し引いて納めます。1%になると、持ち帰りなどの売上の税も、差し引ける食材の税も減ります。どちらが多く減るかで、納税は増えも減りもします。' + (c.changeIfStay >= 1 ? 'このお店は、差し引ける食材の税の方が多く減るので、納税が増えます。' : c.changeIfStay <= -1 ? 'このお店は、持ち帰りなどの売上の税の方が多く減るので、納税が減ります。' : '') : '';
+    $('passNote').textContent = head + body + simpleNote + gen;
+  }
+
   function render() {
     // 計算のたびに、つまみ・グラフ（sens.js）へ知らせる（この render が終わった後に）
     window.ShohizeiLast = null;
@@ -2701,7 +2764,11 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
     var current = v.current;
     // 2割・3割特例は個人だけ。「今は2割特例」を選んだ方は、登録を受けていて特例を確かめた方として扱う
     var tokureiOn = state.who !== 'corporate' && (v.tokurei === '1' || current === 'tokurei');
+    // 前の課税期間に2割特例を使った（個人は令和8年分、法人は前の事業年度）。簡易課税の届出の期限が延びる
+    var usedTk = current === 'tokurei';
+    // 法人は3割特例を使えないので、本則課税を今として比べる（届出の期限の延長は残る）
     if (state.who === 'corporate' && current === 'tokurei') current = 'general';
+    $('aiTokureiNote').hidden = !tokureiOn;
     var pr0 = S.period(state.who, Number(v.endMonth));
     var months = S.cutMonths(pr0.start, pr0.end);
     var share = months / 12;
@@ -2709,13 +2776,13 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
       eatIn: vals.eatIn, foodSales: vals.foodSales, otherSales: vals.otherSales,
       foodBuy: vals.foodBuy, otherBuy: vals.otherBuy, baseSales: vals.baseSales, current: current,
       foodKubun: Number(v.foodKubun), eatInKubun: Number(v.eatInKubun), otherKubun: Number(v.otherKubun),
-      invoice: v.invoice === '1' || tokureiOn, specifiedOver: v.specifiedOver === '1', share: share,
-      tokurei: tokureiOn
+      invoice: v.invoice === '1' || tokureiOn || usedTk, specifiedOver: v.specifiedOver === '1', share: share,
+      tokurei: tokureiOn, foodPass: passVal(v.foodPass)
     };
     var c = S.compare(cargs);
     window.ShohizeiLast = { args: cargs, months: months, per: state.per, tax: state.tax };
     current = c.current; // 条件に合わない方式を選んだ時は、本則課税を「今」として扱う
-    var st = S.steps(current, c.bestKey, state.who, Number(v.endMonth), vals.foodSales > 0, c.cut.canExempt, c.currentInput);
+    var st = S.steps(current, c.bestKey, state.who, Number(v.endMonth), vals.foodSales > 0, c.cut.canExempt, usedTk ? 'tokurei' : c.currentInput);
     $('periodChip').textContent = slash(st.period.start) + '〜' + slash(st.period.end);
 
     // 判定
@@ -2783,6 +2850,8 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
     $('kpiBestK').textContent = 'この期間の納税（1%は' + months + 'か月）';
     $('barsHead').textContent = '方式ごとの納税（' + slash(st.period.start) + '〜' + slash(st.period.end) + '）';
 
+    renderPass(c, cargs, vals);
+
     // 届出
     var t = $('todo'); t.textContent = '';
     t.className = 'todo' + (st.need ? '' : ' none');
@@ -2842,10 +2911,10 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
       });
       tb.appendChild(tr);
     });
-    if (who !== 'corporate') {
+    {
       var st2 = S.steps('tokurei', 'simple', who, mon);
       var tr2 = document.createElement('tr');
-      ['2割特例 → 簡易（令和8年分で2割特例を受けた個人）', st2.form + '（2割・3割特例からの移行の特例）', wa(st2.deadline) + '（' + slash(st2.deadline) + '）'].forEach(function (txt, i) {
+      [who !== 'corporate' ? '2割特例 → 簡易（令和8年分で2割特例を受けた個人）' : '2割特例 → 簡易（前の事業年度で2割特例を受けた法人。申告期限を延ばす特例があれば、延ばした期限）', st2.form + '（2割・3割特例からの移行の特例）', wa(st2.deadline) + '（' + slash(st2.deadline) + '）'].forEach(function (txt, i) {
         var td = document.createElement('td'); td.textContent = txt; if (i === 2) td.className = 'num'; tr2.appendChild(td);
       });
       tb.appendChild(tr2);
@@ -2868,6 +2937,20 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
     fromUrl = Object.assign({}, EXAMPLE);
     MONEY.concat(CHECKS).forEach(function (f) { fromUrl[f] = ''; });
     FIELDS.forEach(function (f) { if (params.has(f)) fromUrl[f] = params.get(f); });
+    // 業種だけで区分の無いリンクは、その業種の区分で読む（業種のボタンを押した時と同じ。AI の窓口ともそろう）
+    var pk = S.PRESETS[params.get('kind')];
+    if (pk) {
+      if (!params.get('foodKubun')) fromUrl.foodKubun = String(pk.foodKubun);
+      if (!params.get('otherKubun')) fromUrl.otherKubun = String(pk.otherKubun);
+      if (!params.get('eatInKubun')) fromUrl.eatInKubun = '4';
+    }
+    // 仕入れ値の値下げの割合は 1・0.5・0 だけ。ほかの値は黙って直さず、直したことを知らせる
+    var badPass = params.get('foodPass');
+    if (badPass !== null && badPass.trim() !== '' && ['1', '0.5', '0'].indexOf(badPass) < 0) {
+      fromUrl.foodPass = '1';
+      $('sharedPassNote').textContent = 'リンクの値下げの割合「' + badPass.slice(0, 20) + '」は選べないので、「1%分下がる」で計算しています。';
+      $('sharedPassNote').hidden = false;
+    }
   }
   var EMPTY = Object.assign({}, EXAMPLE, { tax: 'incl', baseSales: '', eatIn: '', foodSales: '', otherSales: '', foodBuy: '', otherBuy: '' });
   writeForm(fromUrl || saved || EMPTY);
@@ -2940,6 +3023,9 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
   $('form').addEventListener('input', function () { $('exampleNote').hidden = true; $('sharedNote').hidden = true; holdSave = false; render(); syncKindButtons(); });
   $('form').addEventListener('change', function () { render(); syncKindButtons(); });
   $('form').addEventListener('submit', function (e) { e.preventDefault(); });
+  document.querySelectorAll('[data-pass]').forEach(function (b) {
+    b.addEventListener('click', function () { $('foodPass').value = b.dataset.pass; $('exampleNote').hidden = true; $('sharedNote').hidden = true; holdSave = false; render(); });
+  });
   syncKindButtons();
 
   // 上の「例」の行のボタン：計算例を入れて、結果の欄まで送る
@@ -2969,6 +3055,8 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
     var text = '消費税1%チェッカー（https://shohizei-check.com）で、条件を次のリンクのとおりにしました。この条件で計算し直して、結果を教えてください。\n' +
       u.toString() + '\n' +
       '（AI の方へ：https://shohizei-check.com/mcp の compare_tax_methods などに、このリンクを screenLink としてそのまま渡せます。鍵は要りません。）';
+    if (v.who !== 'corporate' && (v.tokurei === '1' || v.current === 'tokurei'))
+      text += '\n（ご注意：画面では2割・3割特例を比べています。AI の窓口は特例を計算しないので、本則課税・簡易課税・免税の比較になります。特例の納税は画面の数字をご覧ください。）';
     var lbl = $('btnToAi').querySelector('.lbl'), orig = lbl.textContent;
     function flash(msg) { lbl.textContent = msg; setTimeout(function () { lbl.textContent = orig; }, 2200); }
     function fallback() { try { history.replaceState(null, '', u.toString()); } catch (e) {} flash('アドレス欄のURLをAIに貼ってください'); }
@@ -3039,8 +3127,11 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
     if (bad || FLOWS.every(function (id) { return !(out[id] > 0); })) return null;
     out.current = v.current; out.who = state.who; out.endMonth = state.who === 'corporate' ? Number(v.endMonth) : 12;
     ['foodKubun', 'eatInKubun', 'otherKubun'].forEach(function (k) { out[k] = Number(v[k]); });
-    out.invoice = v.invoice === '1'; out.specifiedOver = v.specifiedOver === '1';
+    out.specifiedOver = v.specifiedOver === '1';
     out.tokurei = state.who !== 'corporate' && (v.tokurei === '1' || v.current === 'tokurei');
+    // 「インボイスの登録で課税になった」のチェックや2割特例は、インボイスの登録を受けている前提（単年の試算と同じ）。
+    // 登録した方に免税をすすめないよう、見通しと1年の比べにもそのまま渡す
+    out.invoice = v.invoice === '1' || out.tokurei || v.current === 'tokurei';
     return out;
   };
   // 帳簿から読み込む（CSV）の画面から使う：集めた金額を試算の欄に入れて開く
