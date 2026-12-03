@@ -34,7 +34,7 @@
 
   function num(v) {
     if (v === "" || v === null || v === undefined) return null;
-    const n = typeof v === "number" ? v : Number(String(v).replace(/[,，\s円]/g, ""));
+    const n = typeof v === "number" ? v : Number(String(v).normalize("NFKC").replace(/[,\s円]/g, ""));
     return n;
   }
 
@@ -49,7 +49,7 @@
   }
 
   // 後期高齢者医療の保険料（ひとり暮らし）。均等割は世帯の所得で7割・5割・2割軽くなる（令和8年度の線）。
-  // 令和8・9年度は、7割の区分の医療分だけ7.2割軽くなる（国の決まり）。
+  // 令和8・9年度は、7割の区分の医療分だけ7.2割軽くなる（国が用意した仕組みを、各県の広域連合が採用した。対象の5地域はすべて採用）。
   // 医療分と子ども分をそれぞれ計算し、それぞれ100円未満を切り捨てて足す。
   function iryoPremium(income, c) {
     const kei = Math.max(0, income - 150000); // 65歳以上は年金の所得から15万円を引いて判定する
@@ -60,7 +60,8 @@
     const base = Math.max(0, income - 430000);
     let low = 1;
     if (c.iryoLow && base > 0) low = base <= 150000 ? 0.5 : base <= 200000 ? 0.75 : 1;
-    const part = (eq, rate, k) => floor(Math.floor(eq * k) + Math.floor(Math.floor(base * rate) * low), 100);
+    // 円未満を途中で落とさず、均等割と所得割を足してから100円未満を切り捨てる（東京都の公式の試算と同じ）
+    const part = (eq, rate, k) => floor(eq * k + base * rate * low + 1e-6, 100);
     const iryo = part(c.iryo.eq, c.iryo.rate, cutIryo);
     const kodomo = part(c.kodomo.eq, c.kodomo.rate, cut);
     return { total: iryo + kodomo, iryo, kodomo, cut, low };

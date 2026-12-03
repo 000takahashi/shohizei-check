@@ -112,8 +112,35 @@ test("東京都の後期高齢者医療の保険料は、広域連合の公式�
 
 test("7割の区分は医療分だけ7.2割軽く、医療分と子ども分はそれぞれ100円未満を切り捨てる", () => {
   const r = N.iryoPremium(0, N.CITIES.osaka);
-  assert.equal(r.iryo, Math.floor(Math.floor(64931 * 0.28) / 100) * 100);
-  assert.equal(r.kodomo, Math.floor(Math.floor(1373 * 0.3) / 100) * 100);
+  assert.equal(r.iryo, Math.floor((64931 * 0.28) / 100) * 100);
+  assert.equal(r.kodomo, Math.floor((1373 * 0.3) / 100) * 100);
+});
+
+test("東京都：円未満を途中で落とさず、均等割と所得割を足してから切り捨てる（公式の試算と一致・2回目の点検の例）", () => {
+  const official = {
+    1680473: 38700, 1680100: 38600, 1679999: 22800, 1729999: 42400,
+    1650777: 21300, 1712345: 41100, 1600001: 18700, 1555555: 16500,
+  };
+  for (const [p, want] of Object.entries(official)) {
+    assert.equal(N.iryoPremium(N.pensionIncome(Number(p)), N.CITIES.shinjuku).total, want, p);
+  }
+});
+
+test("全角の数字とカンマも半角と同じに読む", () => {
+  const half = N.calc({ pension: "2,000,000", city: "shinjuku" });
+  const full = N.calc({ pension: "２，０００，０００", city: "shinjuku" });
+  assert.equal(full.ok, true);
+  assert.equal(full.net, half.net);
+  assert.equal(N.calc({ pension: "２００００００円", city: "osaka", kaigo: "１２２，０８７" }).kaigo, 122087);
+});
+
+test("ページの説明：7.2割は広域連合が採用した仕組み、所得税は12月の支払いで精算されることがある", () => {
+  const html = require("fs").readFileSync(require("path").join(__dirname, "../site/nenkin/index.html"), "utf8");
+  assert.match(html, /広域連合が採用/);
+  assert.match(html, /子ども・子育て支援金の分は7割のまま/);
+  assert.match(html, /12月の支払いの時に1年分を計算し直して精算/);
+  assert.match(html, /0026005-024\.pdf/);
+  assert.doesNotMatch(html, /国の決まり（7\.2割/);
 });
 
 test("住民税の均等割がかからない線は市ごと（新宿45万・那覇42万・盛岡41.5万）", () => {
