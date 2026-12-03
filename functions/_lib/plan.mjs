@@ -60,7 +60,9 @@ export function cleanPlan(b) {
     foodBuy: num(b.foodBuy), otherBuy: num(b.otherBuy), baseSales: base,
     foodKubun: kub(b.foodKubun, 2), eatInKubun: kub(b.eatInKubun, 4), otherKubun: kub(b.otherKubun, 2),
     // 2割特例を使ったなら、インボイスの登録を受けている
-    invoice: b.invoice === true || b.invoice === '1' || b.invoice === 1 || !!tokureiDeadline,
+    // 「インボイスの登録をきっかけに課税になった」個人（画面のチェック・tokurei）も登録済み。ただし届出の期限は延ばさない（延びるのは実際に2割特例を使った時だけ）
+    invoice: b.invoice === true || b.invoice === '1' || b.invoice === 1 || !!tokureiDeadline || b.current === 'tokurei'
+      || (who === 'individual' && (b.tokurei === true || b.tokurei === '1' || b.tokurei === 1)),
     specifiedOver: b.specifiedOver === true || b.specifiedOver === '1' || b.specifiedOver === 1,
     current: KEYS.includes(b.current) ? b.current : 'general',
     tokurei: !!tokureiDeadline,

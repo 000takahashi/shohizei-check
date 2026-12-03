@@ -3125,8 +3125,11 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
     if (bad || FLOWS.every(function (id) { return !(out[id] > 0); })) return null;
     out.current = v.current; out.who = state.who; out.endMonth = state.who === 'corporate' ? Number(v.endMonth) : 12;
     ['foodKubun', 'eatInKubun', 'otherKubun'].forEach(function (k) { out[k] = Number(v[k]); });
-    out.invoice = v.invoice === '1'; out.specifiedOver = v.specifiedOver === '1';
+    out.specifiedOver = v.specifiedOver === '1';
     out.tokurei = state.who !== 'corporate' && (v.tokurei === '1' || v.current === 'tokurei');
+    // 「インボイスの登録で課税になった」のチェックや2割特例は、インボイスの登録を受けている前提（単年の試算と同じ）。
+    // 登録した方に免税をすすめないよう、見通しと1年の比べにもそのまま渡す
+    out.invoice = v.invoice === '1' || out.tokurei || v.current === 'tokurei';
     return out;
   };
   // 帳簿から読み込む（CSV）の画面から使う：集めた金額を試算の欄に入れて開く

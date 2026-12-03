@@ -360,3 +360,33 @@ test('2割・3割特例の個人: 最初の期間から簡易課税にする届�
   const corpGen = plan(cleanPlan({ ...corp, current: 'general', invoice: true, endMonth: 3 }).input, '2026-12-03');
   assert.equal(corpGen.best.filings.find((x) => x.index === 0 && x.to === 'simple').deadline, '2027-03-31');
 });
+
+test('インボイスの登録で課税になった個人（チェックだけ）は、見通しでも登録済み。免税はすすめず、届出の期限は延ばさない', () => {
+  // Codex の例：個人・本則・基準期間900万円・登録の欄は空・チェックだけ
+  const b = { eatIn: 8_000_000, foodSales: 0, otherSales: 0, foodBuy: 0, otherBuy: 1_000_000, baseSales: 9_000_000,
+    eatInKubun: 4, invoice: false, specifiedOver: false, who: 'individual', endMonth: 12, since: 'old', elected: 'unknown',
+    current: 'general', tokurei: true };
+  const c = cleanPlan(b).input;
+  assert.equal(c.invoice, true);
+  assert.equal(c.tokurei, false); // 延長は2割特例を実際に使った時だけ
+  const r = plan(c, '2026-12-03');
+  assert.ok(!r.best.path.includes('exempt'));
+  assert.ok(![r.best, r.ifElected].filter(Boolean).some((x) => x.filings.some((f) => f.form === '消費税の納税義務者でなくなった旨の届出書')));
+  const f = r.best.filings.find((x) => x.index === 0 && x.to === 'simple');
+  if (f) { assert.equal(f.deadline, '2026-12-31'); assert.equal(f.tokurei, undefined); }
+  // 文字や数字の 1 でも同じ
+  assert.equal(cleanPlan({ ...b, tokurei: '1' }).input.invoice, true);
+  assert.equal(cleanPlan({ ...b, tokurei: 1 }).input.invoice, true);
+  // 法人には3割特例のチェックが無いので、それだけでは登録済みにしない
+  assert.equal(cleanPlan({ ...b, who: 'corporate', tokurei: true }).input.invoice, false);
+  // チェックが無く登録も無い個人は、これまでどおり免税の道がある
+  assert.equal(cleanPlan({ ...b, tokurei: false }).input.invoice, false);
+});
+
+test('画面から見通しと1年の比べへ渡す入力も、チェックや2割特例なら登録済みにする', async () => {
+  const fs = await import('node:fs');
+  const html = fs.readFileSync(new URL('../site/index.html', import.meta.url), 'utf8');
+  const i = html.indexOf('window.ShohizeiInput = function');
+  const body = html.slice(i, html.indexOf('};', i));
+  assert.match(body, /out\.invoice = v\.invoice === '1' \|\| out\.tokurei \|\| v\.current === 'tokurei';/);
+});
