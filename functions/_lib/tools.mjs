@@ -37,6 +37,7 @@ const BUSINESS = {
   amountsIncludeTax: { type: 'boolean', description: 'true if the five sales and purchase amounts include tax (food at 8%, others at 10%), as on the site\'s 税込 input. Default false (excluding tax).' },
   invoice: { type: 'boolean', description: 'Registered as a qualified invoice issuer (then tax-exempt status is not allowed). Default false.' },
   specifiedOver: { type: 'boolean', description: 'In the specified period (e.g. January-June of the previous year) both sales and salaries exceeded 10 million yen. Default false.' },
+  usedTwentyPercentRule2026: { type: 'boolean', description: 'compare_tax_methods only: an individual who actually used the 20% special rule (2割特例) for 2026. These tools do not calculate the special rule itself, but it moves the deadline for switching to simplified taxation from 2027 to the 2027 return deadline (2028-03-31). Default false. Set automatically when a screenLink has current=tokurei.' },
   foodPass: { type: 'string', enum: ['1', '0.5', '0'], description: 'compare_tax_methods only: how much suppliers lower food purchase prices when the rate drops to 1%. "1" = by the full tax cut (tax-excluded price unchanged), "0.5" = half, "0" = not at all (tax-included price stays the same as today). Default "1". The site\'s 「食材の仕入れ値が下がらなかったら」 choice.' },
   ...WHO,
   screenLink: {
@@ -60,6 +61,7 @@ function toInput(a) {
     otherKubun: a.otherKubun || (pre ? pre.otherKubun : 2),
     invoice: !!a.invoice, specifiedOver: !!a.specifiedOver,
     foodPass: a.foodPass === undefined ? 1 : Number(a.foodPass),
+    usedTokurei: !!a.usedTwentyPercentRule2026 && who(a) !== 'corporate',
   };
 }
 const blank = (a) => FLOWS.every((k) => !a[k]);
@@ -70,13 +72,13 @@ const method = (o) => ({ key: o.key, label: LABEL[o.key], labelEn: LABEL_EN[o.ke
 
 
 // 計算に使った条件の一覧（defaulted は、呼んだ側が渡さず、こちらが既定の値で埋めた項目）
-const DEFAULTS = { foodPass: '1', current: 'general', who: 'individual', endMonth: 3, foodKubun: null, eatInKubun: 4, otherKubun: null, amountsIncludeTax: false, invoice: false, specifiedOver: false };
+const DEFAULTS = { usedTwentyPercentRule2026: false, foodPass: '1', current: 'general', who: 'individual', endMonth: 3, foodKubun: null, eatInKubun: 4, otherKubun: null, amountsIncludeTax: false, invoice: false, specifiedOver: false };
 function inputsUsed(a, p) {
   const used = {
     eatIn: a.eatIn || 0, foodSales: a.foodSales || 0, otherSales: a.otherSales || 0, foodBuy: a.foodBuy || 0, otherBuy: a.otherBuy || 0,
     amountsIncludeTax: !!a.amountsIncludeTax, baseSales: a.baseSales === undefined ? null : a.baseSales,
     current: p.current, preset: a.preset || null, foodKubun: p.foodKubun, eatInKubun: p.eatInKubun, otherKubun: p.otherKubun,
-    invoice: p.invoice, specifiedOver: p.specifiedOver, foodPass: String(p.foodPass), who: who(a), endMonth: who(a) === 'corporate' ? endMonth(a) : null,
+    invoice: p.invoice, specifiedOver: p.specifiedOver, foodPass: String(p.foodPass), usedTwentyPercentRule2026: p.usedTokurei, who: who(a), endMonth: who(a) === 'corporate' ? endMonth(a) : null,
   };
   const defaulted = Object.keys(DEFAULTS).filter((k) => a[k] === undefined && !(k === 'endMonth' && who(a) !== 'corporate'));
   if (a.baseSales === undefined) defaulted.push('baseSales');
@@ -91,7 +93,8 @@ function screenLink(a, p, hash) {
   q.set('tax', a.amountsIncludeTax ? 'incl' : 'excl');
   q.set('per', 'year');
   if (a.preset) q.set('kind', a.preset);
-  q.set('current', p.current);
+  // 令和8年分に2割特例を使った方は、画面でも「今は2割特例」で開く（届出の期限が画面とそろう）
+  q.set('current', p.usedTokurei ? 'tokurei' : p.current);
   q.set('who', who(a));
   q.set('endMonth', String(endMonth(a)));
   q.set('foodKubun', String(p.foodKubun));
@@ -121,7 +124,10 @@ export const TOOLS = [
       const pr = S.period(who(a), endMonth(a));
       const months = S.cutMonths(pr.start, pr.end);
       const c = S.compare({ ...p, share: months / 12 });
-      const st = S.steps(c.current, c.bestKey, who(a), endMonth(a), p.foodSales > 0, c.cut.canExempt, c.currentInput);
+      // 令和8年分に2割特例を使った個人は、画面と同じく「今は2割特例」として届出の要否と期限を決める（簡易課税へは令和10年3月31日まで）
+      const st = p.usedTokurei
+        ? S.steps('tokurei', c.bestKey, who(a), endMonth(a), p.foodSales > 0, c.cut.canExempt, 'tokurei')
+        : S.steps(c.current, c.bestKey, who(a), endMonth(a), p.foodSales > 0, c.cut.canExempt, c.currentInput);
       return {
         taxablePeriod: { start: pr.start, end: pr.end, monthsAt1Percent: months },
         currentMethod: c.current, currentMethodInput: c.currentInput, currentMethodAllowed: c.currentAllowed,
@@ -230,7 +236,10 @@ export function fromScreenLink(link) {
   args.preset = q.get('kind') && S.PRESETS[q.get('kind')] ? q.get('kind') : 'restaurant';
   const tokureiOnScreen = q.get('who') !== 'corporate' && (q.get('current') === 'tokurei' || q.get('tokurei') === '1');
   if (['general', 'simple', 'exempt'].includes(q.get('current'))) args.current = q.get('current');
-  else if (q.get('current') === 'tokurei') ignored.push('current=tokurei (the 20% special rule is not calculated by these tools; standard taxation is used as the current method)');
+  else if (q.get('current') === 'tokurei') {
+    ignored.push('current=tokurei (the 20% special rule tax is not calculated by these tools; standard taxation is used as the current method for the tax amounts)');
+    if (q.get('who') !== 'corporate') args.usedTwentyPercentRule2026 = true;
+  }
   else if (q.get('current')) ignored.push('current=' + q.get('current') + ' (not supported here)');
   if (q.get('who') === 'corporate') args.who = 'corporate';
   else if (q.get('who') === 'individual') args.who = 'individual';
@@ -243,7 +252,7 @@ export function fromScreenLink(link) {
   else if (q.get('foodPass') !== null && q.get('foodPass').trim() !== '') ignored.push('foodPass=' + q.get('foodPass') + ' (allowed values are 1, 0.5 and 0; the default 1 was used)');
   if (q.get('tokurei') === '1') ignored.push('tokurei (the 20%/30% special rule is not calculated by these tools; see assumptions)');
   const warning = tokureiOnScreen
-    ? 'On the site this person chose the 20%/30% special rule (2割・3割特例). These tools do not calculate it, so the taxes here (including the current tax) are for standard taxation, simplified taxation and tax-exempt status only and can differ from the site. Tell the person. To see the special rule, send them fromScreenLink.specialRuleLink (their own link, which keeps the special rule); openInBrowser opens these results without it.'
+    ? 'On the site this person chose the 20%/30% special rule (2割・3割特例). These tools do not calculate it, so the taxes here (including the current tax) are for standard taxation, simplified taxation and tax-exempt status only and can differ from the site. Tell the person. To see the special rule, send them fromScreenLink.specialRuleLink (their own link, which keeps the special rule). The filing deadline already follows the site (an individual who used the 20% rule for 2026 can file for simplified taxation until 2028-03-31).'
     : null;
   // 特例の残った元のリンク。受け取った URL をそのまま返さず、公式の https・ホスト名・ポートなし・画面の欄だけで組み直す
   let specialRuleLink = null;

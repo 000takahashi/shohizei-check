@@ -2932,6 +2932,13 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
     fromUrl = Object.assign({}, EXAMPLE);
     MONEY.concat(CHECKS).forEach(function (f) { fromUrl[f] = ''; });
     FIELDS.forEach(function (f) { if (params.has(f)) fromUrl[f] = params.get(f); });
+    // 業種だけで区分の無いリンクは、その業種の区分で読む（業種のボタンを押した時と同じ。AI の窓口ともそろう）
+    var pk = S.PRESETS[params.get('kind')];
+    if (pk) {
+      if (!params.get('foodKubun')) fromUrl.foodKubun = String(pk.foodKubun);
+      if (!params.get('otherKubun')) fromUrl.otherKubun = String(pk.otherKubun);
+      if (!params.get('eatInKubun')) fromUrl.eatInKubun = '4';
+    }
     // 仕入れ値の値下げの割合は 1・0.5・0 だけ。ほかの値は黙って直さず、直したことを知らせる
     var badPass = params.get('foodPass');
     if (badPass !== null && badPass.trim() !== '' && ['1', '0.5', '0'].indexOf(badPass) < 0) {

@@ -137,7 +137,8 @@ test('2割特例のリンク：AI の答えに、特例は計算していない�
   assert.equal(sp.get('current'), 'tokurei');
   assert.equal(sp.get('foodPass'), '0.5');
   assert.equal(new URL(w.fromScreenLink.specialRuleLink).searchParams.get('current'), 'tokurei');
-  assert.equal(new URL(r.openInBrowser).searchParams.get('current'), 'general');
+  // 2割特例を使った方は、画面でも「今は2割特例」で開く（届出の期限が画面とそろう）
+  assert.equal(new URL(r.openInBrowser).searchParams.get('current'), 'tokurei');
   const tk = TOOL.compare_tax_methods.run({ screenLink: TOKUREI_LINK.replace('current=tokurei', 'current=general').replace('tokurei=&', 'tokurei=1&') });
   assert.equal(new URL(tk.fromScreenLink.specialRuleLink).searchParams.get('tokurei'), '1');
   const plain = TOOL.compare_tax_methods.run({ screenLink: TOKUREI_LINK.replace('current=tokurei', 'current=general') });
@@ -208,4 +209,35 @@ test('業種の無いリンクは、画面と同じく飲食店の区分で読�
 test('画面の説明：「半分だけ」の時は「値下げしないと」と言わない', () => {
   assert.ok(html.includes("c.foodPass === 0.5"));
   assert.ok(html.includes('仕入れ先が半分しか値下げしないと'));
+});
+
+// Codex 6回目（2026-12-03）：簡易課税の届出の期限と、業種だけのリンクの区分
+test('令和8年分に2割特例を使った個人：簡易課税の届出は令和10年3月31日まで（画面と同じ）', () => {
+  const r = TOOL.compare_tax_methods.run({ screenLink: TOKUREI_LINK });
+  assert.equal(r.best.key, 'simple');
+  assert.equal(r.filing.form, '簡易課税制度選択届出書');
+  assert.equal(r.filing.deadline, '2028-03-31');
+  assert.equal(r.inputsUsed.usedTwentyPercentRule2026, true);
+  // 「2027年は3割特例の対象外」（前年前半の売上と給与が1,000万円超）を足しても同じ
+  const so = TOOL.compare_tax_methods.run({ screenLink: TOKUREI_LINK.replace('invoice=', 'specifiedOver=1&invoice=') });
+  assert.equal(so.filing.deadline, '2028-03-31');
+  // 特例のチェックだけ（令和8年分は本則）・法人・直接指定なし は、ふつうの期限（始まる前日）
+  const chk = TOOL.compare_tax_methods.run({ screenLink: TOKUREI_LINK.replace('current=tokurei', 'current=general').replace('tokurei=&', 'tokurei=1&') });
+  assert.equal(chk.filing.deadline, '2026-12-31');
+  const corp = TOOL.compare_tax_methods.run({ screenLink: TOKUREI_LINK.replace('who=individual', 'who=corporate') });
+  assert.equal(corp.inputsUsed.usedTwentyPercentRule2026, false);
+  const base = { eatIn: 6e6, foodSales: 1e6, foodBuy: 2e6, otherBuy: 1e6, baseSales: 9e6, invoice: true, preset: 'restaurant' };
+  assert.equal(TOOL.compare_tax_methods.run(base).filing.deadline, '2026-12-31');
+  assert.equal(TOOL.compare_tax_methods.run({ ...base, usedTwentyPercentRule2026: true }).filing.deadline, '2028-03-31');
+  // 本則が一番安い時は、届出は要らない（2割特例は申告の時に選ぶもの）
+  const gen = TOOL.compare_tax_methods.run({ eatIn: 1e6, foodSales: 1e6, foodBuy: 9e6, otherBuy: 5e6, baseSales: 9e6, invoice: true, usedTwentyPercentRule2026: true });
+  if (gen.best.key === 'general') assert.equal(gen.filing.needed, false);
+});
+
+test('業種だけで区分の無いリンク：画面もその業種の区分で読む（AI の窓口とそろう）', () => {
+  assert.ok(html.includes('var pk = S.PRESETS[params.get(\'kind\')];'));
+  const r = TOOL.compare_tax_methods.run({ screenLink: 'https://shohizei-check.com/?eatIn=36000000&foodSales=4000000&foodBuy=12000000&otherBuy=9000000&baseSales=38000000&kind=retail&current=simple' });
+  assert.equal(r.inputsUsed.foodKubun, 2);
+  assert.equal(r.inputsUsed.otherKubun, 2);
+  assert.equal(r.inputsUsed.eatInKubun, 4);
 });
