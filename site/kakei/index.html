@@ -154,7 +154,7 @@
     if (r.now.shareOfSpend !== null) ul.appendChild(li("支出全体のうち " + pct(r.now.shareOfSpend) + " が消費税です。"));
     if (r.now.shareOfIncome !== null) ul.appendChild(li("1年の手取りのうち " + pct(r.now.shareOfIncome) + " を消費税で払っています。"));
     $("r-pass").textContent = r.pass < 1
-      ? "値段が税率の差のとおりに下がらない分、1年に " + yen(r.save.notPassedYear) + " は家計の支払いが減らず、お店側に残る計算です。"
+      ? "値下げに全額反映された場合と比べ、家計の支払いは年 " + yen(r.save.notPassedYear) + " 多くなります。"
       : "食料品の値段が、税率の差のとおりに下がった場合の計算です。";
   }
   F.forEach(function (k) { $("kk-" + k).addEventListener("input", render); });
