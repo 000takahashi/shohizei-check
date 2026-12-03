@@ -241,3 +241,141 @@ test("Codex の指摘（12/3・3回目）：改行が CR だけでも行番号�
   require("../site/csvui.js");
   assert.match(globalThis.CsvUI.readNote(u.read), /残りの1,000行は読み込んでいません/);
 });
+
+test("上限を広げるのは、本物と確かめたパスだけ（2026-12-03 決定 B）", async () => {
+  globalThis.self = globalThis;
+  globalThis.CsvKit = K;
+  require("../site/csvui.js");
+  const U = globalThis.CsvUI;
+  const mem = (o = {}) => ({ getItem: (k) => (k in o ? o[k] : null), setItem: (k, v) => { o[k] = String(v); } });
+  const token = "v1." + Math.floor(Date.now() / 1000 + 86400) + ".abc.xxxxxxxxxxxxxxxxxxxxxxxx";
+  const saved = { ls: globalThis.localStorage, ss: globalThis.sessionStorage, f: globalThis.fetch };
+  Object.defineProperty(globalThis, "localStorage", { value: mem({ test_pass: token }), configurable: true, writable: true });
+  Object.defineProperty(globalThis, "sessionStorage", { value: mem(), configurable: true, writable: true });
+  globalThis.ShopInfo = { freeOpen: () => false };
+  try {
+    // まだ確かめていないパスでは広げない
+    assert.equal(U.applyLimits("test_pass", 0).wide, false);
+    // 偽のパス（サーバーが 401）では広げない。送るのはパスの印だけ
+    let sent = null;
+    globalThis.fetch = (url, o) => { sent = { url, o }; return Promise.resolve({ status: 401, json: () => Promise.resolve({ ok: false }) }); };
+    await new Promise((done) => U.checkPass("test_pass", done));
+    assert.equal(sent.url, "/api/v1/pass/check");
+    assert.equal(sent.o.headers.Authorization, "Bearer " + token);
+    assert.equal(sent.o.body, "{}");
+    assert.equal(U.applyLimits("test_pass", 0).wide, false);
+    // 確かめられなかった直後は、すぐには確かめ直さない（何度も通信しない）
+    let calls = 0;
+    globalThis.fetch = () => { calls++; return Promise.resolve({ status: 200, json: () => Promise.resolve({ ok: true }) }); };
+    U.checkPass("test_pass", () => {});
+    assert.equal(calls, 0);
+    // 本物（200・ok）なら、このタブの間は広げる
+    localStorage.setItem("test_pass2", token);
+    await new Promise((done) => U.checkPass("test_pass2", done));
+    assert.equal(U.applyLimits("test_pass2", 0).wide, true);
+    assert.equal(sessionStorage.getItem("test_pass2_ok"), token);
+  } finally {
+    Object.defineProperty(globalThis, "localStorage", { value: saved.ls, configurable: true, writable: true });
+    Object.defineProperty(globalThis, "sessionStorage", { value: saved.ss, configurable: true, writable: true });
+    globalThis.fetch = saved.f;
+    delete globalThis.ShopInfo;
+    K.setWide(false);
+  }
+});
+
+test("パスの確かめ（Codex 12/3）：保存できない設定でも繰り返さない・失敗の時は確かめ中と言わない", async () => {
+  globalThis.self = globalThis;
+  globalThis.CsvKit = K;
+  require("../site/csvui.js");
+  const U = globalThis.CsvUI;
+  const token = "v1." + Math.floor(Date.now() / 1000 + 86400) + ".abc.xxxxxxxxxxxxxxxxxxxxxxxx";
+  const saved = { ls: globalThis.localStorage, ss: globalThis.sessionStorage, f: globalThis.fetch };
+  const setG = (k, v) => Object.defineProperty(globalThis, k, { value: v, configurable: true, writable: true });
+  const el = () => { const h = {}; return { h, value: "", textContent: "", addEventListener: (e, fn) => { h[e] = fn; }, classList: { add() {}, remove() {} } }; };
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  globalThis.ShopInfo = { freeOpen: () => false };
+  try {
+    // タブに保存できない設定（sessionStorage が書けない）でも、確かめの通信は1回だけ
+    setG("localStorage", { getItem: (k) => (k === "pa" ? token : null) });
+    setG("sessionStorage", { getItem: () => null, setItem: () => { throw new Error("blocked"); } });
+    let n = 0;
+    globalThis.fetch = () => { n++; return Promise.resolve({ status: 200, json: () => Promise.resolve({ ok: true }) }); };
+    const lim = el();
+    U.setupInput({ zone: el(), input: el(), onText() {}, onError() {}, passKey: "pa", limitEl: lim });
+    await wait(50);
+    assert.equal(n, 1);
+    assert.match(lim.textContent, /30MBまで/);
+    // 通信に失敗した後に大きな表を貼ると「確かめられなかった」と、ふつうの上限で読める事を伝える
+    setG("localStorage", { getItem: (k) => (k === "pb" ? token : null) });
+    globalThis.fetch = () => Promise.reject(new Error("offline"));
+    const paste = el(), btn = el(), errs = [];
+    U.setupInput({ zone: el(), input: el(), paste, pasteBtn: btn, onText() {}, onError: (m) => errs.push(m), passKey: "pb", limitEl: el() });
+    await wait(50);
+    paste.value = "a".repeat(5 * 1024 * 1024 + 1);
+    btn.h.click();
+    assert.match(errs[0], /確かめられなかった.*5MBまで/);
+    assert.doesNotMatch(errs[0], /確かめています/);
+  } finally {
+    setG("localStorage", saved.ls);
+    setG("sessionStorage", saved.ss);
+    globalThis.fetch = saved.f;
+    delete globalThis.ShopInfo;
+    K.setWide(false);
+  }
+});
+
+test("パスの確かめ（Codex 12/3・4回目）：読む大きさと計算の行数は同じ結果に従う・通信は1回", async () => {
+  globalThis.self = globalThis;
+  globalThis.CsvKit = K;
+  require("../site/csvui.js");
+  const U = globalThis.CsvUI;
+  const token = "v1." + Math.floor(Date.now() / 1000 + 86400) + ".abc.xxxxxxxxxxxxxxxxxxxxxxxx";
+  const saved = { ls: globalThis.localStorage, ss: globalThis.sessionStorage, f: globalThis.fetch };
+  const setG = (k, v) => Object.defineProperty(globalThis, k, { value: v, configurable: true, writable: true });
+  globalThis.ShopInfo = { freeOpen: () => false };
+  try {
+    setG("localStorage", { getItem: (k) => (k === "pq" ? token : null) });
+    setG("sessionStorage", { getItem: () => null, setItem: () => { throw new Error("blocked"); } });
+    // 1回目は通信に失敗。読む側・計算の側・案内の側が同時に聞いても通信は1回で、3つとも同じ答え
+    let n = 0, release;
+    globalThis.fetch = () => { n++; return new Promise((r, j) => { release = () => j(new Error("offline")); }); };
+    const got = [];
+    U.checkPass("pq", (ok) => got.push(ok));
+    U.checkPass("pq", (ok) => got.push(ok));
+    U.checkPass("pq", (ok) => got.push(ok));
+    assert.equal(n, 1);
+    release();
+    await new Promise((r) => setTimeout(r, 10));
+    assert.deepEqual(got, [false, false, false]);
+    assert.equal(U.applyLimits("pq").wide, false);
+    assert.equal(K.limits().wide, false);
+    // 失敗の直後に聞かれても、通信せずにすぐ「いいえ」と答える（待たせたままにしない）
+    let quick = null;
+    U.checkPass("pq", (ok) => { quick = ok; });
+    assert.equal(quick, false);
+    assert.equal(n, 1);
+    // 回復して確かめられたら、読む大きさと計算の行数の両方が同じ判断で広がる
+    globalThis.fetch = () => { n++; return Promise.resolve({ status: 200, json: () => Promise.resolve({ ok: true }) }); };
+    setG("localStorage", { getItem: (k) => (k === "pr" ? token : null) });
+    const both = [];
+    U.checkPass("pr", (ok) => both.push(ok));
+    U.checkPass("pr", (ok) => both.push(ok));
+    await new Promise((r) => setTimeout(r, 10));
+    assert.deepEqual(both, [true, true]);
+    assert.equal(n, 2);
+    assert.equal(U.applyLimits("pr").wide, true);
+    assert.equal(K.limits().wide, true);
+    // 確かめ済みなら、聞かれてもすぐ「はい」で、通信しない
+    let again = null;
+    U.checkPass("pr", (ok) => { again = ok; });
+    assert.equal(again, true);
+    assert.equal(n, 2);
+  } finally {
+    setG("localStorage", saved.ls);
+    setG("sessionStorage", saved.ss);
+    globalThis.fetch = saved.f;
+    delete globalThis.ShopInfo;
+    K.setWide(false);
+  }
+});
+

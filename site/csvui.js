@@ -21,20 +21,61 @@
    * 読むのはこの端末の中だけなので、パスは印の期限だけを見る（本物かどうかの確かめは各画面の役目）。
    */
   var wideRows = 0; // 画面ごとの広い上限の行数（0 は CsvKit の既定）
+  /*
+   * 広い上限は、全部無料の間か、本物と確かめたパスをお持ちの間だけ（2026-12-03 高橋さんの決定）。
+   * 確かめ方：パスの印を /api/v1/pass/check に送り、本物で期限の内なら、このタブの間だけ覚える
+   * （sessionStorage の「<パスの置き場所>_ok」）。送るのはパスの印だけで、表の中身は送らない。
+   */
+  var passState = {}; // passKey → { state: 'checking' | 'fail' | '', ok: 確かめたパス, at: 最後に確かめに行った時刻, wait: 結果を待つ処理 }（このページを開いている間だけ）
+  var RETRY_MS = 15000; // 確かめられなかった時、次に確かめに行くまでの間（何度も通信しないように）
+  function ps(passKey) { return passState[passKey] || (passState[passKey] = { state: '', ok: '', at: 0 }); }
+  function passToken(passKey) {
+    try {
+      var t = localStorage.getItem(passKey) || '', m = /^v1\.(\d{1,12})\./.exec(t);
+      return m && Number(m[1]) * 1000 > Date.now() ? t : '';
+    } catch (e) { return ''; }
+  }
+  // 確かめた結果は、ページの中にも覚える（タブに保存できない設定でも、確かめ直しを繰り返さない）
+  function passVerified(passKey, token) {
+    if (!token) return false;
+    if (ps(passKey).ok === token) return true;
+    try { return sessionStorage.getItem(passKey + '_ok') === token; } catch (e) { return false; }
+  }
+  // done(ok) は必ず1回呼ぶ（確かめ済み・確かめ中・すぐには確かめ直さない間も）。
+  // 同じページのほかの処理（販売先の比較など）もこれを使えば、確かめの通信は1回で済み、結果も同じになる
+  function checkPass(passKey, done) {
+    var token = passToken(passKey), st = ps(passKey);
+    if (!token) { if (done) done(false); return; }
+    if (passVerified(passKey, token)) { if (done) done(true); return; }
+    if (typeof fetch !== 'function') { if (done) done(false); return; }
+    if (st.state === 'fail' && Date.now() - st.at < RETRY_MS) { if (done) done(false); return; }
+    st.wait = st.wait || [];
+    if (done) st.wait.push(done);
+    if (st.state === 'checking') return;
+    st.state = 'checking'; st.at = Date.now();
+    function finish(ok) {
+      st.state = ok ? '' : 'fail';
+      if (ok) { st.ok = token; try { sessionStorage.setItem(passKey + '_ok', token); } catch (e) {} }
+      var w = st.wait; st.wait = [];
+      w.forEach(function (fn) { try { fn(ok); } catch (e) {} });
+    }
+    fetch('/api/v1/pass/check', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: '{}' })
+      .then(function (res) { return res.json().catch(function () { return {}; }).then(function (d) { return res.status === 200 && d && d.ok === true; }); })
+      .then(finish, function () { finish(false); });
+  }
+  // パスはあるが、まだ確かめていない時の様子: 'checking'（確かめている途中）| 'fail'（確かめられなかった）| ''
+  function passPending(passKey) {
+    var token = passKey ? passToken(passKey) : '';
+    if (!token || passVerified(passKey, token)) return '';
+    return ps(passKey).state || 'checking';
+  }
   function applyLimits(passKey, rows) {
     if (rows !== undefined) wideRows = rows;
     var S = root.ShopInfo, wide = !!(S && S.freeOpen && S.freeOpen());
-    if (!wide && passKey) {
-      try {
-        var m = /^v1\.(\d{1,12})\./.exec(localStorage.getItem(passKey) || '');
-        wide = !!(m && Number(m[1]) * 1000 > Date.now());
-      } catch (e) {}
-    }
+    if (!wide && passKey) wide = passVerified(passKey, passToken(passKey));
     K.setWide(wide, wideRows);
     return K.limits();
   }
-
-  // 読み込みの欄のそばに出す、上限の説明
   function limitText() {
     var L = K.limits();
     var s = '1回に読み込めるのは、' + rowsText(L.rows) + '・' + mb(L.bytes) + 'までです。';
@@ -89,17 +130,26 @@
       var d = opt.paste && opt.paste.closest ? opt.paste.closest('details') : null;
       if (d) d.open = true;
     }
-    function tooBig() {
+    // p＝操作した時点のパスの様子（refresh で確かめ直しを始める前に見る。始めた後だと、失敗していても「確かめています」になる）
+    function tooBig(p) {
       var L = K.limits();
+      if (!L.wide && p === 'checking') return 'パスを確かめています。少し待ってから、もう一度お選びください。いまは' + mb(L.bytes) + 'までのファイルなら読み込めます。';
+      if (!L.wide && p === 'fail') return 'ファイルが大きすぎます。パスを確かめられなかったため、いまは' + mb(L.bytes) + 'までです。電波の良い所で、少し待ってからもう一度お選びください。確かめられると' + mb(K.WIDE.bytes) + 'まで読み込めます。';
       return 'ファイルが大きすぎます。' + mb(L.bytes) + 'までのファイルをお使いください。' +
         (L.wide ? '' : 'パスをお持ちの間は' + mb(K.WIDE.bytes) + 'まで読み込めます。') + '期間などで分けると読み込めます。';
     }
-    function refresh() { applyLimits(opt.passKey, opt.wideRows); if (opt.limitEl) opt.limitEl.textContent = limitText(); }
+    function refresh() {
+      applyLimits(opt.passKey, opt.wideRows);
+      if (opt.limitEl) opt.limitEl.textContent = limitText();
+      // 確かめに成功した時だけ、もう一度上限を当てはめる（失敗した時は、次に操作した時に確かめ直す）
+      if (!K.limits().wide && opt.passKey) checkPass(opt.passKey, function (ok) { if (ok && !K.limits().wide) refresh(); });
+    }
     // 続けて2つ選んだ時に、先に選んだ方の結果で上書きしないよう、いちばん新しい読み込みだけを使う
     var gen = 0;
     function readFile(f) {
       if (!f) return;
       var my = ++gen;
+      var p = passPending(opt.passKey);
       refresh();
       if (/\.(xlsx|xlsm|xls|numbers|ods)$/i.test(f.name)) {
         openPaste();
@@ -110,7 +160,7 @@
         opt.onError('PDF は読み込めません。元の表（Excel や会計ソフト、レジ）から CSV を書き出してお使いください。');
         return;
       }
-      if (f.size > K.MAX_BYTES) { opt.onError(tooBig()); return; }
+      if (f.size > K.MAX_BYTES) { opt.onError(tooBig(p)); return; }
       var fr = new FileReader();
       fr.onload = function () {
         if (my !== gen) return;
@@ -136,9 +186,10 @@
       opt.pasteBtn.addEventListener('click', function () {
         var t = opt.paste.value;
         gen++; // 読み込み中のファイルがあっても、貼り付けた表を優先する
+        var p = passPending(opt.passKey);
         refresh();
         if (!t.trim()) { opt.onError('貼り付ける欄が空欄です。表を貼り付けてください。'); return; }
-        if (byteSize(t) > K.MAX_BYTES) { opt.onError(tooBig()); return; }
+        if (byteSize(t) > K.MAX_BYTES) { opt.onError(tooBig(p)); return; }
         opt.onText(t, { name: '貼り付けた表', encoding: '' });
       });
     }
@@ -212,5 +263,5 @@
     }
   }
 
-  root.CsvUI = { esc: esc, setupInput: setupInput, applyLimits: applyLimits, limitText: limitText, readNote: readNote, dateNote: dateNote, byteSize: byteSize, renderMapping: renderMapping, download: download, copy: copy };
+  root.CsvUI = { esc: esc, setupInput: setupInput, applyLimits: applyLimits, checkPass: checkPass, limitText: limitText, readNote: readNote, dateNote: dateNote, byteSize: byteSize, renderMapping: renderMapping, download: download, copy: copy };
 })(typeof self !== 'undefined' ? self : this);
