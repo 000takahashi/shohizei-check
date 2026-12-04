@@ -97,7 +97,7 @@
     }
 
     // 出す届出と期限
-    box.appendChild(el('h3', r.twoStarts ? 'ご提出いただく届出と期限（課税事業者選択届出書をまだ出していない場合）' : 'ご提出いただく届出と期限'));
+    box.appendChild(el('h3', r.twoStarts ? 'この数字の場合に要る届出と期限（目安・課税事業者選択届出書をまだ出していない場合）' : 'この数字の場合に要る届出と期限（目安）'));
     if (!r.best.filings.length) box.appendChild(el('p', '届出は不要です。'));
     else {
       var ol = el('ol', null, 'pl-steps');
@@ -108,7 +108,7 @@
     var e = r.ifElected;
     if (e) {
       box.appendChild(el('h3', 'すでに課税事業者選択届出書を出している場合'));
-      if (e.same) box.appendChild(el('p', '選択届を出してから2年を過ぎている場合も、最も少ない道は同じです。' + (e.filings.length ? 'ご提出いただく届出は次のとおりです' + (r.best.filings.some(f => f.elect || f.info) ? '（上の一覧の' + r.best.filings.filter(f => f.elect || f.info).map(f => f.form).join('と') + 'は不要です）' : '') + '。' : '届出は不要です。')));
+      if (e.same) box.appendChild(el('p', '選択届を出してから2年を過ぎている場合も、最も少ない道は同じです。' + (e.filings.length ? '要る届出は次のとおりです（目安）' + (r.best.filings.some(f => f.elect || f.info) ? '（上の一覧の' + r.best.filings.filter(f => f.elect || f.info).map(f => f.form).join('と') + 'は不要です）' : '') + '。' : '届出は不要です。')));
       else box.appendChild(el('p', '選択届を出してから2年を過ぎている場合の最も少ない道は「' + pathText(e.path) + '」で、通算 ' + taxText(e.total) + '（今のままより約' + man(e.saving) + '少ない）です。' + (e.filings.length ? 'ご提出いただく届出は次のとおりです。' : '届出は不要です。')));
       if (e.filings.length) { var ol2 = el('ol', null, 'pl-steps'); e.filings.forEach(function (f) { ol2.appendChild(filingItem(f, r)); }); box.appendChild(ol2); }
       box.appendChild(el('p', '選んでから2年を過ぎていない場合は、上の「まだ出していない場合」と同じく、2年間は課税事業者のままとなります。インボイスの登録を受けている場合は、免税事業者になるには登録の取消しを求める届出書（取り消したい課税期間の初日から起算して15日前の日まで）も必要です。', 'bk-hint'));
@@ -181,7 +181,7 @@
         needPass($('plLock'), [
           t.shouldSwitch ? 'ご入力の数字では、申告方式を見直すと ' + t.periods + '年分の通算で約' + man(t.saving) + '少なくなります' : 'ご入力の数字では、現在の申告方式のままが通算でも最も少なくなります',
           (t.firstYearDiffers ? '1年目だけで選ぶ場合と、通算で選ぶ場合とで、最も少なくなる申告方式が異なります。' : '')
-            + 'どの申告方式に、いつ変更すべきか。ご提出いただく届出と期限、年ごとの納税額、毎月の取り置きは、有料パスでご覧いただけます。',
+            + 'どの申告方式が、いつから少なくなるか。要る届出と期限、年ごとの納税額、毎月の取り置きは、有料パスでご覧いただけます。',
         ]);
         return;
       }

@@ -1896,7 +1896,7 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
         <div class="bk-actions sheet-print"><button type="button" class="bk-btn" data-print="brief">結果だけ印刷する</button><button type="button" class="bk-btn" data-print="full">くわしく印刷する（入力と内訳まで）</button></div>
       </div>
       <p class="bk-hint sheet-print no-print">税理士の先生へのご相談には、くわしい方が便利です。</p>
-      <p class="disclaimer">結果は目安です。国と地方を合わせた税率で計算しており、端数処理・75%ルール・8%のまま残る取引は含めていません。インボイスの2割・3割特例は、個人で条件に当てはまるとチェックした時だけ比べます。届出と申告につきましては、税理士または<a href="https://www.nta.go.jp/" target="_blank" rel="noopener">税務署</a>に確認してください。</p>
+      <p class="disclaimer">結果は目安で、個別の税務相談ではありません。国と地方を合わせた税率で計算しており、端数処理・75%ルール・8%のまま残る取引は含めていません。インボイスの2割・3割特例は、個人で条件に当てはまるとチェックした時だけ比べます。届出と申告につきましては、税理士または<a href="https://www.nta.go.jp/" target="_blank" rel="noopener">税務署</a>に確認してください。</p>
       <p class="basis-line" id="basisLine" hidden></p>
     </aside>
   </div>
@@ -2192,7 +2192,7 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
       <p>この規約を変える時は、変える日と中身を、このページで前もってお知らせします。</p>
       <h4>7. 法律と裁判所</h4>
       <p>この規約は、日本の法律に従います。争いになった時は、運営者の住所地を受け持つ地方裁判所を、最初の裁判所とします。</p>
-      <p>お問い合わせは、<a href="#about" data-view="about">運営者情報</a>のメールアドレスへお送りください。</p>
+      <p>お問い合わせは、<a href="#about" data-view="about">運営者情報</a>のメールアドレスへお送りください。使い方や不具合のご連絡にはお答えしますが、個別の税務のご相談（お店の数字を見て、どうするのがよいか等）にはお答えしておりません。税理士または税務署にご相談ください。</p>
       <p class="tm-date">2026年11月25日 制定・2026年11月29日 改定（すべて無料に）</p>
     </section>
   </section>
@@ -2460,7 +2460,7 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
       <p><b>アクセスの記録</b>：当サイトは Cloudflare で配信しています。不正なアクセスを防ぐため、Cloudflare がIPアドレスなどのアクセスの記録を取り扱います。当サイトが、ご利用者様を特定する目的で使用することはありません。</p>
       <p><b>見られた数</b>：ページが開かれた回数と、計算の窓口が使われた回数を、日ごとの合計の数だけ記録しています（どのページか・どの窓口か・どのサイトから来られたか）。IPアドレス・Cookie・入力された数字・計算の結果は記録しません。ブラウザで「トラッキングしない」を設定されている場合は数えません。</p>
       <p><b>広告</b>：当サイトは、第三者配信の広告サービス「Google アドセンス」を利用しています。Google などの広告配信事業者は、Cookie を使用して、ご利用者様が当サイトや他のサイトを過去に訪れた情報をもとに広告を表示することがあります。広告に Cookie を使用しないようにするには、<a href="https://adssettings.google.com/" target="_blank" rel="noopener">Google の広告設定</a>で変更いただけます。また、<a href="https://www.aboutads.info/choices/" target="_blank" rel="noopener">www.aboutads.info</a> で第三者配信事業者の Cookie を無効にしていただけます。詳しくは Google の「<a href="https://policies.google.com/technologies/ads?hl=ja" target="_blank" rel="noopener">広告</a>」のページを見てください。</p>
-      <p><b>お問い合わせ</b>：メールでお寄せいただいた内容は、ご返信のためにのみ使用します。</p>
+      <p><b>お問い合わせ</b>：メールでお寄せいただいた内容は、ご返信のためにのみ使用します。個別の税務のご相談にはお答えしておりません。</p>
       <p><b>免責</b>：計算結果は目安です。実際の税額を保証するものではなく、ご利用により生じた損害についての責任は、<a href="#terms" data-view="terms">利用規約</a>のとおりです。</p>
       <p>本方針は、必要に応じて変更することがあります。変更した際は、このページにてお知らせします。（2026年11月12日 制定）</p>
     </section>
@@ -2654,7 +2654,7 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
     ['sBestSub', 'sSaveSub', 'sNowSub', 'sStaySub', 'optNote'].forEach(function (id) { $(id).textContent = ''; });
     $('optBars').textContent = '';
     var t = $('todo'); t.textContent = ''; t.className = 'todo none';
-    var h = document.createElement('span'); h.className = 'todo-k'; h.textContent = 'ご提出いただく届出と期限'; t.appendChild(h);
+    var h = document.createElement('span'); h.className = 'todo-k'; h.textContent = 'この数字の場合に要る届出と期限（目安）'; t.appendChild(h);
     var p = document.createElement('span'); p.textContent = msg || '入力内容を修正していただくと表示されます。'; t.appendChild(p);
     $('notice').hidden = true; $('notice').textContent = '';
     $('lines').textContent = '';
@@ -2800,7 +2800,7 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
         '2年前の売上を入れてください');
     } else if (!c.currentAllowed) {
       setVerdict('bad', LABEL[c.currentInput] + 'は、現在の条件では選択できません',
-        (c.bestKey === 'general' ? '本則課税で申告していただくことになります。' : LABEL[c.bestKey] + 'が最も少なくなります。')
+        (c.bestKey === 'general' ? 'この条件では、本則課税での申告になります（目安）。' : LABEL[c.bestKey] + 'が最も少なくなります。')
         + (st.need && st.deadline ? '届出の期限は' + wa(st.deadline) + 'です。' : ''),
         LABEL[c.currentInput] + 'は選べません');
     } else if (c.shouldSwitch) {
@@ -2855,7 +2855,7 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
     // 届出
     var t = $('todo'); t.textContent = '';
     t.className = 'todo' + (st.need ? '' : ' none');
-    var h = document.createElement('span'); h.className = 'todo-k'; h.textContent = 'ご提出いただく届出と期限'; t.appendChild(h);
+    var h = document.createElement('span'); h.className = 'todo-k'; h.textContent = 'この数字の場合に要る届出と期限（目安）'; t.appendChild(h);
     if (st.form) { var f = document.createElement('b'); f.textContent = st.form; t.appendChild(f); }
     if (st.deadline) { var d = document.createElement('span'); d.className = 'todo-date'; d.textContent = '期限 ' + wa(st.deadline) + '（' + slash(st.deadline) + '）'; t.appendChild(d); }
     var p = document.createElement('span'); p.textContent = st.text; t.appendChild(p);
