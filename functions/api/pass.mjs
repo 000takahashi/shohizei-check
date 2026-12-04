@@ -12,7 +12,7 @@
 // 鍵は Worker の秘密の値: STRIPE_SECRET_KEY・PASS_SIGNING_SECRET。どちらかが無い間と、販売者の表示が無い間は売らない（503）。
 import Shop from '../../site/shopinfo.js';
 import { json, readJson, SITE } from '../_lib/http.mjs';
-import { signPass, verifyPass, bearer } from '../_lib/pass.mjs';
+import { signPass, verifyPass, verifyLivePass, paymentStopped, bearer } from '../_lib/pass.mjs';
 import { cleanDevice, bindDevice, receiptUrl, stripeGet, piIdOk, findForRecovery, findPaidByEmail, setMeta, MAX_DEVICES } from '../_lib/passdevice.mjs';
 import { mailOn, mailFrom, signLink, verifyLink, sendMail, linkMail, LINK_TTL_MIN, RESEND_GAP_MIN, MAX_LINKS } from '../_lib/passmail.mjs';
 
@@ -84,7 +84,7 @@ export async function onCheckout(context, deps = {}) {
   // 切り替え: いまのパスが本物で、期限の内で、短い方のパスの時だけ。払うのは差額
   let up = null;
   if (read.body && read.body.upgrade === true) {
-    const v = await verifyPass(env.PASS_SIGNING_SECRET, bearer(request), deps.now || Date.now());
+    const v = await verifyLivePass(env, bearer(request), deps); // 返金したパスからは切り替えない
     const u = v.ok ? Shop.upgradeFrom(Shop.planOfToken(`v1.0.${v.id}`)) : null;
     if (!u || u.to.id !== planId) return json({ error: 'cannot_upgrade', message: '切り替えられるパスがございません。' }, 409);
     up = { from: u.from, yen: u.yen, expSec: v.expiresAt / 1000 + u.addDays * 86400 };
@@ -127,6 +127,8 @@ async function passFromSession(s, sid, env, deps, dev) {
   if (expMs <= now) return [410, { error: 'pass_expired' }];
   const pi = s.payment_intent && typeof s.payment_intent === 'object' && piIdOk(s.payment_intent.id) ? s.payment_intent : null;
   let id = `${plan.id}-${await sha16(sid)}`;
+  // 返金・取り消しのあった支払いからは、パスを渡さない（受け取り直し・取り戻しも同じ）
+  if (pi && paymentStopped(pi)) return [402, { error: 'refunded' }];
   if (pi) {
     // 端末を数える。支払いの番号はパスに入れる（控えから戻す時に、どの支払いか分かるように）
     if (!dev) return [400, { error: 'no_device' }];
@@ -279,12 +281,16 @@ export async function onCheck(context, deps = {}) {
       const res = await stripeGet(env, deps, `/payment_intents/${m[1]}?expand[]=latest_charge`);
       if (res.ok) {
         const pi = await res.json();
+        if (paymentStopped(pi)) return json({ ok: false, reason: 'refunded' }, 402); // 返金したパスは戻さない
         const b = await bindDevice(env, deps, pi, dev);
         if (!b.ok) return json({ ok: false, reason: 'device_limit', message: LIMIT_MESSAGE }, 403);
         receipt = receiptUrl(pi);
       }
       // Stripe に聞けない時は、払った方を止めない
     } catch (e) { /* 同上 */ }
+  } else if (m && !(await verifyLivePass(env, bearer(request), deps)).ok) {
+    // 端末を数えない確かめ（まとめて計算の上限など）も、返金したパスは通さない
+    return json({ ok: false, reason: 'refunded' }, 402);
   }
   return json(receipt ? { ok: true, expiresAt: v.expiresAt, receiptUrl: receipt } : { ok: true, expiresAt: v.expiresAt });
 }
