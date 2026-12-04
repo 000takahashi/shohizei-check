@@ -10,7 +10,7 @@ export const SITE = 'https://shohizei-check.com';
 export const DISCLAIMER =
   'Estimates only, not individual tax advice. The 1% rate (April 1, 2027 to March 31, 2029) is a plan that assumes the bill passes the Diet. ' +
   'Confirm filings with a tax accountant or the tax office. ' +
-  '結果は目安でございます（法案の成立が前提です）。届出と申告につきましては、税理士または税務署にご確認ください。';
+  '結果は目安でございます（法案の成立が前提です）。個別の税務相談ではございません。届出と申告につきましては、税理士または税務署にご確認ください。';
 const SOURCE = 'National Tax Agency pamphlet 「飲食料品に係る2年間の消費税率引下げについて」 (September 2026)';
 const LABEL = { general: '本則課税', simple: '簡易課税', exempt: '免税事業者' };
 const LABEL_EN = { general: 'standard taxation', simple: 'simplified taxation', exempt: 'tax-exempt' };

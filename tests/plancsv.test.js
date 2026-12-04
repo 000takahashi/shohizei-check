@@ -14,7 +14,7 @@ test("見本の結果を、年ごとの表と届出の表にしてCSVにする",
   // 年ごとの行は期間の数だけあり、合計の行が続く
   assert.equal(rows[head + r.periods.length + 1][0], "合計");
   assert.equal(Number(rows[head + r.periods.length + 1][3]), Math.round(r.best.total));
-  const fi = rows.findIndex((x) => x[0] === "ご提出いただく届出");
+  const fi = rows.findIndex((x) => x[0] === "要る届出（目安）");
   assert.ok(fi > head);
   if (r.best.filings.length) assert.equal(rows[fi + 1][1], r.best.filings[0].deadline);
   // 目安である旨を必ず入れる
