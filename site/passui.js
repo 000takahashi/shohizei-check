@@ -156,12 +156,11 @@
     $('psBuy').hidden = !(sale && sale.onSale) || active;
     $('psSoon').hidden = !!(sale && sale.onSale) || active;
     if (S.freeOpen()) $('psSoon').textContent = S.freeText() + 'までは、パスなしですべての機能をご利用いただけます。パスは、' + S.paidStartText() + 'からご購入いただけます。';
-    if (ALL) { $('psHave').hidden = true; $('psBuy').hidden = true; $('psSoon').hidden = true; $('psKeep').hidden = true; }
   }
 
   // 表記のページ。販売者の表示が入るまでは「準備中」
   var rows = S.legalRows();
-  $('lgSoon').hidden = ALL || rows.length > 0;
+  $('lgSoon').hidden = rows.length > 0;
   $('lgBody').hidden = !rows.length;
   if (rows.length) {
     $('lgNote').textContent = S.legalNote();
@@ -284,7 +283,7 @@
   (function () {
     var restore = $('psRestoreMsg') && $('psRestoreMsg').parentNode;
     if (!restore || !restore.parentNode) return;
-    var c = el('section', null, 'doc-card'); c.id = 'psRecover'; c.hidden = ALL;
+    var c = el('section', null, 'doc-card'); c.id = 'psRecover';
     c.appendChild(el('h3', '控えが無い時に取り戻す'));
     c.appendChild(el('p', 'お支払いの時に Stripe の画面で入れたメールアドレスと、お支払いに使ったカードの下4桁を入れてください。購入時のブラウザーを含め、1つのパスで登録できるブラウザーは3つまでです。登録を解除したブラウザーでも、保存済みのパスは有効期限まで使えます。'));
     var grid = el('div', null, 'ps-rec-grid');

@@ -1,8 +1,6 @@
 // 有料パスを買う・受け取る窓口のテスト。Stripe は呼ばず、差し替えた返事で確かめる（node --test tests/）
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import ShopModeForTest from '../site/shopinfo.js';
-ShopModeForTest._setAllFree(false); // このファイルは、売り出しに戻した時（すべて無料をやめた時）の動きを確かめる
 import { createRequire } from 'node:module';
 import { onStatus, onCheckout, onClaim, onCheck, checkoutForm, returnOrigin, onSale, CHECKOUT_TTL_MIN } from '../functions/api/pass.mjs';
 import { verifyPass } from '../functions/_lib/pass.mjs';
