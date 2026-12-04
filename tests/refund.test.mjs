@@ -101,7 +101,7 @@ test('受け取り直し: 返金した支払いからは、パスを渡さない
   assert.equal((await onClaim({ request: post('/api/v1/pass/claim', { session_id: SID, device: 'device000001' }), env }, { fetch: good.fetch, now })).status, 200);
 });
 
-test("★有料の計算: 返金したパスでは 402。すべて無料の間は、パスが無くても今までどおり通る", async () => {
+test("★有料の計算: 返金したパスでは 402。すべて無料に切り替えた時は、パスが無くても通る", async () => {
   const token = await passFor();
   const bad = fakeStripe({ refunded: true });
   Shop._setAllFree(false);
@@ -111,6 +111,8 @@ test("★有料の計算: 返金したパスでは 402。すべて無料の間�
     assert.equal((await r.json()).error, "refunded");
     const good = fakeStripe();
     assert.equal((await onPlan({ request: post('/api/v1/plan', PLAN_SAMPLE, token), env }, { fetch: good.fetch, now, cache: null })).status, 200);
-  } finally { Shop._setAllFree(true); }
-  assert.equal((await onPlan({ request: post('/api/v1/plan', PLAN_SAMPLE), env }, { now })).status, 200);
+  } finally { Shop._setAllFree(false); }
+  Shop._setAllFree(true);
+  try { assert.equal((await onPlan({ request: post('/api/v1/plan', PLAN_SAMPLE), env }, { now })).status, 200); }
+  finally { Shop._setAllFree(false); }
 });

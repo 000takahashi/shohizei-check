@@ -1583,8 +1583,8 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
     <p class="nav-label">ツール</p>
       <a class="nav-item" href="#calc" data-view="calc"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 11h2M12 11h2M8 15h2M12 15h2M8 18h2M12 18h4"/></svg><span>申告方式の試算</span></a>
       <a class="nav-item" href="#bulk" data-view="bulk"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM4 9h16M4 14h16M10 9v11"/></svg><span>帳簿から読み込む（CSV）</span></a>
-      <a class="nav-item" href="#plan" data-view="plan"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16M6 16V9M11 16V5M16 16v-5M20 16v-8"/></svg><span>2年間の通しの見通し</span></a>
-      <a class="nav-item" href="#price" data-view="price"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12V5a1 1 0 0 1 1-1h7l8 8-8 8z"/><circle cx="8.5" cy="8.5" r="1.3"/></svg><span>持ち帰りの値付け</span></a>
+      <a class="nav-item" href="#plan" data-view="plan"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16M6 16V9M11 16V5M16 16v-5M20 16v-8"/></svg><span>2年間の通しの見通し<small class="nav-paid">有料</small></span></a>
+      <a class="nav-item" href="#price" data-view="price"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12V5a1 1 0 0 1 1-1h7l8 8-8 8z"/><circle cx="8.5" cy="8.5" r="1.3"/></svg><span>持ち帰りの値付け<small class="nav-paid">有料</small></span></a>
       <a class="nav-item" href="#year" data-view="year"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v4h-4"/></svg><span>8%の年の申告方式</span></a>
       <a class="nav-item" href="#deadline" data-view="deadline"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4M8 14h3"/></svg><span>届出と期限</span></a>
     <p class="nav-label">資料</p>
@@ -1596,7 +1596,7 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
       <a class="nav-item" href="/kakei/"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11 12 4l8 7v9H4z"/><path d="M10 20v-5h4v5"/></svg><span>家計の消費税（ご家庭向け）</span></a>
       <a class="nav-item" href="/nenkin/"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 12h4M15 10v4"/></svg><span>年金の手取り（75歳以上）</span></a>
     <p class="nav-label">このサイト</p>
-      <a class="nav-item" href="#pass" data-view="pass" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M3 10h18M7 15h4"/></svg><span>有料パス</span></a>
+      <a class="nav-item" href="#pass" data-view="pass"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M3 10h18M7 15h4"/></svg><span>有料パス</span></a>
       <a class="nav-item" href="#about" data-view="about"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span>運営者・プライバシー</span></a>
       <a class="nav-item" href="https://yunyu-rieki.com/" target="_blank" rel="noopener"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg><span>輸入利益チェッカー</span></a>
       <a class="nav-item" href="https://menzei-check.com/" target="_blank" rel="noopener"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg><span>免税チェッカー</span></a>
@@ -1624,7 +1624,7 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
       <p class="howto-link"><a href="#guide" data-view="guide">はじめての方へ：使い方のご案内</a></p>
       <script src="shopinfo.js"></script>
       <p class="free-note" id="homeFree" hidden></p>
-      <script>/* 無料の期間の知らせは、最初の表示の前に入れる（後から差し込むと下の欄が押し下がって画面がガタつく） */(function () { var S = window.ShopInfo, e = document.getElementById('homeFree'); if (S && S.allFree && S.allFree() && e) { e.textContent = 'すべての機能を、無料でお使いいただけます。ご登録もお支払いも不要です。'; e.hidden = false; } else if (S && S.freeOpen && S.freeOpen() && e) { e.textContent = S.freeText() + 'まで、「2年間の通しの見通し」と「持ち帰りの値付け」も無料でお使いいただけます。ご登録もお支払いも不要です。'; e.hidden = false; } })();</script>
+      <script>/* 無料の期間の知らせは、最初の表示の前に入れる（後から差し込むと下の欄が押し下がって画面がガタつく） */(function () { var S = window.ShopInfo, e = document.getElementById('homeFree'); if (S && S.freeOpen && S.freeOpen() && e) { e.textContent = S.freeText() + 'まで、「2年間の通しの見通し」と「持ち帰りの値付け」も無料でお使いいただけます。ご登録もお支払いも不要です。'; e.hidden = false; } })();</script>
       <p class="howto-link"><a href="/guide/nennai/">年内に決めておくこと：簡易課税の届出は、個人の方は12月31日までです</a></p>
     </div>
   </div>
@@ -1876,7 +1876,7 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
 
       <div class="todo" id="todo"></div>
 
-      <a class="plan-cta" href="#plan" data-view="plan"><b>2年間を通すと、どうなるか</b><span>簡易課税は、一度選択すると2年間はやめることができません。1%が終わる年まで並べ、通算で最も少なくなる道筋と届出の順番を示します。</span></a>
+      <a class="plan-cta" href="#plan" data-view="plan"><b>2年間を通すと、どうなるか</b><span>簡易課税は、一度選択すると2年間はやめることができません。1%が終わる年まで並べ、通算で最も少なくなる道筋と届出の順番を示します（有料）。</span></a>
 
       <div class="notice" id="notice" hidden></div>
 
@@ -2049,7 +2049,7 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
     </section>
   </section>
   <section class="view doc" id="v-plan" data-view="plan" hidden>
-    <div class="page-head"><div class="page-head-text"><p class="kicker">2年間の通しの見通し</p><h2 class="page-title">1年分ではなく、通しで決める</h2><p class="lead">申告方式を変更すると、2年間は継続する決まりがあります。<span class="nw">1%が始まる年から終わった後の年までを並べ、</span><span class="nw">通算で最も少なくなる道筋と、ご提出いただく届出の順番を示します。</span></p></div></div>
+    <div class="page-head"><div class="page-head-text"><p class="kicker">2年間の通しの見通し<small class="nav-paid">有料</small></p><h2 class="page-title">1年分ではなく、通しで決める</h2><p class="lead">申告方式を変更すると、2年間は継続する決まりがあります。<span class="nw">1%が始まる年から終わった後の年までを並べ、</span><span class="nw">通算で最も少なくなる道筋と、ご提出いただく届出の順番を示します。</span></p></div></div>
     <section class="doc-card">
       <h3 class="pl-noprint">入力の数字で見る</h3>
       <p class="pl-noprint">「申告方式の試算」に入れた売上と仕入れを、そのまま使用します。</p>
@@ -2086,7 +2086,7 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
   </section>
 
   <section class="view doc" id="v-price" data-view="price" hidden>
-    <div class="page-head"><div class="page-head-text"><p class="kicker">持ち帰りの値付け</p><h2 class="page-title">1%になった時の値段を決める</h2><p class="lead">店内（10%）と持ち帰り（1%）の差は、9%に広がります。<span class="nw">現在の税込み価格をもとに、</span><span class="nw">値付けの案を商品ごとに示します。</span></p></div></div>
+    <div class="page-head"><div class="page-head-text"><p class="kicker">持ち帰りの値付け<small class="nav-paid">有料</small></p><h2 class="page-title">1%になった時の値段を決める</h2><p class="lead">店内（10%）と持ち帰り（1%）の差は、9%に広がります。<span class="nw">現在の税込み価格をもとに、</span><span class="nw">値付けの案を商品ごとに示します。</span></p></div></div>
     <section class="doc-card">
       <h3 class="pl-noprint">現在の価格を入力する</h3>
       <div class="tablewrap pl-noprint">
@@ -2174,26 +2174,29 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
       <p>この規約は、消費税1%チェッカー（このサイト）を使う時の決まりです。運営はチェッカー編集室です。このサイトを使った時点で、この規約に同意したものとします。</p>
       <h4>1. 計算の結果について</h4>
       <p>結果は目安です。実際の納税額は、申告の内容にもとづいて決まります。公的な資料をもとに作っていますが、正確さや新しさを約束するものではありません。大事な判断の前には、税理士や税務署などに確かめてください。</p>
-      <h4>2. 料金</h4>
-      <p>このサイトの機能は、すべて無料でお使いいただけます。会員登録もお支払いもいりません。</p>
-      <h4>3. してはいけないこと</h4>
+      <h4>2. 有料パス</h4>
+      <p>値段、日数、使える機能は、<a href="#pass" data-view="pass">有料パス</a>のページと<a href="#legal" data-view="legal">特定商取引法に基づく表記</a>のとおりです。パスは、買った方ご本人と、その方の事業の中で使えます。パスや控えを、ほかの人に渡したり売ったりしないでください。</p>
+      <h4>3. キャンセルと返金</h4>
+      <p>お支払いの後のキャンセルと返金は、お受けしていません。こちらの不具合でパスを使えなかった時は、全額を返金します。くわしくは<a href="#legal" data-view="legal">特定商取引法に基づく表記</a>のとおりです。</p>
+      <h4>4. してはいけないこと</h4>
       <ol>
         <li>法律や公の秩序に反する使い方</li>
         <li>サーバーに大きな負担をかける、大量の自動のアクセス</li>
+        <li>パスや控えの使い回し、転売</li>
         <li>このサイトや運営者になりすますこと</li>
         <li>ほかの方の利用や、このサイトの運営を邪魔すること</li>
       </ol>
       <p>これらに当たる時は、このサイトの利用をお断りすることがあります。</p>
-      <h4>4. 中身の変更と休止</h4>
+      <h4>5. 中身の変更と休止</h4>
       <p>機能や画面は、よりよくするために、予告なく変えることがあります。点検や障害のために、止まることもあります。</p>
-      <h4>5. 責任の範囲</h4>
-      <p>結果は目安としてお使いください。このサイトの結果を使って生じた損害について、こちらが責任を負う範囲は、法律の定めるところによります。</p>
-      <h4>6. 規約の変更</h4>
+      <h4>6. 責任の範囲</h4>
+      <p>このサイトの結果を使って生じた損害について、こちらが責任を負う場合でも、その方が払ったパスの代金を上限とします。ただし、こちらの故意または重い過失による場合は、この上限はありません。</p>
+      <h4>7. 規約の変更</h4>
       <p>この規約を変える時は、変える日と中身を、このページで前もってお知らせします。</p>
-      <h4>7. 法律と裁判所</h4>
+      <h4>8. 法律と裁判所</h4>
       <p>この規約は、日本の法律に従います。争いになった時は、運営者の住所地を受け持つ地方裁判所を、最初の裁判所とします。</p>
       <p>お問い合わせは、<a href="#about" data-view="about">運営者情報</a>のメールアドレスへお送りください。使い方や不具合のご連絡にはお答えしますが、個別の税務のご相談（お店の数字を見て、どうするのがよいか等）にはお答えしておりません。税理士または税務署にご相談ください。</p>
-      <p class="tm-date">2026年11月25日 制定・2026年11月29日 改定（すべて無料に）</p>
+      <p class="tm-date">2026年11月25日 制定・2026年12月5日 改定（2027年1月1日からの有料パス）</p>
     </section>
   </section>
 
@@ -2423,7 +2426,7 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
       </details>
       <details>
         <summary>入れた数字は、どこかに送られますか？</summary>
-        <p>無料の試算（申告方式の比べ方・1%の前とあとの年）と帳簿のCSVの読み込みは、お使いのブラウザの中で計算し、どこにも送りません。入れた数字はその端末にだけ保存し、「すべてクリア」で消せます。「2年間の通しの見通し」と「持ち帰りの値付け」だけは、計算に必要な数字を当サイトのサーバーへ送ります。送るのは計算のボタンを押した時だけで、数字と結果は保存しません。</p>
+        <p>無料の試算（申告方式の比べ方・1%の前とあとの年）と帳簿のCSVの読み込みは、お使いのブラウザの中で計算し、どこにも送りません。入れた数字はその端末にだけ保存し、「すべてクリア」で消せます。有料の機能（2年間の通しの見通し・持ち帰りの値付け）だけは、計算に必要な数字を当サイトのサーバーへ送ります。送るのは計算のボタンを押した時だけで、数字と結果は保存しません。</p>
       </details>
 </section>
   </section>
@@ -2432,12 +2435,13 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
     <div class="page-head"><div class="page-head-text"><p class="kicker">運営者・プライバシー・更新履歴</p><h2 class="page-title">運営者情報・プライバシーポリシー</h2></div></div>
     <section class="doc-card">
       <h3>運営者</h3>
-      <p>運営者：チェッカー編集室<br>連絡先：<a href="mailto:contact@shohizei-check.com">contact@shohizei-check.com</a>（計算の誤りのご指摘やご意見は、こちらまでお寄せください）<br>返事の目安：3営業日以内にお返しします（土日・祝日・年末年始を除きます）。</p>
+      <p>運営者：チェッカー編集室<br>連絡先：<a href="mailto:contact@shohizei-check.com">contact@shohizei-check.com</a>（計算の誤りのご指摘やご意見は、こちらまでお寄せください）<br>返事の目安：3営業日以内にお返しします（土日・祝日・年末年始を除きます）。お支払いやパスのお困りごとは、先にお返しします。</p>
       <p>国税庁のパンフレット「飲食料品に係る2年間の消費税率引下げについて」（令和8年9月）をもとに作成しています。法案の成立や内容の変更がありましたら、速やかに計算を修正します。</p>
-      <p>「2年間の通しの見通し」と「持ち帰りの値付け」は、サーバーで計算します。入力の数字と結果は保存しません。すべての機能を無料でご提供しています。</p>
+      <p>有料の機能（2年間の通しの見通し・持ち帰りの値付け）は、サーバーで計算します。入力の数字と結果は保存しません。お支払いは Stripe の画面で行っていただき、カード番号が当サイトに届くことはありません。パスは、お名前やメールアドレスを含まない有効期限つきの証票で、お使いの端末のブラウザにのみ保存されます。</p>
       <ul class="history">
-        <li>2026年11月29日：すべての機能を無料にしました。「2年間の通しの見通し」と「持ち帰りの値付け」も、ご登録もお支払いもなしで、期限なくお使いいただけます。有料パスの販売はしません。</li>
-        <li>2026年11月23日：有料の機能（2年間の通しの見通し・持ち帰りの値付け）を無料でお使いいただける期間を、12月31日まで延長しました。有料パス（7日間300円・30日間980円）が必要となるのは、2027年1月1日からです（11月29日に、すべて無料に変えました）。</li>
+        <li>2026年12月5日：2027年1月1日から、一部の機能を有料パス（7日間300円、30日間980円、税込）にする予定です。基本の計算は無料です。</li>
+        <li>2026年11月29日：2026年12月31日まで、すべての機能を無料にしました。</li>
+        <li>2026年11月23日：有料の機能（2年間の通しの見通し・持ち帰りの値付け）を無料でお使いいただける期間を、12月31日まで延長しました。有料パス（7日間300円・30日間980円）が必要となるのは、2027年1月1日からです。</li>
         <li>2026年11月12日：広告（Google アドセンス）の枠を設けました。有料パスをご利用いただいている間は、広告を表示しません。あわせて、プライバシーポリシーを掲載しました。</li>
         <li>2026年11月12日：有料の機能を追加しました。1%が始まる年から終わったあとの年までを通した見通し（届出の順番・毎月の取り置き）と、持ち帰りの値付けです。届出の期限は、カレンダーに登録できます。これまでの試算は引き続き無料です。食料品が8%の年（1%の前とあと）の申告方式を比べる画面も追加しました（無料）。</li>
         <li>2026年11月12日：入力欄を空欄から始める形にし、「すべてクリア」を追加しました。入力内容はこの端末にのみ自動で保存されます。</li>
@@ -2449,17 +2453,18 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
     <section class="doc-card" id="official">
       <h3>公式サイトと、なりすましへのご注意</h3>
       <p>消費税1%チェッカーの公式サイトは <b>https://shohizei-check.com</b> のみです。これ以外のアドレスに同じ名前や見た目のサイトがございましても、当サイトとは関係がありません。</p>
-      <p><b>当サイトの画面で、お名前・ご住所・お電話番号・メールアドレス・パスワード・カード番号をお伺いすることはありません。</b>当サイトは、すべての機能を無料でご提供しており、お支払いをお願いすることもありません。会員登録もありません。</p>
+      <p><b>当サイトの画面で、お名前・ご住所・お電話番号・パスワード・カード番号（すべての桁）をお伺いすることはありません。</b>メールアドレスとカードの下4桁を入れていただくのは、有料パスのページの「控えが無い時に取り戻す」だけです。会員登録もありません。有料パスのお支払いは、Stripe 社の画面（アドレスが https://checkout.stripe.com/ で始まる画面）でのみお受けします。領収メールのためのメールアドレスとカード番号は、この Stripe 社の画面でのみご入力いただきます。</p>
       <p>これらをお伺いする画面や、当サイトを名乗るメール・メッセージがありましたら、何もご入力にならずに閉じていただき、<a href="mailto:contact@shohizei-check.com">contact@shohizei-check.com</a> までお知らせくださいますようお願い申し上げます。</p>
     </section>
 
     <section class="doc-card" id="privacy">
       <h3>プライバシーポリシー</h3>
       <p><b>入れた数字</b>：試算に入れた数字は、次回お開きになる際のために、お使いの端末（ブラウザ）の中にのみ保存します。当サイトのサーバーへは送信しません。帳簿のCSVの読み込みも、ブラウザの中だけで行います。届出の期限のカレンダー用ファイルも、お使いの端末の中で作成します。</p>
-      <p><b>サーバーで計算する機能（2年間の通しの見通し・持ち帰りの値付け）</b>：計算のボタンを押していただいた時にのみ、その計算に必要な数字を当サイトのサーバーへ送信して計算します。当サイトは、送信された内容と結果を保存しません。AIへの送信もしません。</p>
+      <p><b>有料の機能（2年間の通しの見通し・持ち帰りの値付け）</b>：計算のボタンを押していただいた時にのみ、その計算に必要な数字を当サイトのサーバーへ送信して計算します。当サイトは、送信された内容と結果を保存しません。AIへの送信もしません。</p>
+      <p><b>有料パスのお支払い</b>：お支払いは Stripe 社の画面で行っていただきます。カード番号などは Stripe 社が取り扱い、当サイトに届くことはありません。当サイトは、お支払いが完了したかどうかのみを Stripe 社に確認します。パス（ご購入の証票）は、お使いの端末の中にのみ保存します。お名前やメールアドレスは含まれていません。1つのパスで登録できるブラウザーを3つまでにするため、ブラウザーごとのでたらめな番号（お名前などは入っていません）を、そのお支払いの記録として Stripe 社に残します。控えが無い時の取り戻しでは、入れていただいたメールアドレスを、お支払いを探すために Stripe 社へ送ります。お支払いが見つかった時は、そのアドレスあてのリンクのメールを、メール送信の会社 Resend（米国）を通して送ります。当サイトはメールアドレスを保存しません。</p>
       <p><b>アクセスの記録</b>：当サイトは Cloudflare で配信しています。不正なアクセスを防ぐため、Cloudflare がIPアドレスなどのアクセスの記録を取り扱います。当サイトが、ご利用者様を特定する目的で使用することはありません。</p>
       <p><b>見られた数</b>：ページが開かれた回数と、計算の窓口が使われた回数を、日ごとの合計の数だけ記録しています（どのページか・どの窓口か・どのサイトから来られたか）。IPアドレス・Cookie・入力された数字・計算の結果は記録しません。ブラウザで「トラッキングしない」を設定されている場合は数えません。</p>
-      <p><b>広告</b>：当サイトは、第三者配信の広告サービス「Google アドセンス」を利用しています。Google などの広告配信事業者は、Cookie を使用して、ご利用者様が当サイトや他のサイトを過去に訪れた情報をもとに広告を表示することがあります。広告に Cookie を使用しないようにするには、<a href="https://adssettings.google.com/" target="_blank" rel="noopener">Google の広告設定</a>で変更いただけます。また、<a href="https://www.aboutads.info/choices/" target="_blank" rel="noopener">www.aboutads.info</a> で第三者配信事業者の Cookie を無効にしていただけます。詳しくは Google の「<a href="https://policies.google.com/technologies/ads?hl=ja" target="_blank" rel="noopener">広告</a>」のページを見てください。</p>
+      <p><b>広告</b>：当サイトは、第三者配信の広告サービス「Google アドセンス」を利用しています。Google などの広告配信事業者は、Cookie を使用して、ご利用者様が当サイトや他のサイトを過去に訪れた情報をもとに広告を表示することがあります。広告に Cookie を使用しないようにするには、<a href="https://adssettings.google.com/" target="_blank" rel="noopener">Google の広告設定</a>で変更いただけます。また、<a href="https://www.aboutads.info/choices/" target="_blank" rel="noopener">www.aboutads.info</a> で第三者配信事業者の Cookie を無効にしていただけます。詳しくは Google の「<a href="https://policies.google.com/technologies/ads?hl=ja" target="_blank" rel="noopener">広告</a>」のページを見てください。有料パスをご利用いただいている間は、広告を表示しません（広告の読み込みも行いません）。</p>
       <p><b>お問い合わせ</b>：メールでお寄せいただいた内容は、ご返信のためにのみ使用します。個別の税務のご相談にはお答えしておりません。</p>
       <p><b>免責</b>：計算結果は目安です。実際の税額を保証するものではなく、ご利用により生じた損害についての責任は、<a href="#terms" data-view="terms">利用規約</a>のとおりです。</p>
       <p>本方針は、必要に応じて変更することがあります。変更した際は、このページにてお知らせします。（2026年11月12日 制定）</p>
@@ -2497,7 +2502,7 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
     </div>
   </section>
   <footer>
-    <p class="foot-links"><a href="/checkers/">3つのチェッカー・ホーム画面に置く方法</a><a href="#about">運営者情報・プライバシーポリシー</a><a href="#terms">利用規約</a><a href="https://yunyu-rieki.com/" target="_blank" rel="noopener">姉妹サイト：輸入利益チェッカー</a><a href="https://menzei-check.com/" target="_blank" rel="noopener">姉妹サイト：免税チェッカー</a></p>
+    <p class="foot-links"><a href="/checkers/">3つのチェッカー・ホーム画面に置く方法</a><a href="#about">運営者情報・プライバシーポリシー</a><a href="#pass">有料パス</a><a href="#legal">特定商取引法に基づく表記</a><a href="#terms">利用規約</a><a href="https://yunyu-rieki.com/" target="_blank" rel="noopener">姉妹サイト：輸入利益チェッカー</a><a href="https://menzei-check.com/" target="_blank" rel="noopener">姉妹サイト：免税チェッカー</a></p>
     <p class="foot-official">公式サイトは https://shohizei-check.com のみです。当サイトの画面で、お名前・ご住所・お電話番号・カード番号（すべての桁）をお伺いすることはありません。<a href="#about" data-view="about">なりすましへのご注意</a></p>
     <p>出典：国税庁<span class="nwl">「飲食料品に係る2年間の消費税率引下げについて」（令和8年9月）</span>。法案は令和8年11月6日に衆議院で可決され、参議院で審議中です（まだ成立していません）。計算結果は一般的な目安であり、個別の税務相談に代わるものではありません。ご利用により生じた損害についての責任は、<a href="#terms" data-view="terms">利用規約</a>のとおりです。</p>
   </footer>
@@ -3348,7 +3353,7 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
       "name": "入れた数字は、どこかに送られますか？",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "無料の試算（申告方式の比べ方・1%の前とあとの年）と帳簿のCSVの読み込みは、お使いのブラウザの中で計算し、どこにも送りません。入れた数字はその端末にだけ保存し、「すべてクリア」で消せます。「2年間の通しの見通し」と「持ち帰りの値付け」だけは、計算に必要な数字を当サイトのサーバーへ送ります。送るのは計算のボタンを押した時だけで、数字と結果は保存しません。"
+        "text": "無料の試算（申告方式の比べ方・1%の前とあとの年）と帳簿のCSVの読み込みは、お使いのブラウザの中で計算し、どこにも送りません。入れた数字はその端末にだけ保存し、「すべてクリア」で消せます。有料の機能（2年間の通しの見通し・持ち帰りの値付け）だけは、計算に必要な数字を当サイトのサーバーへ送ります。送るのは計算のボタンを押した時だけで、数字と結果は保存しません。"
       }
     }
   ]
