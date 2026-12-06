@@ -1283,7 +1283,6 @@ footer { max-width: 1440px; margin: 40px auto 0; padding-left: max(20px, env(saf
   .trust { gap: 4px 12px; font-size: .76rem; margin-top: 10px; }
   .page-head .top-actions { width: 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   /* 3つ並べると「数字ごとURLで渡す」がはみ出す。次の行に1つで置く（文言はそのまま） */
-  .page-head .top-actions #btnShareUrl { grid-column: 1 / -1; }
   .doc-card { padding: 16px; }
   .doc .tablewrap table { min-width: 0; }
   .doc .hide-sm { display: none; }
@@ -1550,6 +1549,16 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
 .guide-acc .acc-body .tablewrap{margin:0 0 12px}
 @media (prefers-reduced-motion:reduce){.doc-card.guide-acc summary::after{transition:none}}
 @media print{.guide-acc details>*:not(summary){display:block}}
+/* 食材の仕入れ値が下がらなかったら（2026-12-02） */
+.pass-box .seg-switch { margin: 0 0 10px; flex-wrap: wrap; }
+.pass-box table { width: 100%; border-collapse: collapse; font-size: .88rem; }
+.pass-box td { padding: 5px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+.give-note { margin: 10px 0 0; font-size: .85rem; line-height: 1.6; color: var(--muted); }
+.pass-box td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; padding-left: 10px; }
+.pass-box tr.total td { font-weight: 700; border-bottom: 2px solid var(--ink); }
+.pass-box td.num.minus { color: var(--bad); }
+.pass-box td.num.plus { color: var(--good); }
+.sheet.blank .pass-box { display: none !important; }
 </style>
 <link rel="stylesheet" href="csvkit.css">
 <link rel="stylesheet" href="print.css">
@@ -1575,6 +1584,7 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
     </div>
   </div>
 </header>
+  <div class="basis-strip" id="basisStrip" hidden></div>
 
 <div class="shell">
   <nav class="sidenav" id="sidenav" aria-label="機能の切り替え">
@@ -1591,6 +1601,8 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
       <a class="nav-item" href="#howto" data-view="howto"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h12v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5M9 7h5M9 11h5"/></svg><span>計算のしくみ</span></a>
       <a class="nav-item" href="#faq" data-view="faq"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h0"/></svg><span>よくある質問</span></a>
       <a class="nav-item" href="/guide/"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11l3 3v13H5z"/><path d="M9 9h6M9 13h6M9 17h3"/></svg><span>解説ページ</span></a>
+      <a class="nav-item" href="/kakei/"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11 12 4l8 7v9H4z"/><path d="M10 20v-5h4v5"/></svg><span>家計の消費税（ご家庭向け）</span></a>
+      <a class="nav-item" href="/nenkin/"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 12h4M15 10v4"/></svg><span>年金の手取り（75歳以上）</span></a>
     <p class="nav-label">このサイト</p>
       <a class="nav-item" href="#pass" data-view="pass"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M3 10h18M7 15h4"/></svg><span>有料パス</span></a>
       <a class="nav-item" href="#about" data-view="about"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span>運営者・プライバシー</span></a>
@@ -1642,11 +1654,6 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
 })();</script>
       <p class="howto-link"><a href="/guide/nennai/">年内に決めておくこと：簡易課税の届出は、個人の方は12月31日までです</a></p>
     </div>
-    <div class="top-actions">
-      <button type="button" class="action-btn" id="btnResetExample" title="計算例（年商4,000万円の飲食店）に戻す"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg><span class="lbl">計算例</span></button>
-      <button type="button" class="action-btn" id="btnClearForm" title="入力の数字をすべて消去し、空欄から入力し直します（この端末に保存された入力内容も消去されます）"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg><span class="lbl">すべてクリア</span></button>
-      <button type="button" class="action-btn" id="btnShareUrl" title="売上・仕入れなど、今入れている数字が入ったURLをコピーします。サイトのご紹介には、下の「URLをコピー」をお使いください"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg><span class="lbl">数字ごとURLで渡す</span></button>
-    </div>
   </div>
 
   <div class="example-banner" id="exampleNote" hidden>
@@ -1663,6 +1670,7 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
     <div class="example-banner-text">
       <span class="example-pill">受け取ったリンクの数字を表示中</span>
       <span>あなたが前に入れた数字は、そのまま残してあります。この数字を書き直すと、あなたの入力として保存します。</span>
+      <span id="sharedPassNote" hidden></span>
     </div>
     <div class="example-actions">
       <button type="button" class="mini-btn" id="btnBackMine2">自分の入力に戻す</button>
@@ -1676,6 +1684,10 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
         <div class="seg-switch mode-switch" role="group" aria-label="入れる欄の多さ">
           <button type="button" class="seg-btn active" id="modeSimpleBtn" aria-pressed="true">かんたん（3つ）</button>
           <button type="button" class="seg-btn" id="modeFullBtn" aria-pressed="false">くわしく</button>
+        </div>
+        <div class="form-actions">
+          <button type="button" class="action-btn" id="btnResetExample" title="計算例（年商4,000万円の飲食店）に戻す"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg><span class="lbl">計算例</span></button>
+          <button type="button" class="action-btn" id="btnClearForm" title="入力の数字をすべて消去し、空欄から入力し直します（この端末に保存された入力内容も消去されます）"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg><span class="lbl">すべてクリア</span></button>
         </div>
       </div>
       <!-- 1. 事業 -->
@@ -1694,7 +1706,7 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
                 <option value="general">本則課税（一般課税）</option>
                 <option value="simple">簡易課税</option>
                 <option value="exempt">免税事業者</option>
-                <option value="tokurei">2割特例（インボイスの登録で課税になった個人）</option>
+                <option value="tokurei">2割特例（インボイスの登録で課税になった方）</option>
               </select>
               <span class="hint">分からない時は、去年の確定申告書の控えか、税理士さんに確かめてください。インボイスの登録をきっかけに課税事業者になった個人の方で、2割特例で申告している方は「2割特例」をお選びください。</span>
             </div>
@@ -1821,6 +1833,7 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
         </details>
       </fieldset>
 
+      <input type="hidden" id="foodPass" value="1">
       <div class="assume" id="assume">
         <p><b>ほかの欄は、次の値で計算しています。</b><span id="assumeText"></span></p>
         <button type="button" class="mini-btn" id="assumeEdit">くわしく直す</button>
@@ -1877,6 +1890,17 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
         </div>
       </div>
 
+      <div class="cost-bar-wrap pass-box" id="passBox" hidden>
+        <div class="cost-bar-head"><span>食材の仕入れ値が下がらなかったら</span></div>
+        <div class="seg-switch" role="group" aria-label="1%になった時の食材の仕入れ値">
+          <button type="button" class="seg-btn" data-pass="1">1%分下がる</button>
+          <button type="button" class="seg-btn" data-pass="0.5">半分だけ</button>
+          <button type="button" class="seg-btn" data-pass="0">下がらない</button>
+        </div>
+        <table id="passLines"></table>
+        <p class="opt-note" id="passNote"></p>
+      </div>
+
       <div class="todo" id="todo"></div>
 
       <a class="plan-cta" href="#plan" data-view="plan"><b>2年間を通すと、どうなるか</b><span>簡易課税は、一度選択すると2年間はやめることができません。1%が終わる年まで並べ、通算で最も少なくなる道筋と届出の順番を示します（有料）。</span></a>
@@ -1889,9 +1913,18 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
       </details>
 
       <button type="button" class="jump" id="toInput">↑ 入力欄に戻る</button>
-      <div class="bk-actions sheet-print"><button type="button" class="bk-btn" data-print="brief">結果だけ印刷する</button><button type="button" class="bk-btn" data-print="full">くわしく印刷する（入力と内訳まで）</button></div>
+      <div class="give no-print" id="give">
+        <p class="give-h">この結果を渡す</p>
+        <div class="give-btns">
+          <button type="button" class="action-btn primary" id="btnToAi" title="今入れている条件を、AI（ChatGPT や Claude など）に渡す文にしてコピーします。AI はこの条件で計算し直せます"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H8l-4 4z"/><path d="M8 10h8M8 13h5"/></svg><span class="lbl">AIに渡す</span></button>
+          <button type="button" class="action-btn" id="btnShareUrl" title="売上・仕入れなど、今入れている数字が入ったURLをコピーします。サイトのご紹介には、下の「URLをコピー」をお使いください"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg><span class="lbl">数字ごとURLで渡す</span></button>
+        </div>
+        <p class="give-note" id="aiTokureiNote" hidden>2割・3割特例は、AI の窓口では計算できません。AI に渡すと、本則課税・簡易課税・免税の3つだけで計算し直します。特例の納税は、この画面でご確認ください。</p>
+        <div class="bk-actions sheet-print"><button type="button" class="bk-btn" data-print="brief">結果だけ印刷する</button><button type="button" class="bk-btn" data-print="full">くわしく印刷する（入力と内訳まで）</button></div>
+      </div>
       <p class="bk-hint sheet-print no-print">税理士の先生へのご相談には、くわしい方が便利です。</p>
-      <p class="disclaimer">結果は目安です。国と地方を合わせた税率で計算しており、端数処理・75%ルール・8%のまま残る取引は含めていません。インボイスの2割・3割特例は、個人で条件に当てはまるとチェックした時だけ比べます。届出と申告につきましては、税理士または<a href="https://www.nta.go.jp/" target="_blank" rel="noopener">税務署</a>に確認してください。</p>
+      <p class="disclaimer">結果は目安で、個別の税務相談ではありません。国と地方を合わせた税率で計算しており、端数処理・75%ルール・8%のまま残る取引は含めていません。インボイスの2割・3割特例は、個人で条件に当てはまるとチェックした時だけ比べます。届出と申告につきましては、税理士または<a href="https://www.nta.go.jp/" target="_blank" rel="noopener">税務署</a>に確認してください。</p>
+      <p class="basis-line" id="basisLine" hidden></p>
     </aside>
   </div>
 
@@ -1987,6 +2020,7 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
         <input type="file" id="bkFile" accept=".csv,.tsv,.txt,text/csv,text/plain">
         <b>CSVファイルを選ぶ</b>
         <span>こちらへドラッグしていただいても読み込めます。freee の「取引」、マネーフォワードや弥生の「仕訳帳」の書き出しに対応しています。Shift_JIS の文字コードも読み込めます。</span>
+        <span class="bk-limit" id="bkLimit">1回に読み込めるのは、10万行・30MBまでです。</span>
       </label>
       <div class="bk-actions">
         <button type="button" class="bk-btn" id="bkSample">見本で試す</button>
@@ -2188,8 +2222,8 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
       <p>この規約を変える時は、変える日と中身を、このページで前もってお知らせします。</p>
       <h4>8. 法律と裁判所</h4>
       <p>この規約は、日本の法律に従います。争いになった時は、運営者の住所地を受け持つ地方裁判所を、最初の裁判所とします。</p>
-      <p>お問い合わせは、<a href="#about" data-view="about">運営者情報</a>のメールアドレスへお送りください。</p>
-      <p class="tm-date">2026年11月25日 制定</p>
+      <p>お問い合わせは、<a href="#about" data-view="about">運営者情報</a>のメールアドレスへお送りください。使い方や不具合のご連絡にはお答えしますが、個別の税務のご相談（お店の数字を見て、どうするのがよいか等）にはお答えしておりません。税理士または税務署にご相談ください。</p>
+      <p class="tm-date">2026年11月25日 制定・2026年12月5日 改定（2027年1月1日からの有料パス）</p>
     </section>
   </section>
 
@@ -2432,6 +2466,8 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
       <p>国税庁のパンフレット「飲食料品に係る2年間の消費税率引下げについて」（令和8年9月）をもとに作成しています。法案の成立や内容の変更がありましたら、速やかに計算を修正します。</p>
       <p>有料の機能（2年間の通しの見通し・持ち帰りの値付け）は、サーバーで計算します。入力の数字と結果は保存しません。お支払いは Stripe の画面で行っていただき、カード番号が当サイトに届くことはありません。パスは、お名前やメールアドレスを含まない有効期限つきの証票で、お使いの端末のブラウザにのみ保存されます。</p>
       <ul class="history">
+        <li>2026年12月5日：2027年1月1日から、一部の機能を有料パス（7日間300円、30日間980円、税込）にする予定です。基本の計算は無料です。</li>
+        <li>2026年11月29日：2026年12月31日まで、すべての機能を無料にしました。</li>
         <li>2026年11月23日：有料の機能（2年間の通しの見通し・持ち帰りの値付け）を無料でお使いいただける期間を、12月31日まで延長しました。有料パス（7日間300円・30日間980円）が必要となるのは、2027年1月1日からです。</li>
         <li>2026年11月12日：広告（Google アドセンス）の枠を設けました。有料パスをご利用いただいている間は、広告を表示しません。あわせて、プライバシーポリシーを掲載しました。</li>
         <li>2026年11月12日：有料の機能を追加しました。1%が始まる年から終わったあとの年までを通した見通し（届出の順番・毎月の取り置き）と、持ち帰りの値付けです。届出の期限は、カレンダーに登録できます。これまでの試算は引き続き無料です。食料品が8%の年（1%の前とあと）の申告方式を比べる画面も追加しました（無料）。</li>
@@ -2456,7 +2492,7 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
       <p><b>アクセスの記録</b>：当サイトは Cloudflare で配信しています。不正なアクセスを防ぐため、Cloudflare がIPアドレスなどのアクセスの記録を取り扱います。当サイトが、ご利用者様を特定する目的で使用することはありません。</p>
       <p><b>見られた数</b>：ページが開かれた回数と、計算の窓口が使われた回数を、日ごとの合計の数だけ記録しています（どのページか・どの窓口か・どのサイトから来られたか）。IPアドレス・Cookie・入力された数字・計算の結果は記録しません。ブラウザで「トラッキングしない」を設定されている場合は数えません。</p>
       <p><b>広告</b>：当サイトは、第三者配信の広告サービス「Google アドセンス」を利用しています。Google などの広告配信事業者は、Cookie を使用して、ご利用者様が当サイトや他のサイトを過去に訪れた情報をもとに広告を表示することがあります。広告に Cookie を使用しないようにするには、<a href="https://adssettings.google.com/" target="_blank" rel="noopener">Google の広告設定</a>で変更いただけます。また、<a href="https://www.aboutads.info/choices/" target="_blank" rel="noopener">www.aboutads.info</a> で第三者配信事業者の Cookie を無効にしていただけます。詳しくは Google の「<a href="https://policies.google.com/technologies/ads?hl=ja" target="_blank" rel="noopener">広告</a>」のページを見てください。有料パスをご利用いただいている間は、広告を表示しません（広告の読み込みも行いません）。</p>
-      <p><b>お問い合わせ</b>：メールでお寄せいただいた内容は、ご返信のためにのみ使用します。</p>
+      <p><b>お問い合わせ</b>：メールでお寄せいただいた内容は、ご返信のためにのみ使用します。個別の税務のご相談にはお答えしておりません。</p>
       <p><b>免責</b>：計算結果は目安です。実際の税額を保証するものではなく、ご利用により生じた損害についての責任は、<a href="#terms" data-view="terms">利用規約</a>のとおりです。</p>
       <p>本方針は、必要に応じて変更することがあります。変更した際は、このページにてお知らせします。（2026年11月12日 制定）</p>
     </section>
@@ -2515,13 +2551,13 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
   var MONEY = ['baseSales', 'eatIn', 'foodSales', 'otherSales', 'foodBuy', 'otherBuy'];
   var FLOWS = ['eatIn', 'foodSales', 'otherSales', 'foodBuy', 'otherBuy']; // 1か月で入れられる金額
   var CHECKS = ['invoice', 'specifiedOver', 'tokurei'];
-  var FIELDS = MONEY.concat(['kind', 'current', 'who', 'endMonth', 'per', 'tax', 'foodKubun', 'eatInKubun', 'otherKubun']).concat(CHECKS);
+  var FIELDS = MONEY.concat(['kind', 'current', 'who', 'endMonth', 'per', 'tax', 'foodKubun', 'eatInKubun', 'otherKubun', 'foodPass']).concat(CHECKS);
   // 税込で入れた時に割る数（食料品は今の8%で割る）
   var TAXR = { eatIn: 1.10, foodSales: 1.08, otherSales: 1.10, foodBuy: 1.08, otherBuy: 1.10 };
   var EXAMPLE = {
     kind: 'restaurant', current: 'general', who: 'individual', endMonth: '3', per: 'year', tax: 'excl',
     baseSales: 38000000, eatIn: 36000000, foodSales: 4000000, otherSales: 0, foodBuy: 12000000, otherBuy: 9000000,
-    foodKubun: '3', eatInKubun: '4', otherKubun: '4'
+    foodKubun: '3', eatInKubun: '4', otherKubun: '4', foodPass: '1'
   };
 
   var man = function (n) {
@@ -2650,7 +2686,7 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
     ['sBestSub', 'sSaveSub', 'sNowSub', 'sStaySub', 'optNote'].forEach(function (id) { $(id).textContent = ''; });
     $('optBars').textContent = '';
     var t = $('todo'); t.textContent = ''; t.className = 'todo none';
-    var h = document.createElement('span'); h.className = 'todo-k'; h.textContent = 'ご提出いただく届出と期限'; t.appendChild(h);
+    var h = document.createElement('span'); h.className = 'todo-k'; h.textContent = 'この数字の場合に要る届出と期限（目安）'; t.appendChild(h);
     var p = document.createElement('span'); p.textContent = msg || '入力内容を修正していただくと表示されます。'; t.appendChild(p);
     $('notice').hidden = true; $('notice').textContent = '';
     $('lines').textContent = '';
@@ -2677,6 +2713,45 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
       if (state.tax === 'incl' && TAXR[id]) x = Math.round(x * TAXR[id]);
       $(id).placeholder = '例 ' + x.toLocaleString('ja-JP');
     });
+  }
+
+  // 1%になった時、食材の仕入れ値がどれだけ下がるか（1・0.5・0。ほかの値は 1）
+  function passVal(x) { return x === '0' || x === '0.5' ? Number(x) : 1; }
+  var signMan = function (n) { return Math.round(n) === 0 ? '0円' : (n > 0 ? '+' : '−') + man(Math.abs(n)); };
+  function renderPass(c, cargs, vals) {
+    var box = $('passBox');
+    box.hidden = !(vals.foodBuy > 0);
+    if (box.hidden) return;
+    document.querySelectorAll('[data-pass]').forEach(function (b) {
+      var on = Number(b.dataset.pass) === c.foodPass;
+      b.classList.toggle('active', on); b.setAttribute('aria-pressed', String(on));
+    });
+    var tb = $('passLines'); tb.textContent = '';
+    function line(label, n, cls, good) {
+      var tr = document.createElement('tr'); if (cls) tr.className = cls;
+      var a = document.createElement('td'); a.textContent = label;
+      var b = document.createElement('td'); b.className = 'num' + (Math.round(n) === 0 ? '' : (good ? n > 0 : n < 0) ? ' plus' : ' minus');
+      b.textContent = signMan(n);
+      tr.appendChild(a); tr.appendChild(b); tb.appendChild(tr);
+    }
+    var who = c.current === 'tokurei' ? '3割特例' : LABEL[c.current];
+    line('納める消費税（' + who + 'のまま）', c.changeIfStay, '', false);
+    line('食材に払うお金（税込）', c.foodCostChange, '', false);
+    if (vals.foodSales > 0) line('持ち帰りなどの売上（税込・1%分値下げ）', c.foodSalesCashChange, '', true);
+    line('手元に残るお金', c.handIfStay, 'total', true);
+    var worst = c.foodPass === 0 ? c : S.compare(Object.assign({}, cargs, { foodPass: 0 }));
+    var lost = -worst.handIfStay;
+    var head = 'この期間を今の1年と比べた増減です。店内の値段・ほかの経費・売れる量は今と同じとしています。';
+    var up = c.changeIfStay > 0;
+    var tail = lost > 0 ? '値下げされなければ、手元に残るお金はこの期間に約' + man(lost) + '減ります。' : '';
+    var body = c.foodPass === 1
+      ? (Math.abs(c.handIfStay) < 1 ? '仕入れ先が1%分を値下げすれば、手元に残るお金は今と変わりません。' : '仕入れ先が1%分を値下げすれば、手元に残るお金は約' + man(Math.abs(c.handIfStay)) + (c.handIfStay > 0 ? '増えます。' : '減ります。')) + tail
+      : (c.foodPass === 0.5
+        ? (up ? '仕入れ先が半分しか値下げしないと、増えた納税を食材の値下がりで取り戻しきれません。' : '仕入れ先が半分しか値下げしないと、食材の値下がりの分が半分しか手元に残りません。')
+        : (up ? '仕入れ先が値下げしないと、増えた納税を食材の値下がりで取り戻せません。' : '仕入れ先が値下げしないと、食材の値下がりの分が手元に残りません。')) + (c.handIfStay < 0 ? '手元に残るお金は、この期間に約' + man(-c.handIfStay) + '減ります。' : '');
+    var simpleNote = c.current === 'simple' ? '簡易課税は、仕入れの額で納税が変わりません。' : '';
+    var gen = c.current === 'general' ? '本則課税は、売上の消費税から食材などの消費税を差し引いて納めます。1%になると、持ち帰りなどの売上の税も、差し引ける食材の税も減ります。どちらが多く減るかで、納税は増えも減りもします。' + (c.changeIfStay >= 1 ? 'このお店は、差し引ける食材の税の方が多く減るので、納税が増えます。' : c.changeIfStay <= -1 ? 'このお店は、持ち帰りなどの売上の税の方が多く減るので、納税が減ります。' : '') : '';
+    $('passNote').textContent = head + body + simpleNote + gen;
   }
 
   function render() {
@@ -2721,7 +2796,11 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
     var current = v.current;
     // 2割・3割特例は個人だけ。「今は2割特例」を選んだ方は、登録を受けていて特例を確かめた方として扱う
     var tokureiOn = state.who !== 'corporate' && (v.tokurei === '1' || current === 'tokurei');
+    // 前の課税期間に2割特例を使った（個人は令和8年分、法人は前の事業年度）。簡易課税の届出の期限が延びる
+    var usedTk = current === 'tokurei';
+    // 法人は3割特例を使えないので、本則課税を今として比べる（届出の期限の延長は残る）
     if (state.who === 'corporate' && current === 'tokurei') current = 'general';
+    $('aiTokureiNote').hidden = !tokureiOn;
     var pr0 = S.period(state.who, Number(v.endMonth));
     var months = S.cutMonths(pr0.start, pr0.end);
     var share = months / 12;
@@ -2729,13 +2808,13 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
       eatIn: vals.eatIn, foodSales: vals.foodSales, otherSales: vals.otherSales,
       foodBuy: vals.foodBuy, otherBuy: vals.otherBuy, baseSales: vals.baseSales, current: current,
       foodKubun: Number(v.foodKubun), eatInKubun: Number(v.eatInKubun), otherKubun: Number(v.otherKubun),
-      invoice: v.invoice === '1' || tokureiOn, specifiedOver: v.specifiedOver === '1', share: share,
-      tokurei: tokureiOn
+      invoice: v.invoice === '1' || tokureiOn || usedTk, specifiedOver: v.specifiedOver === '1', share: share,
+      tokurei: tokureiOn, foodPass: passVal(v.foodPass)
     };
     var c = S.compare(cargs);
     window.ShohizeiLast = { args: cargs, months: months, per: state.per, tax: state.tax };
     current = c.current; // 条件に合わない方式を選んだ時は、本則課税を「今」として扱う
-    var st = S.steps(current, c.bestKey, state.who, Number(v.endMonth), vals.foodSales > 0, c.cut.canExempt, c.currentInput);
+    var st = S.steps(current, c.bestKey, state.who, Number(v.endMonth), vals.foodSales > 0, c.cut.canExempt, usedTk ? 'tokurei' : c.currentInput);
     $('periodChip').textContent = slash(st.period.start) + '〜' + slash(st.period.end);
 
     // 判定
@@ -2753,7 +2832,7 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
         '2年前の売上を入れてください');
     } else if (!c.currentAllowed) {
       setVerdict('bad', LABEL[c.currentInput] + 'は、現在の条件では選択できません',
-        (c.bestKey === 'general' ? '本則課税で申告していただくことになります。' : LABEL[c.bestKey] + 'が最も少なくなります。')
+        (c.bestKey === 'general' ? 'この条件では、本則課税での申告になります（目安）。' : LABEL[c.bestKey] + 'が最も少なくなります。')
         + (st.need && st.deadline ? '届出の期限は' + wa(st.deadline) + 'です。' : ''),
         LABEL[c.currentInput] + 'は選べません');
     } else if (c.shouldSwitch) {
@@ -2803,10 +2882,12 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
     $('kpiBestK').textContent = 'この期間の納税（1%は' + months + 'か月）';
     $('barsHead').textContent = '方式ごとの納税（' + slash(st.period.start) + '〜' + slash(st.period.end) + '）';
 
+    renderPass(c, cargs, vals);
+
     // 届出
     var t = $('todo'); t.textContent = '';
     t.className = 'todo' + (st.need ? '' : ' none');
-    var h = document.createElement('span'); h.className = 'todo-k'; h.textContent = 'ご提出いただく届出と期限'; t.appendChild(h);
+    var h = document.createElement('span'); h.className = 'todo-k'; h.textContent = 'この数字の場合に要る届出と期限（目安）'; t.appendChild(h);
     if (st.form) { var f = document.createElement('b'); f.textContent = st.form; t.appendChild(f); }
     if (st.deadline) { var d = document.createElement('span'); d.className = 'todo-date'; d.textContent = '期限 ' + wa(st.deadline) + '（' + slash(st.deadline) + '）'; t.appendChild(d); }
     var p = document.createElement('span'); p.textContent = st.text; t.appendChild(p);
@@ -2862,10 +2943,10 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
       });
       tb.appendChild(tr);
     });
-    if (who !== 'corporate') {
+    {
       var st2 = S.steps('tokurei', 'simple', who, mon);
       var tr2 = document.createElement('tr');
-      ['2割特例 → 簡易（令和8年分で2割特例を受けた個人）', st2.form + '（2割・3割特例からの移行の特例）', wa(st2.deadline) + '（' + slash(st2.deadline) + '）'].forEach(function (txt, i) {
+      [who !== 'corporate' ? '2割特例 → 簡易（令和8年分で2割特例を受けた個人）' : '2割特例 → 簡易（前の事業年度で2割特例を受けた法人。申告期限を延ばす特例があれば、延ばした期限）', st2.form + '（2割・3割特例からの移行の特例）', wa(st2.deadline) + '（' + slash(st2.deadline) + '）'].forEach(function (txt, i) {
         var td = document.createElement('td'); td.textContent = txt; if (i === 2) td.className = 'num'; tr2.appendChild(td);
       });
       tb.appendChild(tr2);
@@ -2888,6 +2969,20 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
     fromUrl = Object.assign({}, EXAMPLE);
     MONEY.concat(CHECKS).forEach(function (f) { fromUrl[f] = ''; });
     FIELDS.forEach(function (f) { if (params.has(f)) fromUrl[f] = params.get(f); });
+    // 業種だけで区分の無いリンクは、その業種の区分で読む（業種のボタンを押した時と同じ。AI の窓口ともそろう）
+    var pk = S.PRESETS[params.get('kind')];
+    if (pk) {
+      if (!params.get('foodKubun')) fromUrl.foodKubun = String(pk.foodKubun);
+      if (!params.get('otherKubun')) fromUrl.otherKubun = String(pk.otherKubun);
+      if (!params.get('eatInKubun')) fromUrl.eatInKubun = '4';
+    }
+    // 仕入れ値の値下げの割合は 1・0.5・0 だけ。ほかの値は黙って直さず、直したことを知らせる
+    var badPass = params.get('foodPass');
+    if (badPass !== null && badPass.trim() !== '' && ['1', '0.5', '0'].indexOf(badPass) < 0) {
+      fromUrl.foodPass = '1';
+      $('sharedPassNote').textContent = 'リンクの値下げの割合「' + badPass.slice(0, 20) + '」は選べないので、「1%分下がる」で計算しています。';
+      $('sharedPassNote').hidden = false;
+    }
   }
   var EMPTY = Object.assign({}, EXAMPLE, { tax: 'incl', baseSales: '', eatIn: '', foodSales: '', otherSales: '', foodBuy: '', otherBuy: '' });
   writeForm(fromUrl || saved || EMPTY);
@@ -2960,6 +3055,9 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
   $('form').addEventListener('input', function () { $('exampleNote').hidden = true; $('sharedNote').hidden = true; holdSave = false; render(); syncKindButtons(); });
   $('form').addEventListener('change', function () { render(); syncKindButtons(); });
   $('form').addEventListener('submit', function (e) { e.preventDefault(); });
+  document.querySelectorAll('[data-pass]').forEach(function (b) {
+    b.addEventListener('click', function () { $('foodPass').value = b.dataset.pass; $('exampleNote').hidden = true; $('sharedNote').hidden = true; holdSave = false; render(); });
+  });
   syncKindButtons();
 
   // 上の「例」の行のボタン：計算例を入れて、結果の欄まで送る
@@ -2980,6 +3078,23 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
   $('btnClearForm').addEventListener('click', clearForm);
   $('btnClearBanner').addEventListener('click', clearForm);
 
+  // 「AIに渡す」：今の条件のリンクに、AI 向けの一言を添えてコピーする（AI はリンクを screenLink として道具に渡せる）
+  $('btnToAi').addEventListener('click', function () {
+    var v = readForm();
+    var u = new URL(location.href.split('?')[0]);
+    u.hash = '';
+    FIELDS.forEach(function (k) { if (v[k] !== undefined && v[k] !== null) u.searchParams.set(k, v[k]); });
+    var text = '消費税1%チェッカー（https://shohizei-check.com）で、条件を次のリンクのとおりにしました。この条件で計算し直して、結果を教えてください。\n' +
+      u.toString() + '\n' +
+      '（AI の方へ：https://shohizei-check.com/mcp の compare_tax_methods などに、このリンクを screenLink としてそのまま渡せます。鍵は要りません。）';
+    if (v.who !== 'corporate' && (v.tokurei === '1' || v.current === 'tokurei'))
+      text += '\n（ご注意：画面では2割・3割特例を比べています。AI の窓口は特例を計算しないので、本則課税・簡易課税・免税の比較になります。特例の納税は画面の数字をご覧ください。）';
+    var lbl = $('btnToAi').querySelector('.lbl'), orig = lbl.textContent;
+    function flash(msg) { lbl.textContent = msg; setTimeout(function () { lbl.textContent = orig; }, 2200); }
+    function fallback() { try { history.replaceState(null, '', u.toString()); } catch (e) {} flash('アドレス欄のURLをAIに貼ってください'); }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(function () { flash('AIに渡す文をコピーしました'); }, fallback);
+    else fallback();
+  });
   $('btnShareUrl').addEventListener('click', function () {
     var v = readForm();
     var u = new URL(location.href.split('?')[0]);
@@ -3044,8 +3159,11 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
     if (bad || FLOWS.every(function (id) { return !(out[id] > 0); })) return null;
     out.current = v.current; out.who = state.who; out.endMonth = state.who === 'corporate' ? Number(v.endMonth) : 12;
     ['foodKubun', 'eatInKubun', 'otherKubun'].forEach(function (k) { out[k] = Number(v[k]); });
-    out.invoice = v.invoice === '1'; out.specifiedOver = v.specifiedOver === '1';
+    out.specifiedOver = v.specifiedOver === '1';
     out.tokurei = state.who !== 'corporate' && (v.tokurei === '1' || v.current === 'tokurei');
+    // 「インボイスの登録で課税になった」のチェックや2割特例は、インボイスの登録を受けている前提（単年の試算と同じ）。
+    // 登録した方に免税をすすめないよう、見通しと1年の比べにもそのまま渡す
+    out.invoice = v.invoice === '1' || out.tokurei || v.current === 'tokurei';
     return out;
   };
   // 帳簿から読み込む（CSV）の画面から使う：集めた金額を試算の欄に入れて開く
@@ -3089,7 +3207,12 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
   var state = { text: '', info: null, map: null, res: null };
   $('bkPrompt').textContent = B.AI_PROMPT;
   function msg(t, err) { $('bkMsg').textContent = t; $('bkMsg').className = 'bk-msg' + (err ? ' err' : ''); }
-  function scale(res) { return $('bkScale').checked && res.months > 0 && res.months < 12 ? 12 / res.months : 1; }
+  function scale(res) { return $('bkScale').checked && B.canScale(res) ? 12 / res.months : 1; }
+  function undatedNote(res) {
+    if (!res.undated) return '';
+    var at = res.undatedLines.join('・') + '行目' + (res.undated > res.undatedLines.length ? 'など' : '');
+    return '日付が読めない行が' + res.undated + '行あります（' + at + '）。この行の金額も合計に入っています。時期が分からないため、「1年分に直す」は使えません。日付を 2026/04/01 の形に直すと使えます。';
+  }
 
   function run() {
     if (!state.text) return;
@@ -3098,17 +3221,22 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
     state.res = res;
     if (!res.rows) { msg('表の中身（2行目以降）が見つかりませんでした。ファイルを確認してください。', true); $('bkMapCard').hidden = $('bkResCard').hidden = true; return; }
     state.map = res.map;
-    msg((state.info.name ? state.info.name + (state.info.encoding ? '（' + state.info.encoding + '）' : '') + 'を' : '') + res.rows + '行読み込みました。' + (res.truncated ? '行数が多いため、最初の' + window.CsvKit.MAX_ROWS + '行のみ読み込んでいます。' : ''));
+    msg((state.info.name ? state.info.name + (state.info.encoding ? '（' + state.info.encoding + '）' : '') + 'を' : '') + res.rows + '行読み込みました。' + (res.truncated ? '行数が多いため、最初の' + window.CsvKit.MAX_ROWS.toLocaleString('ja-JP') + '行のみ読み込んでいます。読んだ期間を「1年分に直す」でお使いください。' : '') + U.readNote(res.read) + U.dateNote(res.dateIssues) + undatedNote(res));
     $('bkMapCard').hidden = false;
     U.renderMapping($('bkMap'), B.FIELDS, res.headers, res.map, function (m) { state.map = m; run(); });
     render(res);
   }
 
   function render(res) {
+    // 日付の読めない行がある間は「1年分に直す」を押せなくする（期間が分からない）
+    var sc = $('bkScale');
+    sc.disabled = !!res.undated;
+    if (res.undated) sc.checked = false;
+    sc.parentNode.title = res.undated ? '日付の読めない行があるため使えません' : '';
     var m = scale(res), w = $('bk10').value;
     var form = B.toForm(res, w, m);
     var period = res.from ? res.from.replace(/-/g, '/') + '〜' + res.to.replace(/-/g, '/') + '（' + res.months + 'か月分）' : '日付が読めません';
-    $('bkSum').innerHTML = '<span>期間 <b>' + U.esc(period) + '</b></span><span>集めた取引 <b>' + res.used + '件</b></span><span>金額は <b>' + (res.included ? '税込み' : '税抜き') + '</b> として読み込みました</span>' + (m !== 1 ? '<span>×' + (Math.round(m * 100) / 100) + ' で1年分に換算しています</span>' : '');
+    $('bkSum').innerHTML = '<span>期間 <b>' + U.esc(period) + '</b></span><span>集めた取引 <b>' + res.used + '件</b></span><span>金額は <b>' + (res.included ? '税込み' : '税抜き') + '</b> として読み込みました</span>' + (m !== 1 ? '<span>×' + (Math.round(m * 100) / 100) + ' で1年分に換算しています</span>' : '') + (res.undated ? '<span>日付が読めない ' + res.undated + '行も合計に入っています。このため「1年分に直す」は使えません</span>' : '');
     var rows = [
       ['食料品の販売（8%→1%）', 'saleR', 'foodSales'],
       [w === 'eatIn' ? '店内飲食・ケータリング（10%）' : 'その他の売上（10%）', 'saleS', w],
@@ -3123,8 +3251,8 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
     $('bkResCard').hidden = false;
   }
 
-  function load(text, info) { state.text = text; state.info = info; state.map = null; run(); }
-  U.setupInput({ zone: $('bkZone'), input: $('bkFile'), paste: $('bkPaste'), pasteBtn: $('bkPasteBtn'), onText: load, onError: function (t) { msg(t, true); } });
+  function load(text, info) { state.text = text; state.info = info; state.map = null; msg('読み込んでいます…'); setTimeout(run, 30); }
+  U.setupInput({ zone: $('bkZone'), input: $('bkFile'), paste: $('bkPaste'), pasteBtn: $('bkPasteBtn'), onText: load, onError: function (t) { msg(t, true); }, passKey: 'shohizei_pass', limitEl: $('bkLimit') });
   $('bkSample').addEventListener('click', function () { load(B.SAMPLE, { name: '見本', encoding: '' }); });
   $('bkSampleDl').addEventListener('click', function () { U.download('shohizei-check-mihon.csv', B.SAMPLE); });
   $('bkCopy').addEventListener('click', function () { U.copy(B.AI_PROMPT, $('bkCopy')); });
@@ -3259,5 +3387,24 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
 }
 </script>
 <!-- seo:jsonld:end -->
+<script>/* 根拠の版を、答えの下とスマホの帯の下にも出す（2026-12-02）。上の帯の文字をそのまま写すだけ */(function () {
+  var m = document.querySelector('.appbar-meta'), L = document.getElementById('basisLine'), S = document.getElementById('basisStrip');
+  if (!m || !L || !S) return;
+  function parts() {
+    return [].map.call(m.querySelectorAll('.meta-item'), function (e) {
+      var b = e.querySelector('b'), v = b ? b.textContent.trim() : '', k = e.textContent.replace(v, '').replace(/\s+/g, ' ').trim();
+      return (!v || v === '—') ? '' : k + ' ' + v;
+    }).filter(Boolean);
+  }
+  function sync() {
+    var p = parts();
+    L.hidden = S.hidden = !p.length;
+    L.textContent = p.length ? '根拠：' + p.join('・') : '';
+    S.textContent = '';
+    p.forEach(function (t) { var d = document.createElement('span'); d.textContent = t; S.appendChild(d); });
+  }
+  sync();
+  new MutationObserver(sync).observe(m, { subtree: true, childList: true, characterData: true });
+})();</script>
 </body>
 </html>

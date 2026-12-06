@@ -43,7 +43,26 @@
   function msg(text, isErr) { $('psMsg').textContent = text || ''; $('psMsg').className = 'bk-msg' + (isErr ? ' err' : ''); }
 
   // 無料開放の期間は、「有料」の印を「◯月◯日まで無料」に変え、有料の画面の上に知らせを出す
-  if (S.freeOpen()) {
+  // すべて無料の間（shopinfo.js の ALL_FREE）は、「有料」の印を消し、パスと表記の画面を「すべて無料です」の知らせだけにする。
+  // パスの買い方・受け取り・控えの画面は HTML に残してあり、ALL_FREE を false に戻すと元どおりに出る。
+  var ALL = !!(S.allFree && S.allFree());
+  if (ALL) {
+    Array.prototype.forEach.call(document.querySelectorAll('.nav-paid'), function (n) { n.hidden = true; });
+    ['v-pass', 'v-legal'].forEach(function (id) {
+      var v = document.getElementById(id); if (!v) return;
+      var k = v.querySelector('.kicker'), t = v.querySelector('.page-title'), l = v.querySelector('.lead'), card = v.querySelector('.doc-card');
+      if (k) k.textContent = '料金';
+      if (t) t.textContent = 'すべての機能を無料でお使いいただけます';
+      if (l) l.textContent = 'ご登録もお支払いもいりません。';
+      if (card) {
+        Array.prototype.forEach.call(card.children, function (c) { c.hidden = true; });
+        var p = el('p', id === 'v-legal' ? '当サイトは、何も販売しておりません。すべての機能を無料でご提供しています。' : '以前ご案内していた有料パスの機能も、いまはパスなしで、どなたでもお使いいただけます。パスの販売はしておりません。');
+        card.insertBefore(p, card.firstChild);
+      }
+      // 知らせの1枚だけを残し、パスを戻す・控えなどのほかの枠も隠す
+      Array.prototype.forEach.call(v.querySelectorAll('.doc-card'), function (d) { if (d !== card) d.hidden = true; });
+    });
+  } else if (S.freeOpen()) {
     var until = S.freeText();
     Array.prototype.forEach.call(document.querySelectorAll('.nav-paid'), function (n) { n.textContent = until + 'まで無料'; });
     Array.prototype.forEach.call(document.querySelectorAll('.plan-cta span'), function (n) { n.textContent = n.textContent.replace('（有料）', '（' + until + 'まで無料）'); });
@@ -254,7 +273,7 @@
         render(null);
         return;
       }
-      rmsg(r.status === 403 ? LIMIT_TEXT : r.status === 410 ? 'この控えのパスは、有効期限が切れています。' : r.status === 503 ? '現在、パスを確認できません。恐れ入りますが、しばらくしてからもう一度お試しください。' : 'この控えは確認できませんでした。お手数ですが、控えが途中で切れていないかご確認ください。', true);
+      rmsg(r.status === 403 ? LIMIT_TEXT : r.status === 402 ? 'このパスは返金済みのため、お使いいただけません。' : r.status === 410 ? 'この控えのパスは、有効期限が切れています。' : r.status === 503 ? '現在、パスを確認できません。恐れ入りますが、しばらくしてからもう一度お試しください。' : 'この控えは確認できませんでした。お手数ですが、控えが途中で切れていないかご確認ください。', true);
     }).catch(function () { $('psRestoreGo').disabled = false; rmsg('通信できませんでした。恐れ入りますが、電波の良い場所でもう一度お試しください。', true); });
   });
 

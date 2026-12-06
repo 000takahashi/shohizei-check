@@ -16,7 +16,7 @@ test('MCP: initialize と tools/list（無料の道具3つだけ。有料の計�
   assert.equal(init.result.protocolVersion, '2025-06-18');
   assert.equal(init.result.serverInfo.name, 'shohizei-check');
   const list = await (await rpc({ jsonrpc: '2.0', id: 2, method: 'tools/list' })).json();
-  assert.deepEqual(list.result.tools.map((t) => t.name), ['compare_tax_methods', 'get_filing_period', 'compare_normal_year']);
+  assert.deepEqual(list.result.tools.map((t) => t.name), ['compare_tax_methods', 'get_filing_period', 'compare_normal_year', 'what_if_tax_methods', 'summarize_ledger_csv']);
   list.result.tools.forEach((t) => { assert.equal(t.run, undefined); assert.equal(t.annotations.readOnlyHint, true); assert.match(t.description, /税理士または税務署/); });
 });
 
@@ -58,7 +58,7 @@ test('MCP: 通知は202、一括は10件まで、GET は405、大きすぎる本
   assert.equal(batch.length, 2);
   assert.equal((await rpc(Array.from({ length: 11 }, (_, i) => ({ jsonrpc: '2.0', id: i, method: 'ping' })))).status, 400);
   assert.equal((await call('/mcp')).status, 405);
-  assert.equal((await call('/mcp', { method: 'POST', body: 'x'.repeat(20000) })).status, 413);
+  assert.equal((await call('/mcp', { method: 'POST', body: 'x'.repeat(400000) })).status, 413);
   const opt = await call('/mcp', { method: 'OPTIONS' });
   assert.equal(opt.status, 204);
   assert.equal(opt.headers.get('Access-Control-Allow-Origin'), '*');

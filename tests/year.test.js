@@ -34,3 +34,20 @@ test("次の課税期間: 届出の期限は、始まる前の日", () => {
   assert.equal(Y.nextPeriod("corporate", 3, "2030-04-01").start, "2031-04-01");
   assert.equal(Y.nextPeriod("corporate", 2, "2027-12-01").end, "2029-02-28");
 });
+
+test("8%の年: 2割・3割特例は比べに入れず、登録済みなら免税も選ばない（名前が抜けない）", () => {
+  // Codex の例：個人・本則・基準期間900万円・登録で課税になったチェック（画面からは invoice も true で届く）
+  const p = { eatIn: 8000000, foodSales: 0, otherSales: 0, foodBuy: 0, otherBuy: 1000000, baseSales: 9000000, eatInKubun: 4, foodKubun: 3, otherKubun: 4,
+    current: "general", who: "individual", endMonth: 12, invoice: true, specifiedOver: false, tokurei: true };
+  const r = Y.normalYear(p);
+  const LABEL = { general: 1, simple: 1, exempt: 1 };
+  assert.ok(r.options.every((o) => LABEL[o.key]));
+  assert.ok(LABEL[r.bestKey]);
+  assert.equal(r.bestKey, "simple");
+  assert.equal(r.bestTax, r.options.find((o) => o.key === "simple").tax);
+  assert.equal(r.options.find((o) => o.key === "exempt").allowed, false);
+  // 2割特例を使った人（current=tokurei）も、本則として比べる
+  const used = Y.normalYear({ ...p, current: "tokurei" });
+  assert.equal(used.current, "general");
+  assert.equal(used.bestKey, "simple");
+});

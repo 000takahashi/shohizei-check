@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<script>/* 計算の画面で選んだ「表示（ライト／ダーク）」を、ほかのページでも同じにする */try{var t=localStorage.getItem('ck-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>年金の手取りチェッカー｜定期便の額から、天引き後の振込額と内訳を計算（75歳以上）｜消費税1%チェッカー</title>
+<meta name="description" content="ねんきん定期便の年金額から、後期高齢者医療の保険料・介護保険料・住民税・所得税が引かれたあとの振込額を計算します。それぞれの額を誰がいつ決めるか、介護保険料がこれまでどう上がってきたかも示します。75歳以上・ひとり暮らし向け。入力は保存しません。">
+<meta property="og:title" content="年金の手取りチェッカー｜定期便の額から、天引き後の振込額を計算">
+<meta property="og:description" content="定期便の年金額から、天引きの内訳と振込額、それぞれを誰がいつ決めるかを示します（75歳以上）。">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://shohizei-check.com/nenkin/">
+<meta property="og:image" content="https://shohizei-check.com/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://shohizei-check.com/nenkin/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#1d4ed8">
+<script src="/pwa.js" defer></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=IBM+Plex+Mono:wght@500;600&display=swap">
+<link rel="stylesheet" href="/guide/guide.css">
+<style>
+.nk-form { display: grid; gap: 14px; }
+.nk-row { display: grid; gap: 6px; }
+.nk-row label { font-weight: 700; }
+.nk-row .hint { margin: 0; color: var(--muted); font-size: .88rem; }
+.nk-in { display: flex; align-items: center; gap: 8px; }
+.nk-in input, .nk-in select { width: 100%; max-width: 240px; min-height: 44px; padding: 8px 10px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--field); color: var(--ink); font-size: 1rem; }
+.nk-in input { font-family: var(--font-num); text-align: right; }
+.nk-row.err input, .nk-row.err select { border-color: var(--bad); }
+.nk-row.need input { border-color: var(--accent); border-width: 2px; }
+.nk-range input[type="range"] { width: 100%; max-width: 360px; accent-color: var(--accent); }
+.nk-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.nk-btn { min-height: 40px; padding: 6px 14px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--paper); color: var(--ink); font: inherit; cursor: pointer; }
+.nk-big { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); margin: 4px 0 12px; }
+.nk-cell { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 12px; background: var(--paper-subtle); }
+.nk-cell span { display: block; color: var(--muted); font-size: .85rem; }
+.nk-cell b { display: block; font-family: var(--font-num); font-size: 1.45rem; margin-top: 2px; }
+.nk-cell small { display: block; color: var(--muted); font-size: .82rem; margin-top: 2px; }
+.nk-tbl { width: 100%; border-collapse: collapse; font-size: .95rem; }
+.nk-tbl th, .nk-tbl td { border-bottom: 1px solid var(--line); padding: 8px 6px; text-align: left; vertical-align: top; }
+.nk-tbl td.n { font-family: var(--font-num); text-align: right; white-space: nowrap; }
+.nk-tbl tr.sum td { font-weight: 700; }
+.nk-wrap { overflow-x: auto; }
+.nk-bar { display: inline-block; height: 10px; background: var(--accent); border-radius: 3px; vertical-align: middle; }
+.nk-note { color: var(--muted); font-size: .88rem; }
+.nk-items { display: grid; gap: 0; border-top: 1px solid var(--line); }
+.nk-item { border-bottom: 1px solid var(--line); padding: 10px 2px; }
+.nk-item p { margin: 0; }
+.nk-h { display: flex; justify-content: space-between; gap: 12px; font-weight: 700; }
+.nk-h b { font-family: var(--font-num); white-space: nowrap; }
+.nk-who { color: var(--muted); font-size: .86rem; margin-top: 4px !important; }
+.nk-tbl td:first-child { white-space: nowrap; }
+@media (max-width: 480px) { .nk-tbl { font-size: .85rem; } .nk-tbl th, .nk-tbl td { padding: 6px 3px; } }
+</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"年金の手取りチェッカー","url":"https://shohizei-check.com/nenkin/","applicationCategory":"FinanceApplication","operatingSystem":"Any","inLanguage":"ja","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"JPY"},"publisher":{"@type":"Organization","name":"チェッカー編集室"}}</script>
+<script src="/nenkin/nenkin.js"></script>
+</head>
+<body class="g-body">
+<header class="g-head"><a class="g-brand" href="/"><span class="mark" aria-hidden="true">消</span><span>消費税1%チェッカー</span></a><a class="g-try" href="/kakei/">家計の消費税を見る</a></header>
+<main class="g-main">
+<nav class="g-crumbs" aria-label="現在の位置"><a href="/">消費税1%チェッカー</a><i>›</i><span>年金の手取り</span></nav>
+<div class="view doc">
+<div class="page-head"><div class="page-head-text"><p class="kicker">ご家庭向け・無料・75歳以上</p><h1 class="page-title">年金の手取りチェッカー</h1><p class="lead">「ねんきん定期便」の年金額は、そのまま口座に入るわけではありません。<b>医療と介護の保険料、住民税、所得税</b>が引かれてから振り込まれます。年金額を入れると、引かれる額と振込額、そして<b>それぞれの額を誰がいつ決めるか</b>をお示しします。数字はこの画面の中だけで計算し、どこにも送らず、保存もしません。</p></div></div>
+
+<section class="doc-card">
+<h2>あなたの年金</h2>
+<form class="nk-form" id="nkForm" novalidate>
+<div class="nk-row" data-f="pension"><label for="nk-pension">年金の額（1年分・税金や保険料が引かれる前）</label><p class="hint">ねんきん定期便や「年金額改定通知書」の年額です。国民年金と厚生年金の合計を入れてください。</p><div class="nk-in"><input id="nk-pension" name="pension" inputmode="numeric" autocomplete="off" placeholder="2,000,000"><span>円</span></div></div>
+<div class="nk-row" data-f="city"><label for="nk-city">住んでいる市</label><p class="hint">いまは料率を確かめた5つの市だけです。ほかの市の方は「そのほか」を選び、通知の額を下に入れてください。</p><div class="nk-in"><select id="nk-city" name="city"><option value="shinjuku">新宿区（東京都）</option><option value="osaka">大阪市</option><option value="sapporo">札幌市</option><option value="naha">那覇市</option><option value="morioka">盛岡市</option><option value="other">そのほかの市</option></select></div></div>
+<details id="nkMore"><summary>通知の額を入れる（任意・そのほかの市の方は必要）</summary>
+<div class="nk-form" style="margin-top:10px">
+<div class="nk-row" data-f="kaigo"><label for="nk-kaigo">介護保険料（1年分）</label><p class="hint">市から届く「介護保険料決定通知書」の年額です。入れると、こちらを使います。</p><div class="nk-in"><input id="nk-kaigo" name="kaigo" inputmode="numeric" autocomplete="off" placeholder="空なら市の表から"><span>円</span></div></div>
+<div class="nk-row" data-f="iryo"><label for="nk-iryo">後期高齢者医療の保険料（1年分）</label><p class="hint">「後期高齢者医療保険料額決定通知書」の年額です。入れると、こちらを使います。</p><div class="nk-in"><input id="nk-iryo" name="iryo" inputmode="numeric" autocomplete="off" placeholder="空なら市の料率から"><span>円</span></div></div>
+</div>
+</details>
+<div class="nk-actions"><button type="button" class="nk-btn" id="nkExample">例の数字を入れる</button><button type="button" class="nk-btn" id="nkClear">すべて消す</button></div>
+</form>
+</section>
+
+<section class="doc-card" id="nkResult" aria-live="polite">
+<h2>結果</h2>
+<p id="nkEmpty">上の欄に、年金の額を入れてください。</p>
+<div id="nkOut" hidden>
+<div class="nk-big">
+<div class="nk-cell"><span>1年に引かれる額</span><b id="r-deduct">0円</b><small id="r-share"></small></div>
+<div class="nk-cell"><span>1年の振込額</span><b id="r-net">0円</b><small id="r-month"></small></div>
+<div class="nk-cell"><span>1回あたりの振込額（目安）</span><b id="r-pay">0円</b><small>1年の振込額を年6回で割った平均です。各回の額は、年金振込通知書でお確かめください。</small></div>
+</div>
+<div class="nk-items">
+<div class="nk-item"><p class="nk-h"><span>後期高齢者医療の保険料</span><b id="r-iryo"></b></p><p class="nk-who">決める所：都道府県ごとの広域連合（全部の市町村でつくる組合）。軽くなる線は国。<br>次に変わる時：2028年4月（2年ごと）</p></div>
+<div class="nk-item"><p class="nk-h"><span>介護保険料</span><b id="r-kaigo"></b></p><p class="nk-who">決める所：住んでいる市町村（3年分の介護の費用を見込んで決める）。段階の形は国。<br>次に変わる時：2027年4月（3年ごと）</p></div>
+<div class="nk-item"><p class="nk-h"><span>住民税</span><b id="r-jumin"></b></p><p class="nk-who">決める所：税率と控除は国の法律。上乗せは県や市の条例。<br>次に変わる時：毎年（国の税制改正の方針は毎年12月ごろ）</p></div>
+<div class="nk-item"><p class="nk-h"><span>所得税</span><b id="r-shotoku"></b></p><p class="nk-who">決める所：国会（法律）。<br>次に変わる時：毎年（国の税制改正の方針は毎年12月ごろ）</p></div>
+<div class="nk-item sum"><p class="nk-h"><span>合計</span><b id="r-sum"></b></p></div>
+</div>
+<p class="nk-note">年金の額そのものは、国が毎年4月に、物価と賃金の動きに合わせて改定します。</p>
+<ul id="r-notes"></ul>
+</div>
+<div id="nkNeed" hidden><p id="nkNeedText"></p></div>
+<p class="nk-note">結果は目安です。実際の額は、市から届く決定通知書でお確かめください。</p>
+</section>
+
+<section class="doc-card" id="nkNext" hidden>
+<h2>次の見直しで、振込額はどう変わるか</h2>
+<p>介護保険料は、2027年4月に全部の市町村で見直されます。上がる割合を動かすと、あなたの振込額がどれだけ減るかを出します。</p>
+<div class="nk-row nk-range"><label for="nk-raise">介護保険料が上がる割合：<b id="nk-raisev">3.5%</b></label><input type="range" id="nk-raise" min="0" max="20" step="0.5" value="3.5"><p class="hint">前回（2024年度）の全国平均の上がり幅は3.5%でした。2000年度から24年で、全国平均は2.1倍になっています。</p></div>
+<div class="nk-big">
+<div class="nk-cell"><span>介護保険料が増える額（1年）</span><b id="r-up">0円</b></div>
+<div class="nk-cell"><span>見直し後の振込額（1年）</span><b id="r-netafter">0円</b><small id="r-netafterm"></small></div>
+</div>
+<p class="nk-note">年金の額や、ほかの保険料・税金は変わらないものとして計算しています。</p>
+</section>
+
+<section class="doc-card">
+<h2>介護保険料は、24年で2.1倍になりました</h2>
+<p>65歳以上の介護保険料の全国平均（月額）です。3年ごとに市町村が見直し、一度も下がっていません。</p>
+<div class="nk-wrap"><table class="nk-tbl" id="nkHist"><thead><tr><th>期間</th><th>月額の全国平均</th><th></th></tr></thead><tbody></tbody></table></div>
+<p>後期高齢者医療の保険料も、2026年度に全国平均の見込みで月7,411円から7,989円に上がります（7.8%増）。2026年度からは「子ども・子育て支援金」の分も加わっています。この分は、国の法律で2028年度まで段階的に増えることになっています。</p>
+</section>
+
+<section class="doc-card">
+<h2>同じ年金額なら、5つの市でどうちがうか</h2>
+<p>上で入れた年金額で、料率を確かめた5つの市を並べました。住む市で引かれる額が変わるのは、医療と介護の保険料を市や県ごとに決めているからです。</p>
+<div class="nk-wrap"><table class="nk-tbl" id="nkCities"><thead><tr><th>市</th><th>引かれる額</th><th>うち介護</th><th>振込額</th></tr></thead><tbody></tbody></table></div>
+<p class="nk-note" id="nkCitiesNote"></p>
+</section>
+
+<section class="doc-card">
+<h2>計算のしかた</h2>
+<ul>
+<li>75歳以上で、ひとり暮らし、収入は年金だけ、という前提です。年金額から公的年金等控除（330万円までは110万円）を引いた額を所得とします。</li>
+<li>後期高齢者医療の保険料は、均等割と、所得から43万円を引いた額に料率を掛けた所得割の合計です。所得に応じて均等割が7割・5割・2割軽くなります（令和8年度の線）。令和8・9年度は、7割の区分の医療分だけ7.2割軽くなります。これは国が用意した仕組みを、各都道府県の広域連合が採用したもので、ここに載せた5つの地域はすべて採用しています。子ども・子育て支援金の分は7割のままです。医療分と子ども・子育て支援金の分をそれぞれ計算して足します。端数の扱いは広域連合ごとに違います。東京都・北海道・岩手県は、それぞれ100円未満を切り捨てます。大阪府と沖縄県は、1円未満を切り捨てるだけです。東京都は、所得割を軽くする都の独自の決まり（もとの所得15万円以下は5割、20万円以下は2.5割）も入れています。</li>
+<li>東京都の額は、東京都後期高齢者医療広域連合の「保険料試算用シート（令和8年度分）」と、年金100万〜350万円の26の例で一致することを確かめました。大阪府と北海道は各広域連合の保険料の試算（それぞれ18の例）、沖縄県と岩手県は各広域連合が出している単身の計算例と一致することを確かめました。</li>
+<li>介護保険料は、市の表のうち「本人に住民税がかかる」段階のいちばん下の額です。その段階の所得の上限は、新宿区が125万円未満、大阪市が125万円以下、札幌市が135万円未満、盛岡市と那覇市が120万円未満で、市ごとにちがいます。それ以外の方は、決定通知書の額を入れてください。</li>
+<li>住民税の均等割がかからない所得の線（ひとり暮らし）は、新宿区・大阪市・札幌市が45万円、那覇市が42万円、盛岡市が41.5万円です。</li>
+<li>住民税は、所得から基礎控除43万円と保険料を引いた額の10%から調整控除を引き、均等割5,000円（国の森林環境税1,000円を含む）と県の上乗せ（大阪府300円・岩手県1,000円）を足しました。</li>
+<li>所得税は、令和8年分の基礎控除（令和8年12月1日に施行された改正後の額。所得489万円以下は104万円）と保険料を引いて計算し、復興特別所得税を含みます。</li>
+<li>実際の保険料と住民税は、前の年の所得や世帯の状況で決まります。年金から毎回引かれる所得税は、ここで出す1年の税額とずれることがあります。令和8年は基礎控除が12月に引き上げられたため、精算の対象となる公的年金に12月の支払いがある場合は、支払う側（日本年金機構など）がその支払いの時に1年分を計算し直して精算します（国税庁の令和8年度税制改正Q&A）。企業年金など精算されない年金や、ほかに所得がある人は、確定申告で精算することがあります。</li>
+</ul>
+</section>
+
+<section class="doc-card">
+<h2>出典（令和8年12月3日に確認）</h2>
+<ul>
+<li>介護保険料：新宿区・大阪市・札幌市・那覇市・盛岡市の公式ページ（令和6〜8年度の保険料表）</li>
+<li>後期高齢者医療の料率：東京都・大阪府・北海道・沖縄県・岩手県の広域連合の令和8・9年度の料率（各市区の公式ページ）</li>
+<li>住民税の均等割：<a href="https://www.city.morioka.iwate.jp/faq/1036934/zeikin/shikenminzei/1012562.html" target="_blank" rel="noopener">盛岡市</a>・<a href="https://www.city.naha.okinawa.jp/kurasitetuduki/zei/1001798/1001799.html" target="_blank" rel="noopener">那覇市</a>・<a href="https://www.city.sapporo.jp/citytax/syurui/shiminzei/kojin_2024zeikai.html" target="_blank" rel="noopener">札幌市</a>の公式ページ</li>
+<li>所得税の基礎控除：国税庁「<a href="https://www.nta.go.jp/taxes/shiraberu/taxanswer/shotoku/1199.htm" target="_blank" rel="noopener">No.1199 基礎控除</a>」</li>
+<li>年金の所得税の12月の精算：国税庁「<a href="https://www.nta.go.jp/users/gensen/2026kiso/pdf/0026005-024.pdf" target="_blank" rel="noopener">令和8年度税制改正（所得税の基礎控除の引上げ等関係）Q&amp;A</a>」</li>
+<li>東京都の保険料の計算：東京都後期高齢者医療広域連合「<a href="https://www.tokyo-ikiiki.net/seido/1001968/1002520.html" target="_blank" rel="noopener">保険料試算用シート（令和8年度分）</a>」</li>
+<li>大阪府・北海道の保険料の計算：<a href="https://www.kouikirengo-osaka.jp/calculation/cal_r8.html" target="_blank" rel="noopener">大阪府後期高齢者医療広域連合「保険料試算シート」</a>・<a href="https://iryokouiki-hokkaido.jp/shisan/" target="_blank" rel="noopener">北海道後期高齢者医療広域連合「保険料試算」</a></li>
+<li>沖縄県・岩手県の保険料の計算例：<a href="https://www.kouiki-okinawa.com/caresystem.php" target="_blank" rel="noopener">沖縄県後期高齢者医療広域連合「保険料の計算例（モデルケース）」</a>・<a href="https://iwate-kouiki.jp/system/insurance/r89hokenryo/" target="_blank" rel="noopener">岩手県後期高齢者医療広域連合「保険料の具体例」</a></li>
+<li>住民税の均等割がかからない線：<a href="https://www.city.morioka.iwate.jp/kurashi/zeikin/kojinshiminkenminzei/1049662.html" target="_blank" rel="noopener">盛岡市</a>・<a href="https://www.city.naha.okinawa.jp/kurasitetuduki/zei/1001798/1001800.html" target="_blank" rel="noopener">那覇市</a>・<a href="https://www.city.sapporo.jp/s024/4651.html" target="_blank" rel="noopener">札幌市</a>の公式ページ</li>
+<li>医療の保険料の全国平均（見込み）：厚生労働省「後期高齢者医療制度の令和8・9年度の保険料率について」（2026年4月10日）</li>
+<li>介護保険料の全国平均の推移：厚生労働省の公表資料</li>
+</ul>
+</section>
+
+<section class="doc-card g-cta">
+<h2>家計の消費税も見る</h2>
+<p>毎月の買い物の額から、1年に払っている消費税と、食料品が1%になった時に変わる額を出します。</p>
+<p class="bk-actions"><a class="bk-btn primary" href="/kakei/">家計の消費税チェッカー（無料）</a></p>
+</section>
+</div>
+</main>
+<footer class="g-foot"><p><a href="/">消費税1%チェッカー</a><a href="/guide/">解説の一覧</a><a href="/#about">運営者情報・プライバシーポリシー</a></p><p>内容は一般的なご説明と目安です。実際の額は、市や年金機構から届く通知でお確かめください。</p></footer>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var yen = function (n) { return Math.round(n).toLocaleString("ja-JP") + "円"; };
+  var F = ["pension", "kaigo", "iryo"];
+  function read() {
+    return { pension: $("nk-pension").value, city: $("nk-city").value, kaigo: $("nk-kaigo").value, iryo: $("nk-iryo").value, raise: Number($("nk-raise").value) / 100 };
+  }
+  function li(t) { var e = document.createElement("li"); e.textContent = t; return e; }
+  function td(t, n) { var e = document.createElement("td"); e.textContent = t; if (n) e.className = "n"; return e; }
+  (function hist() {
+    var tb = document.querySelector("#nkHist tbody"), H = Nenkin.KAIGO_HISTORY, max = H[H.length - 1][1];
+    H.forEach(function (h) {
+      var tr = document.createElement("tr"); tr.appendChild(td(h[0])); tr.appendChild(td(yen(h[1]), true));
+      var c = document.createElement("td"), b = document.createElement("span"); b.className = "nk-bar"; b.style.width = Math.round(h[1] / max * 120) + "px"; c.appendChild(b); tr.appendChild(c);
+      tb.appendChild(tr);
+    });
+  })();
+  function cities(pension) {
+    var tb = document.querySelector("#nkCities tbody"); tb.textContent = "";
+    var p = String(pension).trim() === "" ? 2000000 : pension;
+    var shown = false;
+    Object.keys(Nenkin.CITIES).forEach(function (k) {
+      var r = Nenkin.calc({ pension: p, city: k });
+      if (!r.ok || !r.complete) return;
+      shown = true;
+      var tr = document.createElement("tr");
+      [Nenkin.CITIES[k].name].forEach(function (t) { tr.appendChild(td(t)); });
+      tr.appendChild(td(yen(r.deduct), true)); tr.appendChild(td(yen(r.kaigo), true)); tr.appendChild(td(yen(r.net), true));
+      tb.appendChild(tr);
+    });
+    $("nkCitiesNote").textContent = shown
+      ? "年金 " + yen(Number(String(p).replace(/[,，\s円]/g, ""))) + " の場合の1年分です。"
+      : "この年金額では、5つの市の介護保険料の段階が、市の表に入れた範囲の外です。年金が156万円から229万円台なら、5つの市を並べられます。";
+  }
+  function render() {
+    var input = read();
+    $("nk-raisev").textContent = $("nk-raise").value + "%";
+    document.querySelectorAll(".nk-row").forEach(function (row) { row.classList.remove("err"); row.classList.remove("need"); });
+    $("nkNeed").hidden = true; $("nkNext").hidden = true;
+    var empty = String(input.pension).trim() === "";
+    cities(empty ? "" : input.pension);
+    if (empty) { $("nkEmpty").textContent = "上の欄に、年金の額を入れてください。"; $("nkEmpty").hidden = false; $("nkOut").hidden = true; return; }
+    var r = Nenkin.calc(input);
+    if (!r.ok) {
+      r.errors.forEach(function (k) { var row = document.querySelector('.nk-row[data-f="' + k + '"]'); if (row) row.classList.add("err"); });
+      $("nkEmpty").textContent = r.errors.indexOf("pension") >= 0 ? "年金の額は、0円から400万円までの数字でご入力ください。" : "0以上の数字でご入力ください。";
+      $("nkEmpty").hidden = false; $("nkOut").hidden = true; return;
+    }
+    if (!r.complete) {
+      $("nkEmpty").hidden = true; $("nkOut").hidden = true; $("nkNeed").hidden = false;
+      $("nkMore").open = true;
+      r.need.forEach(function (k) { var row = document.querySelector('.nk-row[data-f="' + k + '"]'); if (row) row.classList.add("need"); });
+      var why = [];
+      if (r.need.indexOf("kaigo") >= 0) why.push(input.city === "other" ? "介護保険料（そのほかの市は、市の表を入れていません）" : "介護保険料（この年金額の段階は、市の表をまだ入れていません）");
+      if (r.need.indexOf("iryo") >= 0) why.push("後期高齢者医療の保険料（そのほかの市は、料率を入れていません）");
+      $("nkNeedText").textContent = "次の額を、通知の年額で入れてください：" + why.join("、") + "。";
+      return;
+    }
+    $("nkEmpty").hidden = true; $("nkOut").hidden = false; $("nkNext").hidden = false;
+    $("r-deduct").textContent = yen(r.deduct);
+    $("r-share").textContent = "年金の " + (r.share * 100).toFixed(1) + "%";
+    $("r-net").textContent = yen(r.net);
+    $("r-month").textContent = "1か月あたり " + yen(r.perMonth);
+    $("r-pay").textContent = yen(r.perPay);
+    $("r-iryo").textContent = yen(r.iryo); $("r-kaigo").textContent = yen(r.kaigo);
+    $("r-jumin").textContent = yen(r.jumin); $("r-shotoku").textContent = yen(r.shotoku); $("r-sum").textContent = yen(r.deduct);
+    var ul = $("r-notes"); ul.textContent = "";
+    if (r.cut !== null && r.cut < 1) ul.appendChild(li("医療の保険料の均等割が、所得に応じて" + Math.round((1 - r.cut) * 10) + "割軽くなる計算です。"));
+    if (r.juminStatus === "depends") ul.appendChild(li("この所得では、住む市の区分によって住民税の均等割が0円になることがあります。ここでは均等割がかかるものとして計算しました。"));
+    if (r.juminStatus === "none") ul.appendChild(li("この所得では、住民税はかかりません。"));
+    if (input.city === "other") ul.appendChild(li("そのほかの市では、住民税の県の上乗せを入れていません。"));
+    $("r-up").textContent = yen(r.next.kaigoUp);
+    $("r-netafter").textContent = yen(r.next.netAfter);
+    $("r-netafterm").textContent = "1回あたり平均で " + yen(Math.floor(r.next.kaigoUp / 6)) + " 減ります";
+  }
+  F.forEach(function (k) { $("nk-" + k).addEventListener("input", render); });
+  $("nk-city").addEventListener("change", render);
+  $("nk-raise").addEventListener("input", render);
+  $("nkExample").addEventListener("click", function () { $("nk-pension").value = "2000000"; $("nk-city").value = "shinjuku"; $("nk-kaigo").value = ""; $("nk-iryo").value = ""; render(); });
+  $("nkClear").addEventListener("click", function () { F.forEach(function (k) { $("nk-" + k).value = ""; }); $("nk-raise").value = 3.5; render(); });
+  render();
+})();
+</script>
+</body>
+</html>

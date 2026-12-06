@@ -257,7 +257,7 @@
   });
 
   // ---- 結果を文章でコピー ----
-  var actions = doc.querySelector('#v-calc .top-actions');
+  var actions = doc.querySelector('#give .give-btns') || doc.querySelector('#v-calc .top-actions'); // 2026-12-02 答えの下の「この結果を渡す」へ
   var copyBtn = el('button', 'action-btn'); copyBtn.type = 'button'; copyBtn.id = 'btnCopyText';
   copyBtn.title = '判定・納税・届出の期限を、メモやチャットに貼れる文章でコピーします';
   copyBtn.innerHTML = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg><span class="lbl">文章でコピー</span>';
@@ -297,13 +297,13 @@
 
   // ---- すべてクリアの前に確かめる ----
   var clearBtn = $('btnClearForm');
-  if (clearBtn && actions) {
+  if (clearBtn) {
     var ask = el('div', 'ck-confirm no-print'); ask.hidden = true; ask.setAttribute('role', 'alertdialog'); ask.setAttribute('aria-label', '入力を消す確認');
     ask.appendChild(el('span', null, '入れた数字をすべて消します。この端末に保存した入力も消えます。'));
     var yes = el('button', 'ck-confirm-yes', '消す'); yes.type = 'button';
     var no = el('button', 'ck-confirm-no', 'やめる'); no.type = 'button';
     ask.appendChild(yes); ask.appendChild(no);
-    actions.parentNode.insertBefore(ask, actions.nextSibling);
+    var at = clearBtn.closest('.mode-row') || clearBtn.parentNode; at.parentNode.insertBefore(ask, at.nextSibling); // 消すボタンのすぐ下で確かめる
     var pass = false;
     clearBtn.addEventListener('click', function (e) {
       if (pass) { pass = false; return; }

@@ -15,7 +15,15 @@
   // 無料開放の期間。この日（日本時間）の終わりまで、有料の機能をパスなしで使える。その間はパスを売らない。
   // 期間を決めるのは運営者だけ。空（''）にすると、無料開放なし。2026-11-23 運営者が「12月31日まで無料、2027年1月1日から課金」と決めた（3つのチェッカーで同じ）
   var FREE_UNTIL = '2026-12-31';
+  // すべての機能を無料にする（2026-11-29 運営者の決定。3つのチェッカーで同じ）。true の間は、パスを売らず、
+  // 有料だった機能も上限なしで誰でも使える。パスの仕組み（支払い・受け取り・控え）のコードは消していない。
+  // 売り出しに戻す時は false にする（FREE_UNTIL の期間の扱いに戻る）。決めるのは運営者だけ。
+  var ALL_FREE = false; // 2026-12-05 運営者が「案A」を選択：2027年1月1日から一部の機能を有料パスに戻す（true にすると、すべて無料に戻る）
+  function allFree() { return ALL_FREE; }
+  // テスト用：売り出しに戻した時の動き（パス・402・表記）を確かめるために、一時的に切り替える
+  function _setAllFree(v) { ALL_FREE = !!v; }
   function freeOpen(nowMs) {
+    if (ALL_FREE) return true;
     if (!FREE_UNTIL) return false;
     var today = new Date((nowMs || Date.now()) + 9 * 3600 * 1000).toISOString().slice(0, 10);
     return today <= FREE_UNTIL;
@@ -63,7 +71,7 @@
   // 特定商取引法に基づく表記の行。販売者の表示が無い間は空（＝ページを出さない）
   function legalRows(op) {
     op = op || OPERATOR;
-    if (!hasOperator(op)) return [];
+    if (ALL_FREE || !hasOperator(op)) return []; // 何も売っていない間は、表記の表を出さない
     var name = String(op.name || '').trim(), trade = String(op.tradeName || '').trim();
     var rows = [['販売事業者', name || '個人事業者です。氏名は、ご請求があれば、遅滞なく開示します。']];
     if (trade) rows.push(['屋号', trade]);
@@ -88,5 +96,5 @@
       ? '販売事業者の所在地と電話番号は、ご請求をいただければ、これらを記載したメールを遅滞なくお送りします。ご請求は、下記のメールアドレスまでお送りください。'
       : '販売事業者の氏名、所在地、電話番号は、ご請求をいただければ、これらを記載したメールを遅滞なくお送りします。ご請求は、下記のメールアドレスまでお送りください。';
   }
-  return { PRODUCT: PRODUCT, PLANS: PLANS, planById: planById, planText: planText, FREE_UNTIL: FREE_UNTIL, freeOpen: freeOpen, freeText: freeText, paidStartText: paidStartText, upgradeFrom: upgradeFrom, planOfToken: planOfToken, upgradeText: upgradeText, OPERATOR: OPERATOR, FEATURES: FEATURES, FREE_FEATURES: FREE_FEATURES, PLAN_FIT: PLAN_FIT, hasOperator: hasOperator, legalRows: legalRows, legalNote: legalNote };
+  return { allFree: allFree, _setAllFree: _setAllFree, PRODUCT: PRODUCT, PLANS: PLANS, planById: planById, planText: planText, FREE_UNTIL: FREE_UNTIL, freeOpen: freeOpen, freeText: freeText, paidStartText: paidStartText, upgradeFrom: upgradeFrom, planOfToken: planOfToken, upgradeText: upgradeText, OPERATOR: OPERATOR, FEATURES: FEATURES, FREE_FEATURES: FREE_FEATURES, PLAN_FIT: PLAN_FIT, hasOperator: hasOperator, legalRows: legalRows, legalNote: legalNote };
 });

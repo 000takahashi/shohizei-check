@@ -1253,7 +1253,6 @@ footer { max-width: 1440px; margin: 40px auto 0; padding-left: max(20px, env(saf
   .trust { gap: 4px 12px; font-size: .76rem; margin-top: 10px; }
   .page-head .top-actions { width: 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   /* 3つ並べると「数字ごとURLで渡す」がはみ出す。次の行に1つで置く（文言はそのまま） */
-  .page-head .top-actions #btnShareUrl { grid-column: 1 / -1; }
   .doc-card { padding: 16px; }
   .doc .tablewrap table { min-width: 0; }
   .doc .hide-sm { display: none; }
@@ -1520,6 +1519,16 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
 .guide-acc .acc-body .tablewrap{margin:0 0 12px}
 @media (prefers-reduced-motion:reduce){.doc-card.guide-acc summary::after{transition:none}}
 @media print{.guide-acc details>*:not(summary){display:block}}
+/* 食材の仕入れ値が下がらなかったら（2026-12-02） */
+.pass-box .seg-switch { margin: 0 0 10px; flex-wrap: wrap; }
+.pass-box table { width: 100%; border-collapse: collapse; font-size: .88rem; }
+.pass-box td { padding: 5px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+.give-note { margin: 10px 0 0; font-size: .85rem; line-height: 1.6; color: var(--muted); }
+.pass-box td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; padding-left: 10px; }
+.pass-box tr.total td { font-weight: 700; border-bottom: 2px solid var(--ink); }
+.pass-box td.num.minus { color: var(--bad); }
+.pass-box td.num.plus { color: var(--good); }
+.sheet.blank .pass-box { display: none !important; }
 /* ==========================================================================
    消費税1%チェッカー — 業務SaaS風 UIリニューアル (redesign.css)
    v3: グリッド端の完全一致 / ページヘッダー全幅整列 / サイドバー切れ解消 / 空白解消
@@ -2695,6 +2704,82 @@ button, input, select, textarea { font-family: inherit; }
   .page-head:has(#homePeek:not([hidden])) #btnResetExample { display: none; }
   .page-head:has(#homePeek:not([hidden])) .top-actions #btnShareUrl { grid-column: auto; }
 }
+
+/* ==========================================================================
+   計算画面の新しい見た目（2026-12-02 高橋さん決定・Claude Design の案を参考に）
+   背景は白／答えを右の列に固定／答えの頭にサイトの薄い色／
+   計算例・すべてクリアは入れる欄のそば、渡す・コピー・印刷は答えの下／根拠の版を答えの下と帯の下にも。
+   サイトごとの違いはこの先頭の色だけ。
+   ========================================================================== */
+:root { --bg: #ffffff; --c-mark: #1d4ed8; --c-head-ink: #1639a3; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #141517; --ink: #e9eaec; --ink-secondary: #c4c7cc; --muted: #a9adb4;
+    --line: #2e3035; --line-strong: #6b6f77; --c-soft: #16213d; --c-border: #2c4380; --c-head-ink: #a9c1ff;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #141517; --ink: #e9eaec; --ink-secondary: #c4c7cc; --muted: #a9adb4;
+  --line: #2e3035; --line-strong: #6b6f77; --c-soft: #16213d; --c-border: #2c4380; --c-head-ink: #a9c1ff;
+}
+/* 暗い表示でも、印は明るい表示の色のまま */
+.appbar .mark, :root[data-theme="dark"] .appbar .mark { background: var(--c-mark); color: #fff; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .appbar .mark { background: var(--c-mark); color: #fff; } }
+/* 暗い表示の主なボタンは濃い文字 */
+:root[data-theme="dark"] .bk-btn.primary, :root[data-theme="dark"] #mJump, :root[data-theme="dark"] .give .action-btn.primary { color: #0b1f1c; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .bk-btn.primary, :root:not([data-theme="light"]) #mJump, :root:not([data-theme="light"]) .give .action-btn.primary { color: #0b1f1c; } }
+
+/* 答えの面：頭にサイトの薄い色 */
+.sheet { border-color: var(--c-border); }
+.sheet-head { background: var(--c-soft); border-bottom-color: var(--c-border); }
+.sheet-head h2 { color: var(--c-head-ink); }
+
+/* パソコン：答えを右の列に固定（長い時は答えの中だけを動かす） */
+@media (min-width: 901px) {
+  .grid { align-items: start; }
+  .sheet { position: sticky; top: 80px; max-height: calc(100vh - 96px); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+}
+
+/* 計算例・すべてクリア：入れる欄の切り替えのそば */
+.mode-row { justify-content: flex-start; }
+.form-actions { margin-left: auto; display: flex; flex-wrap: wrap; gap: 6px; }
+.form-actions .action-btn { min-height: 44px; }
+@media (max-width: 640px) {
+  .form-actions { margin-left: 0; width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .form-actions .action-btn { justify-content: center; }
+}
+
+/* 答えの下：この結果を渡す（AIに渡す・数字ごとURLで渡す・文章でコピー・印刷） */
+.give { padding: 16px var(--sheet-pad, 24px) 12px; border-top: 1px solid var(--line); }
+.give-h { margin: 0 0 10px; font-size: .95rem; font-weight: 700; color: var(--ink); }
+.give-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.give-btns .action-btn { min-height: 44px; }
+.give .action-btn.primary { background: var(--c-ac); border-color: var(--c-ac); color: #fff; font-weight: 700; }
+.give .action-btn.primary .ic { color: currentColor; }
+.give .action-btn.primary:hover { background: var(--c-ac-hover); border-color: var(--c-ac-hover); }
+.give .sheet-print { padding: 0; margin: 10px 0 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.give .sheet-print .bk-btn { width: 100%; min-height: 44px; }
+@media (max-width: 640px) {
+  .give-btns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .give-btns .action-btn { justify-content: center; }
+  .give-btns .action-btn.primary { grid-column: 1 / -1; }
+  .give .sheet-print { grid-template-columns: 1fr; }
+}
+.ck-confirm { margin: 0 0 10px; }
+
+/* 根拠の版：答えの下と、幅の狭い画面では上の帯のすぐ下 */
+.basis-line { margin: 0; padding: 0 var(--sheet-pad, 24px) 16px; font-family: var(--font-num); font-size: .82rem; line-height: 1.6; color: var(--ink-secondary); }
+.basis-line[hidden], .basis-strip[hidden] { display: none; }
+.basis-strip { display: none; }
+@media (max-width: 1180px) {
+  .basis-strip { display: flex; flex-wrap: wrap; gap: 0 16px; padding: 6px 16px; background: var(--c-bar); border-top: 1px solid var(--c-bar-line); border-bottom: 1px solid var(--c-bar-line); font-family: var(--font-num); font-size: 13px; line-height: 1.5; color: var(--c-bar-muted); }
+}
+@media print { .basis-strip, .give { display: none !important; } }
+.form-actions ~ .mode-label, .mode-row:has(.form-actions) .mode-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.give .action-btn.primary .lbl { color: inherit; }
+.sheet-head { flex-wrap: wrap; row-gap: 6px; }
+.sheet-head h2 { white-space: nowrap; }
+.form-actions .action-btn { padding-left: 12px; padding-right: 12px; }
 /* 解説ページの枠 */
 body.g-body { display: block; margin: 0; background: var(--bg); color: var(--ink); }
 .g-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; background: var(--paper); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; }
