@@ -85,3 +85,13 @@ test("値下げしない時の文は「お店側に残る」と言い切らず�
   assert.doesNotMatch(page, /お店側に残る/);
   assert.match(page, /値下げに全額反映された場合と比べ、家計の支払いは年/);
 });
+
+// Codex 12回目（2026-12-09）：お客さんが払うのは代金。「消費税を払っている」とは書かず、代金に含まれる消費税相当額として書く
+test("家計と年金のページは「払っている消費税」と書かず、消費税相当額として書く", () => {
+  const site = (f) => fs.readFileSync(path.join(__dirname, "..", "site", f), "utf8");
+  const pages = site("kakei/index.html") + site("nenkin/index.html") + site("llms.txt");
+  assert.doesNotMatch(pages, /払っている消費税|消費税で払って|が消費税です/);
+  assert.match(site("kakei/index.html"), /消費税相当額は、1年の手取りの/);
+  // 値段が据え置かれても消費税相当額の数字は小さくなる、と結果の近くで知らせる
+  assert.match(site("kakei/index.html"), /据え置かれても、値段に含まれる消費税相当額は小さくなります/);
+});

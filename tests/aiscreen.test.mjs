@@ -10,6 +10,9 @@ const html = readFileSync(new URL('../site/index.html', import.meta.url), 'utf8'
 const list = (name) => JSON.parse(html.match(new RegExp('var ' + name + ' = (\\[[^\\]]+\\])'))[1].replace(/'/g, '"'));
 const FIELDS = list('MONEY').concat(['kind', 'current', 'who', 'endMonth', 'per', 'tax', 'foodKubun', 'eatInKubun', 'otherKubun', 'foodPass']).concat(list('CHECKS'));
 
+// 3割特例が一番少ない時は届出を勧めない。簡易課税の届出の話は filing.ifSimplifiedInstead に入る
+const fl = (r) => r.filing.ifSimplifiedInstead || r.filing;
+
 test('答えに画面で開くリンクと使った条件が付き、リンクは画面が読む欄の名前だけを使う', () => {
   for (const [name, hash] of [['compare_tax_methods', ''], ['compare_normal_year', '#year']]) {
     const r = TOOL[name].run({ ...SAMPLE, amountsIncludeTax: true });
@@ -217,21 +220,21 @@ test('画面の説明：「半分だけ」の時は「値下げしないと」�
 test('令和8年分に2割特例を使った個人：簡易課税の届出は令和10年3月31日まで（画面と同じ）', () => {
   const r = TOOL.compare_tax_methods.run({ screenLink: TOKUREI_LINK });
   assert.equal(r.best.key, 'simple');
-  assert.equal(r.filing.form, '簡易課税制度選択届出書');
-  assert.equal(r.filing.deadline, '2028-03-31');
+  assert.equal(fl(r).form, '簡易課税制度選択届出書');
+  assert.equal(fl(r).deadline, '2028-03-31');
   assert.equal(r.inputsUsed.usedTwentyPercentRuleLastPeriod, true);
   // 「2027年は3割特例の対象外」（前年前半の売上と給与が1,000万円超）を足しても同じ
   const so = TOOL.compare_tax_methods.run({ screenLink: TOKUREI_LINK.replace('invoice=', 'specifiedOver=1&invoice=') });
-  assert.equal(so.filing.deadline, '2028-03-31');
+  assert.equal(fl(so).deadline, '2028-03-31');
   // 特例のチェックだけ（令和8年分は本則）・法人・直接指定なし は、ふつうの期限（始まる前日）
   const chk = TOOL.compare_tax_methods.run({ screenLink: TOKUREI_LINK.replace('current=tokurei', 'current=general').replace('tokurei=&', 'tokurei=1&') });
-  assert.equal(chk.filing.deadline, '2026-12-31');
+  assert.equal(fl(chk).deadline, '2026-12-31');
   const corp = TOOL.compare_tax_methods.run({ screenLink: TOKUREI_LINK.replace('who=individual', 'who=corporate') });
   assert.equal(corp.inputsUsed.usedTwentyPercentRuleLastPeriod, true);
-  assert.equal(corp.filing.deadline, '2028-05-31');
+  assert.equal(fl(corp).deadline, '2028-05-31');
   const base = { eatIn: 6e6, foodSales: 1e6, foodBuy: 2e6, otherBuy: 1e6, baseSales: 9e6, invoice: true, preset: 'restaurant' };
-  assert.equal(TOOL.compare_tax_methods.run(base).filing.deadline, '2026-12-31');
-  assert.equal(TOOL.compare_tax_methods.run({ ...base, usedTwentyPercentRuleLastPeriod: true }).filing.deadline, '2028-03-31');
+  assert.equal(fl(TOOL.compare_tax_methods.run(base)).deadline, '2026-12-31');
+  assert.equal(fl(TOOL.compare_tax_methods.run({ ...base, usedTwentyPercentRuleLastPeriod: true })).deadline, '2028-03-31');
   // 本則が一番安い時は、届出は要らない（2割特例は申告の時に選ぶもの）
   const gen = TOOL.compare_tax_methods.run({ eatIn: 1e6, foodSales: 1e6, foodBuy: 9e6, otherBuy: 5e6, baseSales: 9e6, invoice: true, usedTwentyPercentRuleLastPeriod: true });
   if (gen.best.key === 'general') assert.equal(gen.filing.needed, false);
@@ -250,10 +253,10 @@ test('法人が前の事業年度に2割特例を使った：簡易課税の届�
   const B = 'https://shohizei-check.com/?eatIn=6000000&foodSales=1000000&foodBuy=2000000&otherBuy=1000000&baseSales=9000000&foodPass=0.5&current=tokurei&who=corporate';
   const m3 = TOOL.compare_tax_methods.run({ screenLink: B + '&endMonth=3' });
   assert.equal(m3.best.key, 'simple');
-  assert.equal(m3.filing.deadline, '2028-05-31');
-  assert.equal(TOOL.compare_tax_methods.run({ screenLink: B + '&endMonth=12' }).filing.deadline, '2028-02-29');
+  assert.equal(fl(m3).deadline, '2028-05-31');
+  assert.equal(fl(TOOL.compare_tax_methods.run({ screenLink: B + '&endMonth=12' })).deadline, '2028-02-29');
   // 使っていない法人は、これまでどおり始まる前日
-  assert.equal(TOOL.compare_tax_methods.run({ screenLink: B.replace('current=tokurei', 'current=general') + '&invoice=1&endMonth=3' }).filing.deadline, '2027-03-31');
+  assert.equal(fl(TOOL.compare_tax_methods.run({ screenLink: B.replace('current=tokurei', 'current=general') + '&invoice=1&endMonth=3' })).deadline, '2027-03-31');
   // 申告期限（末日の翌日から2か月）・休日は次の平日
   const S = SCALC;
   assert.equal(S.corporateReturnDeadline('2028-03-31'), '2028-05-31');
@@ -273,7 +276,7 @@ test('直接入力：前の期に2割特例を使ったなら、登録欄を省�
   assert.equal(d.inputsUsed.invoice, true);
   assert.notEqual(d.best.key, 'exempt');
   assert.equal(d.methods.find((m) => m.key === 'exempt').allowed, false);
-  assert.equal(d.filing.deadline, '2028-03-31');
+  assert.equal(fl(d).deadline, '2028-03-31');
 });
 
 test('個人で3割特例の方が少ない時：画面は「届出不要」なので、答えにも3割特例が一番少ないと添える', () => {
@@ -295,7 +298,7 @@ test('3割特例の比較：チェックだけの個人にも、画面と同じ�
   const r = TOOL.compare_tax_methods.run({ screenLink: L });
   assert.equal(r.inputsUsed.becameTaxableByInvoice, true);
   assert.equal(r.inputsUsed.usedTwentyPercentRuleLastPeriod, false);
-  assert.equal(r.filing.deadline, '2026-12-31'); // 令和8年分に2割特例を使っていないので延びない
+  assert.equal(fl(r).deadline, '2026-12-31'); // 令和8年分に2割特例を使っていないので延びない
   assert.equal(r.thirtyPercentRule2027.cheapestOnSite, true);
   assert.ok(r.notes.includes(r.thirtyPercentRule2027.note));
   assert.equal(new URL(r.openInBrowser).searchParams.get('tokurei'), '1');
@@ -306,4 +309,20 @@ test('3割特例の比較：チェックだけの個人にも、画面と同じ�
   // チェックも適用歴も無い個人・法人には出さない
   assert.equal(TOOL.compare_tax_methods.run({ eatIn: 6e6, foodSales: 1e6, foodBuy: 2e6, otherBuy: 1e6, baseSales: 9e6, invoice: true }).thirtyPercentRule2027, undefined);
   assert.equal(TOOL.compare_tax_methods.run({ eatIn: 6e6, foodSales: 1e6, foodBuy: 2e6, otherBuy: 1e6, baseSales: 9e6, who: 'corporate', becameTaxableByInvoice: true }).thirtyPercentRule2027, undefined);
+});
+
+// Codex 12回目（2026-12-09）：3割特例が一番少ない時に、答えの結論（shouldSwitch・届出）が画面と食い違わない
+test('3割特例が一番少ない時：shouldSwitch は false、届出は要らない（簡易課税の届出は参考に残す）', () => {
+  const d = TOOL.compare_tax_methods.run({ preset: 'restaurant', current: 'general', who: 'individual', baseSales: 5e6, eatIn: 5e6, foodBuy: 1e6, becameTaxableByInvoice: true });
+  assert.equal(d.thirtyPercentRule2027.cheapestOnSite, true);
+  assert.equal(d.shouldSwitch, false);
+  assert.equal(d.filing.needed, false);
+  assert.equal(d.filing.form, null);
+  assert.equal(d.cheapestOnSite.key, 'tokurei');
+  assert.equal(d.cheapestOnSite.taxYen, d.thirtyPercentRule2027.taxYen);
+  assert.equal(d.filing.ifSimplifiedInstead.form, '簡易課税制度選択届出書');
+  // 3割特例が使えない時は、今までどおり切り替えを示す
+  const so = TOOL.compare_tax_methods.run({ preset: 'restaurant', current: 'general', who: 'individual', baseSales: 5e6, eatIn: 5e6, foodBuy: 1e6, becameTaxableByInvoice: true, specifiedOver: true });
+  assert.equal(so.cheapestOnSite, undefined);
+  assert.equal(so.filing.ifSimplifiedInstead, undefined);
 });

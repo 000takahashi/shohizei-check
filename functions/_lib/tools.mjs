@@ -141,10 +141,18 @@ export const TOOLS = [
         if (o3) thirty = {
           allowed: !!o3.allowed, taxYen: o3.allowed ? yen(o3.tax) : null, cheapestOnSite: c3.bestKey === 'tokurei',
           note: c3.bestKey === 'tokurei'
-            ? 'On the site, the 30% special rule (3割特例) for 2027 comes out cheapest and needs no notification (it is chosen on the return). The filing above applies only if the person uses simplified taxation instead. The 30% rule is not included in methods or best here.'
+            ? 'On the site, the 30% special rule (3割特例) for 2027 comes out cheapest and needs no notification (it is chosen on the return). So shouldSwitch is false and no filing is needed; filing.ifSimplifiedInstead applies only if the person uses simplified taxation instead. The 30% rule is not included in methods or best here (see cheapestOnSite).'
             : o3.allowed ? 'The 30% special rule (3割特例) is also allowed for 2027 but is not the cheapest on the site.' : 'The 30% special rule (3割特例) is not allowed for 2027 under these conditions.',
         };
       }
+      // 3割特例が一番少ない時は、画面と同じく「届出は要らない」を結論にする（Codex 12回目・2026-12-09）。
+      // 簡易課税へ切り替える届出は、3割特例を使わずに簡易課税にする場合の参考として ifSimplifiedInstead に残す
+      const hold = !!(thirty && thirty.cheapestOnSite);
+      const filing = hold
+        ? { needed: false, form: null, deadline: null, specialRule: false,
+          note: 'On the site, the 30% special rule (3割特例) is cheapest for this period. It is chosen on the return and needs no notification, so no switch is recommended. Check the result on the site (openInBrowser).',
+          ifSimplifiedInstead: { needed: !!st.need, form: st.form || null, deadline: st.deadline || null, specialRule: !!st.special, note: st.text } }
+        : { needed: !!st.need, form: st.form || null, deadline: st.deadline || null, specialRule: !!st.special, note: st.text };
       return {
         taxablePeriod: { start: pr.start, end: pr.end, monthsAt1Percent: months },
         currentMethod: c.current, currentMethodInput: c.currentInput, currentMethodAllowed: c.currentAllowed,
@@ -154,7 +162,8 @@ export const TOOLS = [
         stayTaxYen: yen(c.stayTax),
         changeIfStayYen: yen(c.changeIfStay),
         saveBySwitchYen: yen(c.saveBySwitch),
-        shouldSwitch: c.shouldSwitch,
+        shouldSwitch: hold ? false : c.shouldSwitch,
+        ...(hold ? { cheapestOnSite: { key: 'tokurei', label: '3割特例', labelEn: '30% special rule', taxYen: thirty.taxYen } } : {}),
         foodPurchasePrices: {
           foodPass: String(c.foodPass),
           foodCostChangeYen: yen(c.foodCostChange),
@@ -163,13 +172,15 @@ export const TOOLS = [
           note: 'Change for this period compared with one year today, keeping the current method. foodCost = what the business pays for food (tax included); foodSalesCash = takeout and other food sales received (tax included, takeout prices lowered by the cut); cashChange = money left in hand (sales cash minus tax and food cost). Eat-in prices, other costs and volumes are assumed unchanged.',
         },
         fullYearAt1Percent: { bestKey: c.full.bestKey, bestTaxYen: yen(c.full.bestTax), stayTaxYen: yen(c.full.stayTax) },
-        filing: { needed: !!st.need, form: st.form || null, deadline: st.deadline || null, specialRule: !!st.special, note: st.text },
+        filing,
         ...(thirty ? { thirtyPercentRule2027: thirty } : {}),
         notes: thirty && thirty.cheapestOnSite ? [thirty.note].concat(c.notes) : c.notes,
         assumptions: [
           'Sales and purchases occur evenly through the year (the period is prorated by month).',
           'Rounding and the 75% rule of simplified taxation are not included.',
-          'The 20%/30% special rules are not included: individuals who became taxable by registering for the invoice system, with base-period sales of 10 million yen or less, may pay 30% of the output tax for 2027 and 2028 (no notification needed). Those who used the 20%/30% rule can file for simplified taxation until the tax return deadline of the next year (for 2027, by March 31, 2028).',
+          'Standard taxation assumes the full consumption tax on food purchases and other costs can be deducted. If some purchases have no qualified invoice (for example from tax-exempt suppliers), only part can be deducted and the real tax is higher.',
+          'foodPass changes only the food purchase prices. Takeout and other food sale prices are assumed to fall by the full tax cut (tax-excluded price unchanged).',
+          'The 20%/30% special rules are not included in methods or best (when they apply, thirtyPercentRule2027 compares the 30% rule): individuals who became taxable by registering for the invoice system, with base-period sales of 10 million yen or less, may pay 30% of the output tax for 2027 and 2028 (no notification needed). Those who used the 20%/30% rule can file for simplified taxation until the tax return deadline of the next year (for 2027, by March 31, 2028).',
         ],
         inputsUsed: inputsUsed(a, p),
         openInBrowser: screenLink(a, p, ''),
