@@ -27,14 +27,16 @@ const BUSINESS = {
   foodSales: money('Annual sales of food and non-alcoholic drinks (takeout, delivery, wholesale, retail), excluding tax, in yen (8% now, 1% during the cut).'),
   otherSales: money('Annual other sales at 10% (alcohol, goods), excluding tax, in yen.'),
   foodBuy: money('Annual purchases of food at the reduced rate, excluding tax, in yen.'),
-  otherBuy: money('Annual purchases and expenses at 10% (alcohol, supplies, rent, utilities, equipment), excluding tax, in yen.'),
+  otherBuy: money('Annual purchases and expenses at 10% (alcohol, supplies, rent, utilities, equipment, QR payment fees), excluding tax, in yen. Do not include credit card processing fees (usually not subject to consumption tax) or delivery app commissions (use appFee).'),
+  appFee: money('Annual commissions paid to food delivery apps (Uber Eats, Demae-can, Wolt, etc.), excluding tax, in yen. Taxed at 10%; deductible only under standard taxation. Do not also include them in otherBuy. The food sold through the apps goes in foodSales (before commissions).'),
+  deliveryFee: money('Annual delivery charges the shop itself collects separately from the food price, excluding tax, in yen. They stay at 10% (not food). Do not include delivery fees kept by the app. Treated like otherSales for simplified taxation.'),
   baseSales: money('Taxable sales in the base period (two years before), in yen. Needed to judge whether tax-exempt status (10 million yen or less) or simplified taxation (50 million yen or less) is allowed. If omitted, tax-exempt status is treated as not allowed.'),
   current: { type: 'string', enum: ['general', 'simple', 'exempt'], description: 'Current filing method: general (standard), simple (simplified) or exempt. Default general.' },
   preset: { type: 'string', enum: Object.keys(S.PRESETS), description: 'Business type used for default simplified-taxation types: ' + Object.entries(S.PRESETS).map(([k, v]) => `${k} (${v.label})`).join(', ') + '.' },
   foodKubun: kubun('Type for food sales. Default from preset, else 2.'),
   eatInKubun: kubun('Type for eat-in sales. Default 4.'),
   otherKubun: kubun('Type for other sales. Default from preset, else 2.'),
-  amountsIncludeTax: { type: 'boolean', description: 'true if the five sales and purchase amounts include tax (food at 8%, others at 10%), as on the site\'s 税込 input. Default false (excluding tax).' },
+  amountsIncludeTax: { type: 'boolean', description: 'true if the sales and purchase amounts include tax (food at 8%, others at 10%), as on the site\'s 税込 input. Default false (excluding tax).' },
   invoice: { type: 'boolean', description: 'Registered as a qualified invoice issuer (then tax-exempt status is not allowed). Default false.' },
   specifiedOver: { type: 'boolean', description: 'In the specified period (e.g. January-June of the previous year) both sales and salaries exceeded 10 million yen. Default false.' },
   usedTwentyPercentRuleLastPeriod: { type: 'boolean', description: 'compare_tax_methods only: the business actually used the 20% special rule (2割特例) in the taxable period just before the one that includes April 1, 2027 (individuals: 2026; corporations: the previous fiscal year). Using it requires invoice registration, so invoice is treated as true. It moves the deadline for switching to simplified taxation to the return deadline of the period that includes April 1, 2027 (individuals 2028-03-31; corporations two months after the period ends, moved to the next business day). These tools do not calculate the 30% rule for 2027. Default false. Set automatically when a screenLink has current=tokurei.' },
@@ -46,15 +48,16 @@ const BUSINESS = {
     description: 'A shohizei-check.com link with numbers in it (from openInBrowser, or a person\'s 「数字ごとURLで渡す」/「AIに渡す」 copy). Its numbers are used as the inputs; any field you also pass overrides the link. Use this when a person changed the numbers on the site and gives you the link back.',
   },
 };
-const FLOWS = ['eatIn', 'foodSales', 'otherSales', 'foodBuy', 'otherBuy'];
+const FLOWS = ['eatIn', 'foodSales', 'otherSales', 'foodBuy', 'otherBuy', 'appFee', 'deliveryFee'];
 
 // 税込みで入れた時に、税抜きへ戻す率（画面の TAXR と同じ。食料品は今の8%で入れる前提）
-const TAXR = { eatIn: 1.10, foodSales: 1.08, otherSales: 1.10, foodBuy: 1.08, otherBuy: 1.10 };
+const TAXR = { eatIn: 1.10, foodSales: 1.08, otherSales: 1.10, foodBuy: 1.08, otherBuy: 1.10, appFee: 1.10, deliveryFee: 1.10 };
 function toInput(a) {
   const pre = a.preset ? S.PRESETS[a.preset] : null;
   const f = (k) => (a.amountsIncludeTax ? Math.round((a[k] || 0) / TAXR[k]) : a[k] || 0);
   return {
     eatIn: f('eatIn'), foodSales: f('foodSales'), otherSales: f('otherSales'), foodBuy: f('foodBuy'), otherBuy: f('otherBuy'),
+    appFee: f('appFee'), deliveryFee: f('deliveryFee'),
     baseSales: a.baseSales === undefined ? undefined : a.baseSales,
     current: a.current || 'general',
     foodKubun: a.foodKubun || (pre ? pre.foodKubun : 2),
@@ -79,6 +82,7 @@ const DEFAULTS = { becameTaxableByInvoice: false, usedTwentyPercentRuleLastPerio
 function inputsUsed(a, p) {
   const used = {
     eatIn: a.eatIn || 0, foodSales: a.foodSales || 0, otherSales: a.otherSales || 0, foodBuy: a.foodBuy || 0, otherBuy: a.otherBuy || 0,
+    appFee: a.appFee || 0, deliveryFee: a.deliveryFee || 0,
     amountsIncludeTax: !!a.amountsIncludeTax, baseSales: a.baseSales === undefined ? null : a.baseSales,
     current: p.current, preset: a.preset || null, foodKubun: p.foodKubun, eatInKubun: p.eatInKubun, otherKubun: p.otherKubun,
     invoice: p.invoice, specifiedOver: p.specifiedOver, foodPass: String(p.foodPass), usedTwentyPercentRuleLastPeriod: p.usedTokurei, becameTaxableByInvoice: p.byInvoice, who: who(a), endMonth: who(a) === 'corporate' ? endMonth(a) : null,

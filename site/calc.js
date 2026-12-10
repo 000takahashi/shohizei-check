@@ -63,6 +63,8 @@
    *   otherSales  その他の売上（酒・雑貨など10%）
    *   foodBuy     飲食料品の仕入れ（8%→1%）
    *   otherBuy    10%の仕入れ・経費（酒、消耗品、家賃、光熱費、設備など）
+   *   appFee      出前アプリ（Uber Eats・出前館など）に払う手数料。10%の経費として引く（任意）
+   *   deliveryFee 店が別に受け取る配達料。食べ物と別の料金なので10%の売上（任意・区分は「その他」と同じ目安）
    *   foodKubun / eatInKubun / otherKubun  簡易課税の区分（1〜6）
    *   baseSales   基準期間（2年前）の課税売上高
    *   invoice     インボイス発行事業者の登録をしている（true なら免税は選べない）
@@ -75,6 +77,7 @@
     const s = {
       eatIn: num(p.eatIn), food: num(p.foodSales), other: num(p.otherSales),
       foodBuy: num(p.foodBuy), otherBuy: num(p.otherBuy),
+      appFee: num(p.appFee), delivery: num(p.deliveryFee),
     };
     const fr = p.foodRate === undefined ? RATE.foodCut : p.foodRate;
     const kFood = KUBUN[p.foodKubun] ? p.foodKubun : 2;
@@ -84,10 +87,11 @@
     const salesTax = {
       eatIn: s.eatIn * RATE.std,
       food: s.food * fr,
-      other: s.other * RATE.std,
+      other: (s.other + s.delivery) * RATE.std,
     };
     const salesTaxTotal = salesTax.eatIn + salesTax.food + salesTax.other;
-    const buyTax = s.foodBuy * fr + s.otherBuy * RATE.std;
+    const appFeeTax = s.appFee * RATE.std;
+    const buyTax = s.foodBuy * fr + s.otherBuy * RATE.std + appFeeTax;
 
     // 本則（一般課税）: 売上の税 − 仕入れの税。マイナスは還付。
     const general = salesTaxTotal - buyTax;
@@ -122,7 +126,7 @@
     const best = allowed.reduce((a, b) => (b.tax < a.tax ? b : a));
 
     return {
-      salesTax, salesTaxTotal, buyTax, deduct, general, simple,
+      salesTax, salesTaxTotal, buyTax, appFeeTax, deduct, general, simple,
       options, best, canExempt, canSimple, foodRate: fr,
       notes: notesFor({ s, general, simple, canExempt, best }),
     };
@@ -187,10 +191,23 @@
         ? "現在の条件では免税事業者になれません（2年前や前年前半の売上、インボイスの登録によります）。課税事業者として、本則課税を現在の方式とみなして比較しています。"
         : input === "tokurei"
           ? "2割・3割特例は、インボイスの登録をきっかけに免税事業者から課税事業者になった個人で、2年前の課税売上高が1,000万円以下の方だけが使えます。本則課税を現在の方式とみなして比較しています。"
-          : "2年前の課税売上高が5,000万円を超えているため、簡易課税はご利用になれません。本則課税を現在の方式とみなして比較しています。"]).concat(notesFor({ s: { food: num(p.foodSales), eatIn: num(p.eatIn) },
+          : "2年前の課税売上高が5,000万円を超えているため、簡易課税はご利用になれません。本則課税を現在の方式とみなして比較しています。"]).concat(notesFor({ s: { food: num(p.foodSales), eatIn: num(p.eatIn), appFee: num(p.appFee) },
         general: options.find((o) => o.key === "general").tax, canExempt: cut.canExempt, best })),
       full: { bestKey: cut.best.key, bestTax: cut.best.tax, stayTax: pick(cut, current).tax }, // 丸1年が1%の時
     };
+  }
+
+  /**
+   * 出前アプリの手数料と配達料を、10%の仕入れ・経費と、その他の売上に足し込んだ写しを返す。
+   * 手数料と配達料の欄を持たない計算（2年間の見通し・有料の画面・CSV）へ渡す時に使う。
+   */
+  function mergeFees(p) {
+    const o = Object.assign({}, p);
+    const fee = num(p.appFee), dl = num(p.deliveryFee);
+    if (fee > 0) o.otherBuy = num(p.otherBuy) + fee;
+    if (dl > 0) o.otherSales = num(p.otherSales) + dl;
+    delete o.appFee; delete o.deliveryFee;
+    return o;
   }
 
   /** 課税期間のうち、1%の期間（令和9年4月〜令和11年3月）に入る月の数。 */
@@ -208,6 +225,8 @@
 
   function notesFor({ s, general, simple, canExempt, best }) {
     const n = [];
+    if (s.appFee > 0) n.push("出前アプリの手数料にかかった消費税（1年で約" + Math.round(s.appFee * RATE.std).toLocaleString("ja-JP")
+      + "円）は、本則課税なら差し引けます。簡易課税では、手数料がいくら多くても差し引く額は変わりません。");
     if (general < 0) n.push("本則課税であれば還付（納めた税金が戻ること）となります。還付を受けるには、本則課税で申告していただく必要があります。");
     if (best.key === "exempt") n.push("免税のままでも納税はありません。ただし、取引先が仕入れの税を控除できなくなるため、取引先が事業者の場合は値下げを求められることがあります。");
     if (canExempt && general < 0) n.push(s.food > 0
@@ -327,5 +346,5 @@
     return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
   }
 
-  return { RATE, KUBUN, LIMIT, TOKUREI, SIMPLE_AFTER_TOKUREI, simpleDeadlineAfterTokurei, corporateReturnDeadline, PRESETS, CUT_START, CUT_END, PRICE_DISPLAY, compute, compare, period, steps, cutMonths };
+  return { RATE, KUBUN, LIMIT, TOKUREI, SIMPLE_AFTER_TOKUREI, simpleDeadlineAfterTokurei, corporateReturnDeadline, PRESETS, CUT_START, CUT_END, PRICE_DISPLAY, compute, compare, mergeFees, period, steps, cutMonths };
 });

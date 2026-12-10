@@ -102,3 +102,11 @@ test('税込みで入れると、画面の「税込」と同じく税抜きに�
   assert.equal(incl.best.taxYen, excl.best.taxYen);
   assert.equal(incl.saveBySwitchYen, excl.saveBySwitchYen);
 });
+
+test('AI の窓口: 出前アプリの手数料（appFee）は10%の経費と同じに計算し、リンクにも載る', () => {
+  const a = TOOL.compare_tax_methods.run({ ...SAMPLE, appFee: 2000000 });
+  const b = TOOL.compare_tax_methods.run({ ...SAMPLE, otherBuy: SAMPLE.otherBuy + 2000000 });
+  assert.deepEqual(a.methods, b.methods);
+  assert.match(a.openInBrowser, /appFee=2000000/);
+  assert.equal(a.inputsUsed.appFee, 2000000);
+});

@@ -1820,10 +1820,34 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
               <input type="number" id="otherBuy" inputmode="numeric" step="1" min="0">
               <span class="input-unit">円</span>
             </div>
-            <span class="hint">お酒・消耗品・店舗の家賃・光熱費・設備などが該当します。給与と保険料は含めないでください。</span>
+            <span class="hint">お酒・消耗品・店舗の家賃・光熱費・設備・QR決済の手数料などが該当します。給与と保険料、クレジットカードの決済手数料（消費税がかかりません）は含めないでください。</span>
             <span class="hint yearly" data-for="otherBuy"></span>
           </div>
         </div>
+        <details class="fold adv" id="foldFee">
+          <summary><span class="ft">出前アプリの手数料・配達料</span><span class="fv" id="fvFee"></span></summary>
+          <div class="row">
+            <div class="field full-mobile">
+              <div class="field-head"><label for="appFee">出前アプリに払う手数料</label><span class="chip">10%</span></div>
+              <div class="input-wrap">
+                <input type="number" id="appFee" inputmode="numeric" step="1" min="0">
+                <span class="input-unit">円</span>
+              </div>
+              <span class="hint">Uber Eats・出前館・Wolt などの月ごとの明細の手数料の合計です。分からない時は、アプリでの売上に手数料の率をかけた額を入れてください。上の「10%の仕入れ・経費」には重ねて入れないでください。</span>
+              <span class="hint yearly" data-for="appFee"></span>
+            </div>
+            <div class="field full-mobile">
+              <div class="field-head"><label for="deliveryFee">店が別に受け取る配達料</label><span class="chip">10%</span></div>
+              <div class="input-wrap">
+                <input type="number" id="deliveryFee" inputmode="numeric" step="1" min="0">
+                <span class="input-unit">円</span>
+              </div>
+              <span class="hint">自分の店で配達し、食べ物の代金と別に配達料を受け取っている時だけ入れます。配達料は食べ物ではないので10%のままです。アプリが受け取る配達料は、店の売上ではないので入れません。</span>
+              <span class="hint yearly" data-for="deliveryFee"></span>
+            </div>
+          </div>
+          <p class="hint buy-note">出前の売上そのもの（食べ物の代金）は、上の「食料品の販売」に入れます。アプリの売上は、手数料を引く前の金額です。</p>
+        </details>
         <p class="hint buy-note">本則課税の試算では、食材や経費にかかった消費税を全額差し引けるとしています。免税事業者などインボイスの無い仕入れは一部しか差し引けないため、実際の納税は試算より多くなります。</p>
         <details class="fold adv" id="foldKubun">
           <summary><span class="ft">簡易課税の事業区分</span><span class="fv" id="fvKubun"></span></summary>
@@ -2004,6 +2028,8 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
       <ul>
         <li><b>店内飲食と持ち帰りで税率が違う</b>：店内で食べる場合とケータリングは10%のまま、持ち帰りと出前は1%です。差は9%に広がります。どちらかは、ご提供の時にお客様へ確かめて決めます。</li>
         <li><b>お酒は食料品に入らない</b>：お酒の販売と仕入れは10%のままです。「その他の売上」と「10%の仕入れ・経費」に入れてください。</li>
+        <li><b>出前アプリの手数料は10%の経費</b>：Uber Eats・出前館などに払う手数料には10%の消費税がかかります。本則課税なら差し引けますが、簡易課税では差し引く額が変わりません。出前の多いお店ほど、本則課税の方が少なくなることがあります。「出前アプリの手数料・配達料」に入れてください。</li>
+        <li><b>店が別に受け取る配達料は10%</b>：食べ物の代金とは別の配達の料金なので、食べ物が1%になっても10%のままです。</li>
         <li><b>インボイスに登録していると免税事業者になれない</b>：2年前の課税売上高が1,000万円以下でも、登録中は課税事業者です。</li>
         <li><b>簡易課税は5,000万円まで</b>：2年前の課税売上高が5,000万円を超えると、簡易課税は選べません。</li>
         <li><b>含めていない計算がある</b>：端数処理、75%ルール、8%のまま残る取引は、この試算に入っていません。インボイスの2割・3割特例は、個人で条件に当てはまるとチェックした時だけ比べます。対象になりそうな方は、税理士または税務署に確かめてください。</li>
@@ -2348,6 +2374,7 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
         <li><b>店内飲食と食料品の販売</b>：レジで税率ごとの集計（10%と8%）が出せる場合は、その数字をそのまま使えます。8%の売上が、1%になる食料品の販売です。</li>
         <li><b>食材・食品の仕入れ</b>：仕入れのうち、8%で仕入れている食材と食品です。お酒の仕入れは10%の方に入れます。</li>
         <li><b>10%の仕入れ・経費</b>：店舗の家賃、水道光熱費、消耗品、備品・設備、外注費などです。給与、社会保険料、保険料、利息、土地の代金には消費税がかからないので入れません。</li>
+        <li><b>決済と出前アプリの手数料</b>：QR決済（PayPay など）の手数料と出前アプリの手数料は10%です。クレジットカードの決済手数料には、ふつう消費税がかからないので入れません。カードの明細や請求書に消費税の記載があるかで確かめてください。出前アプリの手数料は、専用の欄（出前アプリの手数料・配達料）に入れます。</li>
         <li><b>インボイスの無い仕入れ</b>：この試算は、仕入れと経費の消費税を全額差し引ける前提です。免税事業者などインボイスの無い相手からの仕入れは、今は経過措置で一部だけ差し引けます（2026年10月1日から2028年9月30日は7割、2028年10月1日から2030年9月30日は5割、2030年10月1日から2031年9月30日は3割。帳簿の記載などの要件があります）。そうした仕入れが多いお店は、実際の納税が試算より多くなります。</li>
         <li><b>2年前の課税売上高</b>：個人なら2年前の1〜12月の売上（税抜）です。免税事業者と簡易課税を選べるかの判定に使います。</li>
       </ul>
@@ -2553,15 +2580,15 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
   var $ = function (id) { return document.getElementById(id); };
   var STORE_KEY = 'shohizei-check:v1';
   var LABEL = { general: '本則課税', simple: '簡易課税', exempt: '免税事業者', tokurei: '2割・3割特例' };
-  var MONEY = ['baseSales', 'eatIn', 'foodSales', 'otherSales', 'foodBuy', 'otherBuy'];
-  var FLOWS = ['eatIn', 'foodSales', 'otherSales', 'foodBuy', 'otherBuy']; // 1か月で入れられる金額
+  var MONEY = ['baseSales', 'eatIn', 'foodSales', 'otherSales', 'foodBuy', 'otherBuy', 'appFee', 'deliveryFee'];
+  var FLOWS = ['eatIn', 'foodSales', 'otherSales', 'foodBuy', 'otherBuy', 'appFee', 'deliveryFee']; // 1か月で入れられる金額
   var CHECKS = ['invoice', 'specifiedOver', 'tokurei'];
   var FIELDS = MONEY.concat(['kind', 'current', 'who', 'endMonth', 'per', 'tax', 'foodKubun', 'eatInKubun', 'otherKubun', 'foodPass']).concat(CHECKS);
   // 税込で入れた時に割る数（食料品は今の8%で割る）
-  var TAXR = { eatIn: 1.10, foodSales: 1.08, otherSales: 1.10, foodBuy: 1.08, otherBuy: 1.10 };
+  var TAXR = { eatIn: 1.10, foodSales: 1.08, otherSales: 1.10, foodBuy: 1.08, otherBuy: 1.10, appFee: 1.10, deliveryFee: 1.10 };
   var EXAMPLE = {
     kind: 'restaurant', current: 'general', who: 'individual', endMonth: '3', per: 'year', tax: 'excl',
-    baseSales: 38000000, eatIn: 36000000, foodSales: 4000000, otherSales: 0, foodBuy: 12000000, otherBuy: 9000000,
+    baseSales: 38000000, eatIn: 36000000, foodSales: 4000000, otherSales: 0, foodBuy: 12000000, otherBuy: 9000000, appFee: 0, deliveryFee: 0,
     foodKubun: '3', eatInKubun: '4', otherKubun: '4', foodPass: '1'
   };
 
@@ -2679,6 +2706,8 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
   function foldSummaries(vals) {
     $('fvWho').textContent = state.who === 'corporate' ? '法人・' + $('endMonth').value + '月決算' : '個人（1月〜12月）';
     $('fvOther').textContent = vals.otherSales > 0 ? man(vals.otherSales) + '/年' : 'なし';
+    $('fvFee').textContent = vals.appFee > 0 || vals.deliveryFee > 0
+      ? [vals.appFee > 0 ? '手数料 ' + man(vals.appFee) + '/年' : '', vals.deliveryFee > 0 ? '配達料 ' + man(vals.deliveryFee) + '/年' : ''].filter(Boolean).join('・') : 'なし';
     $('fvKubun').textContent = ['foodKubun', 'eatInKubun', 'otherKubun'].map(function (id) { return '第' + $(id).value + '種'; }).join('・');
     assumeText(vals);
   }
@@ -2811,7 +2840,8 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
     var share = months / 12;
     var cargs = {
       eatIn: vals.eatIn, foodSales: vals.foodSales, otherSales: vals.otherSales,
-      foodBuy: vals.foodBuy, otherBuy: vals.otherBuy, baseSales: vals.baseSales, current: current,
+      foodBuy: vals.foodBuy, otherBuy: vals.otherBuy, appFee: vals.appFee, deliveryFee: vals.deliveryFee,
+      baseSales: vals.baseSales, current: current,
       foodKubun: Number(v.foodKubun), eatInKubun: Number(v.eatInKubun), otherKubun: Number(v.otherKubun),
       invoice: v.invoice === '1' || tokureiOn || usedTk, specifiedOver: v.specifiedOver === '1', share: share,
       tokurei: tokureiOn, foodPass: passVal(v.foodPass)
@@ -2911,10 +2941,10 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
     html += '<h3>売上の税（1%が丸1年の時）</h3><table>';
     html += row('店内飲食 ' + yen(vals.eatIn) + ' × 10%', yen(cut.salesTax.eatIn));
     html += row('食料品の販売 ' + yen(vals.foodSales) + ' × 1%', yen(cut.salesTax.food));
-    html += row('その他 ' + yen(vals.otherSales) + ' × 10%', yen(cut.salesTax.other));
+    html += row('その他 ' + yen(vals.otherSales) + (vals.deliveryFee > 0 ? '（配達料 ' + yen(vals.deliveryFee) + ' を含む）' : '') + ' × 10%', yen(cut.salesTax.other));
     html += row('売上の税 合計', yen(cut.salesTaxTotal), 'total') + '</table>';
     html += '<h3>本則課税</h3><table>';
-    html += row('仕入れの税（食材 × 1% ＋ 経費 × 10%）', yen(cut.buyTax));
+    html += row('仕入れの税（食材 × 1% ＋ 経費 × 10%' + (vals.appFee > 0 ? ' ＋ 出前アプリの手数料 × 10%' : '') + '）', yen(cut.buyTax));
     html += row('納税額', cut.general < 0 ? '還付 ' + yen(-cut.general) : yen(cut.general), 'total') + '</table>';
     html += '<h3>簡易課税</h3><table>';
     html += row('控除できる税（食料品の税と同額＋みなし仕入率）', yen(cut.deduct));
@@ -2966,7 +2996,9 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
   var saved = null;
   try { saved = JSON.parse(localStorage.getItem(STORE_KEY) || 'null'); } catch (e) {}
   // 前の版は開くたびに計算例を保存していた。計算例のままの保存は読まず、空で始める
-  if (saved && MONEY.every(function (k) { return String(saved[k]) === String(EXAMPLE[k]); })) saved = null;
+  // 手数料と配達料の欄より前の保存には、その2つが無い。無い欄は計算例と同じとみなす
+  function isExample(o) { return MONEY.every(function (k) { return o[k] === undefined && EXAMPLE[k] === 0 ? true : String(o[k]) === String(EXAMPLE[k]); }); }
+  if (saved && isExample(saved)) saved = null;
   var params = new URLSearchParams(location.search);
   var fromUrl = null;
   if (FIELDS.some(function (f) { return params.has(f); })) {
@@ -2989,7 +3021,7 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
       $('sharedPassNote').hidden = false;
     }
   }
-  var EMPTY = Object.assign({}, EXAMPLE, { tax: 'incl', baseSales: '', eatIn: '', foodSales: '', otherSales: '', foodBuy: '', otherBuy: '' });
+  var EMPTY = Object.assign({}, EXAMPLE, { tax: 'incl', baseSales: '', eatIn: '', foodSales: '', otherSales: '', foodBuy: '', otherBuy: '', appFee: '', deliveryFee: '' });
   writeForm(fromUrl || saved || EMPTY);
   $('exampleNote').hidden = true;
   if (fromUrl) { holdSave = true; $('sharedNote').hidden = false; $('btnBackMine2').hidden = !saved; }
@@ -2997,7 +3029,7 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
   function ownSaved() {
     var o = null;
     try { o = JSON.parse(localStorage.getItem(STORE_KEY) || 'null'); } catch (e) {}
-    if (o && MONEY.every(function (k) { return String(o[k]) === String(EXAMPLE[k]); })) o = null;
+    if (o && isExample(o)) o = null;
     return o;
   }
   function backToMine() {
@@ -3162,6 +3194,7 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
       out[id] = flowVal(id, x);
     });
     if (bad || FLOWS.every(function (id) { return !(out[id] > 0); })) return null;
+    out = S.mergeFees(out); // 見通しと有料の画面には、手数料は10%の経費に、配達料はその他の売上に足して渡す
     out.current = v.current; out.who = state.who; out.endMonth = state.who === 'corporate' ? Number(v.endMonth) : 12;
     ['foodKubun', 'eatInKubun', 'otherKubun'].forEach(function (k) { out[k] = Number(v[k]); });
     out.specifiedOver = v.specifiedOver === '1';
