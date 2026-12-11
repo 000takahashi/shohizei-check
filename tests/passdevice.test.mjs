@@ -8,7 +8,7 @@ import { cleanDevice, addDevice, MAX_DEVICES, MAX_RECOVER_FAILS } from '../funct
 const Shop = createRequire(import.meta.url)('../site/shopinfo.js');
 
 const env = { STRIPE_SECRET_KEY: 'sk_test_x', PASS_SIGNING_SECRET: 'test-secret-for-pass-signing' };
-const now = 1_800_000_000_000;
+const now = 1_810_000_000_000;
 const SID = 'cs_test_' + 'a'.repeat(30);
 const D30 = Shop.PLANS[Shop.PLANS.length - 1];
 const DEV = (n) => 'device' + String(n).padStart(6, '0');

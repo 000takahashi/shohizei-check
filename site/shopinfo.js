@@ -14,7 +14,11 @@
   ];
   // 無料開放の期間。この日（日本時間）の終わりまで、有料の機能をパスなしで使える。その間はパスを売らない。
   // 期間を決めるのは運営者だけ。空（''）にすると、無料開放なし。2026-11-23 運営者が「12月31日まで無料、2027年1月1日から課金」と決めた（3つのチェッカーで同じ）
-  var FREE_UNTIL = '2026-12-31';
+  // 2026-12-11 運営者が「案A」を選択：有料の開始を先に延ばし、2027年3月31日まで無料。4月からどうするかは、3月に改めて決める。
+  var FREE_UNTIL = '2027-03-31';
+  // パスを買える日を画面に出すか。2026-12-11 の時点では未定なので false（「決まり次第お知らせします」と出す）。
+  // 運営者が販売開始を決めたら true にする（FREE_UNTIL の次の日を「◯からご購入いただけます」と出す）。
+  var SALE_DATE_SHOWN = false;
   // すべての機能を無料にする（2026-11-29 運営者の決定。3つのチェッカーで同じ）。true の間は、パスを売らず、
   // 有料だった機能も上限なしで誰でも使える。パスの仕組み（支払い・受け取り・控え）のコードは消していない。
   // 売り出しに戻す時は false にする（FREE_UNTIL の期間の扱いに戻る）。決めるのは運営者だけ。
@@ -29,8 +33,8 @@
     return today <= FREE_UNTIL;
   }
   function freeText() { var m = /^(\d+)-(\d+)-(\d+)$/.exec(FREE_UNTIL); return m ? Number(m[2]) + '月' + Number(m[3]) + '日' : ''; }
-  // 無料の期間が終わった次の日（パスを買えるようになる日）。年もつけて「2027年1月1日」の形にする
-  function paidStartText() { var m = /^(\d+)-(\d+)-(\d+)$/.exec(FREE_UNTIL); if (!m) return ''; var d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3] + 1)); return d.getUTCFullYear() + '年' + (d.getUTCMonth() + 1) + '月' + d.getUTCDate() + '日'; }
+  // 無料の期間が終わった次の日（パスを買えるようになる日）。年もつけて「2027年4月1日」の形にする。SALE_DATE_SHOWN が false の間は空
+  function paidStartText() { if (!SALE_DATE_SHOWN) return ''; var m = /^(\d+)-(\d+)-(\d+)$/.exec(FREE_UNTIL); if (!m) return ''; var d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3] + 1)); return d.getUTCFullYear() + '年' + (d.getUTCMonth() + 1) + '月' + d.getUTCDate() + '日'; }
   function planById(id) { for (var i = 0; i < PLANS.length; i++) if (PLANS[i].id === id) return PLANS[i]; return null; }
   // 短いパスから長いパスへの切り替え。払うのは差額だけ。期限は、最初のお支払いから数えた長いパスの日数になる
   function upgradeFrom(fromId) {

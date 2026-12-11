@@ -1448,14 +1448,26 @@ footer p { margin: 0 0 6px; max-width: 110ch; }
 .ps-col h4 { margin: 0 0 6px; font-size: .95rem; }
 .ps-col ul { margin: 0; padding-left: 1.2em; line-height: 1.75; font-size: .92rem; }
 .ps-col .ps-features { margin: 0; }
-.ps-price-rows { display: grid; gap: 8px; margin: 0 0 8px; }
-.ps-pr { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 16px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--paper); }
-.ps-pr-l, .ps-pr-r { display: flex; flex-direction: column; gap: 2px; }
-.ps-pr-r { text-align: right; flex: none; }
-.ps-pr-l b { font-size: 1rem; }
-.ps-pr-l span, .ps-pr-r span { font-size: .84rem; color: var(--ink-secondary); }
-.ps-pr-r b { font-family: var(--font-num); font-size: 1.25rem; font-weight: 600; color: var(--accent); }
+.ps-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 14px 0 10px; }
+.ps-card { position: relative; display: flex; flex-direction: column; gap: 6px; padding: 22px 20px 18px; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--paper); box-shadow: var(--shadow-card); }
+.ps-card.is-best { border: 2px solid var(--accent); box-shadow: var(--shadow-float); }
+.ps-card-badge { position: absolute; top: -12px; left: 18px; padding: 2px 10px; border-radius: 999px; background: var(--accent); color: #fff; font-size: .8rem; font-weight: 700; }
+.ps-card-days { font-size: 1.05rem; font-weight: 700; }
+.ps-card-yen { font-family: var(--font-num); font-size: 2.2rem; font-weight: 700; color: var(--ink); line-height: 1.1; }
+.ps-card-yen small { margin-left: 4px; font-size: .95rem; font-weight: 600; color: var(--ink-secondary); }
+.ps-card-per { font-size: .88rem; color: var(--ink-secondary); }
+.ps-card-fit { margin: 2px 0 8px; font-size: .92rem; }
+.ps-card-btn { margin-top: auto; min-height: 48px; border: 1px solid var(--accent); border-radius: var(--radius-sm); background: var(--paper); color: var(--accent); font: inherit; font-weight: 700; cursor: pointer; }
+.ps-card.is-best .ps-card-btn { background: var(--accent); color: #fff; }
+.ps-card .ps-card-btn[disabled] { border-color: var(--line-strong); background: var(--paper-subtle); color: var(--muted); cursor: default; }
+@media (max-width: 640px) { .ps-cards { grid-template-columns: 1fr; gap: 18px; } }
+#psBuy { scroll-margin-top: 84px; }
+:root[data-theme="dark"] .ps-card-badge, :root[data-theme="dark"] .ps-card.is-best .ps-card-btn:not([disabled]) { color: var(--bg); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .ps-card-badge, :root:not([data-theme="light"]) .ps-card.is-best .ps-card-btn:not([disabled]) { color: var(--bg); } }
 .ps-price-note { margin: 0 0 16px; font-size: .88rem; color: var(--ink-secondary); }
+.ps-sample { margin: 18px 0 20px; }
+.ps-sample img { display: block; width: 100%; height: auto; border: 1px solid var(--line-strong); border-radius: var(--radius); }
+.ps-sample figcaption { margin-top: 8px; font-size: .88rem; color: var(--ink-secondary); }
 .ps-rec-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 10px; margin: 0 0 12px; }
 .ps-rec-grid label { display: flex; flex-direction: column; gap: 4px; font-size: .9rem; font-weight: 700; color: var(--ink-secondary); }
 .ps-rec-grid input { min-height: 44px; padding: 8px 10px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--field, var(--paper)); color: var(--ink); font: inherit; font-weight: 400; }
@@ -1644,12 +1656,12 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
   if (!free && (!S.hasOperator() || hasPass)) return;
   function el(tag, text, cls) { var e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; }
   var price = S.PLANS.map(function (p) { return p.days + '日間 ' + p.yen.toLocaleString('ja-JP') + '円'; }).join('・'), next = '';
-  if (free) { var d = new Date(Date.parse(S.FREE_UNTIL + 'T00:00:00Z') + 86400000); next = (d.getUTCMonth() + 1) + '月' + d.getUTCDate() + '日'; }
+  if (free) next = S.paidStartText();
   box.appendChild(el('p', free ? S.freeText() + 'まで、有料の機能も無料でお使いいただけます。ご登録もお支払いも不要です。' : '有料パスで、次の機能をお使いいただけます。', 'fn-lead'));
   var acts = el('div', '', 'fn-acts');
   items.forEach(function (it) { var a = el('a', it[0], 'fn-btn'); a.href = it[1]; acts.appendChild(a); });
   box.appendChild(acts);
-  var note = el('p', (free ? next + 'からは、' : '') + '有料パス（' + price + '、税込・自動更新なし）でご利用いただけます。', 'fn-note');
+  var note = el('p', free && !next ? '無料の期間のあとは、有料パス（' + price + '、税込・自動更新なし）でのご利用を予定しています。始める日は、決まり次第お知らせします。' : (free ? next + 'からは、' : '') + '有料パス（' + price + '、税込・自動更新なし）でご利用いただけます。', 'fn-note');
   var more = el('a', '有料パスのご案内'); more.href = '#pass';
   note.appendChild(document.createTextNode(' ')); note.appendChild(more);
   box.appendChild(note); box.hidden = false;
@@ -2177,14 +2189,15 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
   <section class="view doc" id="v-pass" data-view="pass" hidden>
     <div class="page-head"><div class="page-head-text"><p class="kicker">有料パス</p><h2 class="page-title">届出の前に、2年間を通してお確かめください</h2><p class="lead">無料の試算に加えて、<span class="nw">届出と値付けをお決めいただくための機能をご利用いただけます。</span><span class="nw">会員登録は不要です。</span></p></div></div>
     <section class="doc-card">
+      <h3>値段</h3>
+      <div class="ps-cards" id="psPriceRows"></div>
+      <p class="ps-price-note" id="psPrice"></p>
       <h3>無料でできることと、パスで増えること</h3>
       <div class="ps-compare">
         <div class="ps-col"><h4>無料のまま使えること</h4><ul id="psFree"></ul></div>
         <div class="ps-col ps-col-paid"><h4>パスで増えること</h4><ul class="ps-features" id="psFeatures"></ul></div>
       </div>
-      <h3>値段</h3>
-      <div class="ps-price-rows" id="psPriceRows"></div>
-      <p class="ps-price-note" id="psPrice"></p>
+      <figure class="ps-sample"><img src="/pass-sample.webp" width="1200" height="782" loading="lazy" decoding="async" alt="パスで出せる結果の画面の例。見本の飲食店の数字で計算した表とまとめの文です。"><figcaption>パスで出せる「2年間の通しの見通し」の画面の例です。見本の飲食店の数字で計算しています。結果は入れる数字によって変わります。</figcaption></figure>
       <div class="ps-have" id="psHave" hidden><p id="psHaveText"></p><div class="bk-actions"><a class="bk-btn primary" href="#plan" data-view="plan">2年間の通しの見通しを出す</a><a class="bk-btn" href="#price" data-view="price">持ち帰りの値付けをする</a></div>
         <div class="ps-up" id="psUp" hidden><p id="psUpText"></p><dl class="ps-terms" id="psUpTerms"></dl><div class="bk-actions"><button type="button" class="bk-btn" id="psUpGo">30日間に切り替える</button></div></div>
       </div>
@@ -2503,6 +2516,7 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
       <p>国税庁のパンフレット「飲食料品に係る2年間の消費税率引下げについて」（令和8年9月）をもとに作成しています。法案の成立や内容の変更がありましたら、速やかに計算を修正します。</p>
       <p>有料の機能（2年間の通しの見通し・持ち帰りの値付け）は、サーバーで計算します。入力の数字と結果は保存しません。お支払いは Stripe の画面で行っていただき、カード番号が当サイトに届くことはありません。パスは、お名前やメールアドレスを含まない有効期限つきの証票で、お使いの端末のブラウザにのみ保存されます。</p>
       <ul class="history">
+        <li>2026年12月11日：2027年3月31日まで、すべての機能を無料でお使いいただけます。</li>
         <li>2026年12月5日：2027年1月1日から、一部の機能を有料パス（7日間300円、30日間980円、税込）にする予定です。基本の計算は無料です。</li>
         <li>2026年11月29日：2026年12月31日まで、すべての機能を無料にしました。</li>
         <li>2026年11月23日：有料の機能（2年間の通しの見通し・持ち帰りの値付け）を無料でお使いいただける期間を、12月31日まで延長しました。有料パス（7日間300円・30日間980円）が必要となるのは、2027年1月1日からです。</li>
