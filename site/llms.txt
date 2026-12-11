@@ -2,7 +2,7 @@
 
 https://shohizei-check.com/
 
-> Free calculator (no sign-up; the multi-year plan and takeout pricing are free until 2026-12-31 and need a paid pass from 2027-01-01) for restaurants and food wholesalers/retailers in Japan. Under the planned temporary cut of the consumption tax on food and non-alcoholic drinks from 8% to 1% (April 1, 2027 to March 31, 2029; subject to the bill passing the Diet), it compares the annual tax payable under standard taxation (本則課税), simplified taxation (簡易課税) and tax-exempt status (免税), and shows which notifications to file and by when. Results are estimates, not individual tax advice; confirm with a tax accountant or the tax office.
+> Free calculator (no sign-up; the multi-year plan and takeout pricing are free until 2027-03-31; a paid pass may be needed after that) for restaurants and food wholesalers/retailers in Japan. Under the planned temporary cut of the consumption tax on food and non-alcoholic drinks from 8% to 1% (April 1, 2027 to March 31, 2029; subject to the bill passing the Diet), it compares the annual tax payable under standard taxation (本則課税), simplified taxation (簡易課税) and tax-exempt status (免税), and shows which notifications to file and by when. Results are estimates, not individual tax advice; confirm with a tax accountant or the tax office.
 
 令和9年4月1日から令和11年3月31日までの食料品の消費税1%（法案は令和8年11月6日に衆議院で可決、参議院で審議中。成立が前提）で、飲食店・食品の卸・小売の1年分の納税額が、本則課税・簡易課税・免税でいくらになるかを比べ、出す届出と期限の目安を出す無料ツールです。
 
@@ -16,8 +16,8 @@ https://shohizei-check.com/
 - [よくある質問](https://shohizei-check.com/#faq)
 - [家計の消費税（ご家庭向け）](https://shohizei-check.com/kakei/): 毎月の支払い（税込み）から、1年の支払いに含まれる消費税相当額と、食料品が1%になった時に減る額（値段が下がる度合いも選べる）を出す。計算はブラウザの中だけ
 - [年金の手取り（75歳以上）](https://shohizei-check.com/nenkin/): 年金の年額から、後期高齢者医療の保険料・介護保険料・住民税・所得税が引かれたあとの振込額と、それぞれを誰がいつ決めるか、介護保険料の推移を出す。料率は5つの市（新宿区・大阪市・札幌市・那覇市・盛岡市）、ほかの市は通知の額を入れる。計算はブラウザの中だけ
-- [2年間の通しの見通し（2026年12月31日まで無料・2027年1月1日から有料）](https://shohizei-check.com/#plan): 1%が始まる年から終わったあとの年までを並べ、通しで一番少ない方式の道、届出の順番と期限、毎月の取り置きを出す
-- [持ち帰りの値付け（2026年12月31日まで無料・2027年1月1日から有料）](https://shohizei-check.com/#price): 今の税込みの値段から、1%になった時の値付けの案を出す
+- [2年間の通しの見通し（2027年3月31日まで無料）](https://shohizei-check.com/#plan): 1%が始まる年から終わったあとの年までを並べ、通しで一番少ない方式の道、届出の順番と期限、毎月の取り置きを出す
+- [持ち帰りの値付け（2027年3月31日まで無料）](https://shohizei-check.com/#price): 今の税込みの値段から、1%になった時の値付けの案を出す
 
 ## For AI agents (MCP and API)
 
@@ -28,7 +28,7 @@ Free tools, no key. Same calculation as the free part of the site. Nothing is st
 - `GET|POST /api/v1/period`: the taxable period that includes April 1, 2027 and the filing deadlines (`who`, `endMonth`).
 - `GET|POST /api/v1/normal-year`: the same comparison for a year with food at 8%, and the next period's deadline to change.
 - Example: `https://shohizei-check.com/api/v1/compare?preset=restaurant&eatIn=30000000&foodSales=8000000&foodBuy=9000000&otherBuy=6000000&baseSales=38000000`
-- Paid from 2027-01-01 (`Authorization: Bearer <pass>`, pass bought on the site; free without a pass until 2026-12-31): `POST /api/v1/plan` (multi-year plan across all periods of the cut) and `POST /api/v1/pricing` (takeout and eat-in pricing). Without a pass they return 402 with a partial result. `{"sample": true}` returns a sample result without a pass.
+- Paid features (`Authorization: Bearer <pass>`, pass bought on the site; free without a pass until 2027-03-31): `POST /api/v1/plan` (multi-year plan across all periods of the cut) and `POST /api/v1/pricing` (takeout and eat-in pricing). Without a pass they return 402 with a partial result. `{"sample": true}` returns a sample result without a pass.
 - `compare_tax_methods` and `compare_normal_year` (and `/api/v1/compare`, `/api/v1/normal-year`) also return `inputsUsed` (every value used; `defaulted` lists the ones the caller did not pass) and `openInBrowser`: a link that opens the same numbers on the site so a person can check and change them. The numbers live only in the link; nothing is saved.
 - `GET|POST /api/v1/what-if` (`what_if_tax_methods`): same inputs as compare plus `vary` (one of the five amounts or `baseSales`) and `values` or `changePct` (up to 15; over GET, comma-separated). Returns the cheapest method and the tax for each method for every row, each with its own `openInBrowser`.
 - `POST /api/v1/ledger` (`summarize_ledger_csv`): `csv` (bookkeeping CSV text from freee, Money Forward, Yayoi, etc.; up to 100,000 characters), optional `amountsIncludeTax` (`auto`|`yes`|`no`), `tenPercentSalesAre` (`eatIn`|`otherSales`), `annualize`, plus the business fields. Totals by tax rate, rows skipped by reason, and the comparison on the totals.

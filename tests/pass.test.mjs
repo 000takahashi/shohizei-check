@@ -10,7 +10,7 @@ const env = { STRIPE_SECRET_KEY: 'sk_test_x', PASS_SIGNING_SECRET: 'test-secret-
 const operator = { name: '', tradeName: 'テスト屋', contact: 'shop@example.com' };
 const post = (path, body) => new Request('https://shohizei-check.com' + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
 const SID = 'cs_test_' + 'a'.repeat(30);
-const now = 1_800_000_000_000;
+const now = 1_810_000_000_000;
 const D30 = Shop.PLANS[Shop.PLANS.length - 1]; // いちばん長いパス
 const paid = (over = {}, plan = D30) => ({ payment_status: 'paid', currency: 'jpy', amount_total: plan.yen, created: now / 1000 - 60, metadata: { product: Shop.PRODUCT, plan: plan.id }, ...over });
 const stripe = (body, status = 200) => async () => new Response(JSON.stringify(body), { status });
@@ -170,11 +170,11 @@ test('★無料開放の間は、パスを売らない（無料の物を売ら�
   const free = Date.parse('2026-11-20T03:00:00Z');
   const st = await (await onStatus({ request: new Request('https://shohizei-check.com/api/v1/pass/status'), env }, { operator, now: free })).json();
   assert.equal(st.onSale, false);
-  assert.equal(st.freeUntil, '2026-12-31');
+  assert.equal(st.freeUntil, '2027-03-31');
   const buy = await onCheckout({ request: post('/api/v1/pass/checkout', { plan: D30.id }), env }, { operator, now: free, fetch: stripe({ url: 'https://checkout.stripe.com/c/pay/x' }) });
   assert.equal(buy.status, 503);
   assert.equal((await buy.json()).error, 'free_period');
-  const after = Date.parse('2026-12-31T15:00:00Z');
+  const after = Date.parse('2027-03-31T15:00:00Z');
   assert.equal((await onCheckout({ request: post('/api/v1/pass/checkout', { plan: D30.id }), env }, { operator, now: after, fetch: stripe({ url: 'https://checkout.stripe.com/c/pay/x' }) })).status, 200);
 });
 
@@ -213,4 +213,37 @@ test('★支払いのあと: 受け取れるまで支払いの番号を残し、
   const a = await (await onClaim({ request: post('/api/v1/pass/claim', { session_id: SID }), env }, { fetch: stripe(paid()), now })).json();
   const b = await (await onClaim({ request: post('/api/v1/pass/claim', { session_id: SID }), env }, { fetch: stripe(paid()), now: now + 3600000 })).json();
   assert.equal(a.expiresAt, b.expiresAt);
+});
+
+// 2026-12-11 値段の見せ方：値段のカードを有料パスの頁のいちばん上に置き、カードのボタンは支払いの直前の決まりへ移るだけ
+test('有料パスの頁：値段のカードが「無料でできること」より上にあり、カードから直接お支払いに進まない', async () => {
+  const { readFileSync } = await import('node:fs');
+  const html = readFileSync(new URL('../site/index.html', import.meta.url), 'utf8');
+  const ui = readFileSync(new URL('../site/passui.js', import.meta.url), 'utf8');
+  const v = html.slice(html.indexOf('id="v-pass"'));
+  assert.ok(v.indexOf('id="psPriceRows"') > 0 && v.indexOf('id="psPriceRows"') < v.indexOf('無料でできることと、パスで増えること'));
+  assert.match(ui, /1日あたりがいちばん安い/);
+  // カードのボタンは checkout を呼ばない（決まりを見せる psBuy へ移るだけ）
+  const cards = ui.slice(ui.indexOf('// 値段のカード'), ui.indexOf("$('psPriceRows').appendChild(card)"));
+  assert.doesNotMatch(cards.replace(/\/\/[^\n]*/g, ''), /おすすめ/);
+  assert.doesNotMatch(cards, /pass\/checkout/);
+  assert.match(cards, /scrollIntoView/);
+});
+
+test('有料パスの頁：パスで出せる結果の画像があり、見本の数字だと書いてある', async () => {
+  const { readFileSync, statSync } = await import('node:fs');
+  const html = readFileSync(new URL('../site/index.html', import.meta.url), 'utf8');
+  const v = html.slice(html.indexOf('id="v-pass"'), html.indexOf('id="psBuy"'));
+  assert.match(v, /<figure class="ps-sample"><img src="\/pass-sample\.webp"[^>]*alt="[^"]+"/);
+  assert.match(v, /<figcaption>[^<]*見本[^<]*<\/figcaption>/);
+  assert.ok(statSync(new URL('../site/pass-sample.webp', import.meta.url)).size < 150000);
+});
+
+test('★販売の開始日は決まるまで画面に出さない（2026-12-11 案A。4月から売ると約束しない）', async () => {
+  const S = Shop;
+  assert.equal(S.FREE_UNTIL, '2027-03-31');
+  assert.equal(S.paidStartText(), '');
+  const { readFileSync } = await import('node:fs');
+  const ui = readFileSync(new URL('../site/passui.js', import.meta.url), 'utf8');
+  assert.match(ui, /パスの販売を始める日は、決まり次第、このページでお知らせします。/);
 });

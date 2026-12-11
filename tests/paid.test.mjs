@@ -249,7 +249,7 @@ test('値付けの入力: 数の上限・名前の掃除・空', () => {
 
 // ---- 窓口 ----
 const SECRET = 'test-secret-for-pass-signing';
-const NOW = Date.parse('2027-01-01T03:00:00Z'); // 無料開放（12月31日まで）が終わったあと
+const NOW = Date.parse('2027-04-01T03:00:00Z'); // 無料開放（3月31日まで）が終わったあと
 const req = (path, body, token) => new Request('https://shohizei-check.com' + path, {
   method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) }, body: JSON.stringify(body),
 });
@@ -280,8 +280,8 @@ test('本物のパスなら結果が出る。期限切れ・にせ物は 402', a
   const res = await onPlan({ request: req('/api/v1/plan', SAMPLE, good), env }, { now: NOW });
   assert.equal(res.status, 200);
   const out = await res.json();
-  assert.equal(out.result.saving, 2392000); // 1月1日の時点。簡易課税の届出（12月31日まで）が過ぎた後の道で計算する
-  assert.equal(out.result.today, '2027-01-01');
+  assert.equal(out.result.saving, 2392000); // 4月1日の時点（1月1日の時点と同じ額）。簡易課税の届出（12月31日まで）が過ぎた後の道で計算する
+  assert.equal(out.result.today, '2027-04-01');
   assert.equal((await onPricing({ request: req('/api/v1/pricing', PRICE_SAMPLE, good), env }, { now: NOW })).status, 200);
   const old = await signPass(SECRET, NOW / 1000 - 10, 'abc');
   assert.equal((await onPlan({ request: req('/api/v1/plan', SAMPLE, old), env }, { now: NOW })).status, 402);
@@ -294,7 +294,7 @@ test('見本は誰でも見られる。ただし見本の数字でしか計算�
   assert.equal(res.status, 200);
   const out = await res.json();
   assert.equal(out.sample, true);
-  assert.equal(out.result.saving, 2392000); // 1月1日の時点。簡易課税の届出（12月31日まで）が過ぎた後の道で計算する
+  assert.equal(out.result.saving, 2392000); // 4月1日の時点（1月1日の時点と同じ額）。簡易課税の届出（12月31日まで）が過ぎた後の道で計算する
   assert.equal((await onPricing({ request: req('/api/v1/pricing', { sample: true }), env: {} })).status, 200);
 });
 
@@ -310,9 +310,9 @@ test('窓口の守り: POST だけ・大きすぎる本文・空・JSONでない
 test('★無料開放: 12月31日（日本時間）の終わりまでは、パスなしで結果が出る。1月1日からは 402', async () => {
   const Shop = createRequire(import.meta.url)('../site/shopinfo.js');
   const env = { PASS_SIGNING_SECRET: SECRET };
-  assert.equal(Shop.FREE_UNTIL, '2026-12-31'); // 運営者が決めた期間。勝手に延ばさない
-  const last = Date.parse('2026-12-31T14:59:00Z'); // 日本時間 12月31日 23:59
-  const next = Date.parse('2026-12-31T15:00:00Z'); // 日本時間 2027年1月1日 0:00
+  assert.equal(Shop.FREE_UNTIL, '2027-03-31'); // 運営者が決めた期間（2026-12-11 案A）。勝手に延ばさない
+  const last = Date.parse('2027-03-31T14:59:00Z'); // 日本時間 3月31日 23:59
+  const next = Date.parse('2027-03-31T15:00:00Z'); // 日本時間 2027年4月1日 0:00
   assert.equal((await onPlan({ request: req('/api/v1/plan', SAMPLE), env }, { now: last })).status, 200);
   assert.equal((await onPricing({ request: req('/api/v1/pricing', PRICE_SAMPLE), env }, { now: last })).status, 200);
   assert.equal((await onPlan({ request: req('/api/v1/plan', SAMPLE), env }, { now: next })).status, 402);
