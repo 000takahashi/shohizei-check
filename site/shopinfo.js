@@ -29,10 +29,16 @@
   function freeOpen(nowMs) {
     if (ALL_FREE) return true;
     if (!FREE_UNTIL) return false;
-    var today = new Date((nowMs || Date.now()) + 9 * 3600 * 1000).toISOString().slice(0, 10);
-    return today <= FREE_UNTIL;
+    // 販売開始日をまだ知らせていない間（SALE_DATE_SHOWN=false）は、FREE_UNTIL を過ぎても無料のまま。
+    // 予告なしに有料へ切り替わらないため（2026-12-11 別の目の確かめ P2-2）。売り始める時は SALE_DATE_SHOWN を true にする。
+    if (!SALE_DATE_SHOWN) return true;
+    return jstToday(nowMs) <= FREE_UNTIL;
   }
-  function freeText() { var m = /^(\d+)-(\d+)-(\d+)$/.exec(FREE_UNTIL); return m ? Number(m[2]) + '月' + Number(m[3]) + '日' : ''; }
+  function jstToday(nowMs) { return new Date((nowMs || Date.now()) + 9 * 3600 * 1000).toISOString().slice(0, 10); }
+  // テスト用：販売開始日を知らせた後の動き（4月1日からの 402・販売）を確かめるために、一時的に切り替える
+  function _setSaleDateShown(v) { SALE_DATE_SHOWN = !!v; }
+  // 無料の期限。年もつけて「2027年3月31日」の形にする。期限を過ぎても販売開始日を知らせていない間は「お知らせする日」
+  function freeText(nowMs) { var m = /^(\d+)-(\d+)-(\d+)$/.exec(FREE_UNTIL); if (!m) return ''; if (!SALE_DATE_SHOWN && jstToday(nowMs) > FREE_UNTIL) return 'お知らせする日'; return Number(m[1]) + '年' + Number(m[2]) + '月' + Number(m[3]) + '日'; }
   // 無料の期間が終わった次の日（パスを買えるようになる日）。年もつけて「2027年4月1日」の形にする。SALE_DATE_SHOWN が false の間は空
   function paidStartText() { if (!SALE_DATE_SHOWN) return ''; var m = /^(\d+)-(\d+)-(\d+)$/.exec(FREE_UNTIL); if (!m) return ''; var d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3] + 1)); return d.getUTCFullYear() + '年' + (d.getUTCMonth() + 1) + '月' + d.getUTCDate() + '日'; }
   function planById(id) { for (var i = 0; i < PLANS.length; i++) if (PLANS[i].id === id) return PLANS[i]; return null; }
@@ -100,5 +106,5 @@
       ? '販売事業者の所在地と電話番号は、ご請求をいただければ、これらを記載したメールを遅滞なくお送りします。ご請求は、下記のメールアドレスまでお送りください。'
       : '販売事業者の氏名、所在地、電話番号は、ご請求をいただければ、これらを記載したメールを遅滞なくお送りします。ご請求は、下記のメールアドレスまでお送りください。';
   }
-  return { allFree: allFree, _setAllFree: _setAllFree, PRODUCT: PRODUCT, PLANS: PLANS, planById: planById, planText: planText, FREE_UNTIL: FREE_UNTIL, freeOpen: freeOpen, freeText: freeText, paidStartText: paidStartText, upgradeFrom: upgradeFrom, planOfToken: planOfToken, upgradeText: upgradeText, OPERATOR: OPERATOR, FEATURES: FEATURES, FREE_FEATURES: FREE_FEATURES, PLAN_FIT: PLAN_FIT, hasOperator: hasOperator, legalRows: legalRows, legalNote: legalNote };
+  return { allFree: allFree, _setAllFree: _setAllFree, _setSaleDateShown: _setSaleDateShown, PRODUCT: PRODUCT, PLANS: PLANS, planById: planById, planText: planText, FREE_UNTIL: FREE_UNTIL, freeOpen: freeOpen, freeText: freeText, paidStartText: paidStartText, upgradeFrom: upgradeFrom, planOfToken: planOfToken, upgradeText: upgradeText, OPERATOR: OPERATOR, FEATURES: FEATURES, FREE_FEATURES: FREE_FEATURES, PLAN_FIT: PLAN_FIT, hasOperator: hasOperator, legalRows: legalRows, legalNote: legalNote };
 });

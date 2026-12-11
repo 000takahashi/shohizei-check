@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { onStatus, onCheckout, onClaim, onCheck, checkoutForm, returnOrigin, onSale, CHECKOUT_TTL_MIN } from '../functions/api/pass.mjs';
 import { verifyPass } from '../functions/_lib/pass.mjs';
+// 販売開始日を知らせた後の動き（4月1日からの 402・販売）を試す。知らせる前は日付を過ぎても無料のまま（pass.test の★のテスト）
+createRequire(import.meta.url)('../site/shopinfo.js')._setSaleDateShown(true);
 const Shop = createRequire(import.meta.url)('../site/shopinfo.js');
 
 const env = { STRIPE_SECRET_KEY: 'sk_test_x', PASS_SIGNING_SECRET: 'test-secret-for-pass-signing' };
@@ -242,7 +244,17 @@ test('有料パスの頁：パスで出せる結果の画像があり、見本�
 test('★販売の開始日は決まるまで画面に出さない（2026-12-11 案A。4月から売ると約束しない）', async () => {
   const S = Shop;
   assert.equal(S.FREE_UNTIL, '2027-03-31');
-  assert.equal(S.paidStartText(), '');
+  S._setSaleDateShown(false); // 出荷時の値（このファイルの上で true にしている）
+  try {
+    assert.equal(S.paidStartText(), '');
+    // 4月1日を過ぎても、販売開始日を知らせていない間は無料のまま（予告なしに有料へ切り替わらない）
+    const after = Date.parse('2027-04-01T03:00:00Z');
+    assert.equal(S.freeOpen(after), true);
+    assert.equal(S.freeText(after), 'お知らせする日');
+    assert.equal(S.freeText(Date.parse('2027-03-31T03:00:00Z')), '2027年3月31日');
+  } finally { S._setSaleDateShown(true); }
+  const src = (await import('node:fs')).readFileSync(new URL('../site/shopinfo.js', import.meta.url), 'utf8');
+  assert.match(src, /var SALE_DATE_SHOWN = false;/);
   const { readFileSync } = await import('node:fs');
   const ui = readFileSync(new URL('../site/passui.js', import.meta.url), 'utf8');
   assert.match(ui, /パスの販売を始める日は、決まり次第、このページでお知らせします。/);
