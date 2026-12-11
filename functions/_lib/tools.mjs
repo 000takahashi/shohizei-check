@@ -34,7 +34,7 @@ const BUSINESS = {
   baseSales: money('Taxable sales in the base period (two years before), in yen. Needed to judge whether tax-exempt status (10 million yen or less) or simplified taxation (50 million yen or less) is allowed. If omitted, tax-exempt status is treated as not allowed.'),
   current: { type: 'string', enum: ['general', 'simple', 'exempt'], description: 'Current filing method: general (standard), simple (simplified) or exempt. Default general.' },
   preset: { type: 'string', enum: Object.keys(S.PRESETS), description: 'Business type used for default simplified-taxation types: ' + Object.entries(S.PRESETS).map(([k, v]) => `${k} (${v.label})`).join(', ') + '.' },
-  foodKubun: kubun('Type for food sales. Default from preset, else 2. Delivery of the same cooked dishes a restaurant serves in-store is 4; selling takeout food the shop makes is 3. One field cannot split a mix; use the larger share as an estimate.'),
+  foodKubun: kubun('Type for food sales. Default from preset, else 2. Delivery of the same cooked dishes a restaurant serves in-store is 4; selling takeout food the shop makes, or food made and sold only by delivery by a shop with no eating facilities, is 3. One field cannot split a mix; run both 3 and 4 and show the difference.'),
   eatInKubun: kubun('Type for eat-in sales. Default 4.'),
   otherKubun: kubun('Type for other sales. Default from preset, else 2.'),
   amountsIncludeTax: { type: 'boolean', description: 'true if the sales and purchase amounts include tax (food at 8%, others at 10%), as on the site\'s 税込 input. Default false (excluding tax).' },
