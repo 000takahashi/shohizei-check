@@ -388,3 +388,17 @@ test('画面から見通しと1年の比べへ渡す入力も、チェックや2
   const body = html.slice(i, html.indexOf('};', i));
   assert.match(body, /out\.invoice = v\.invoice === '1' \|\| out\.tokurei \|\| v\.current === 'tokurei';/);
 });
+
+test('見通しの窓口：出前アプリの手数料と配達料を落とさない（画面と同じ計算）', async () => {
+  const { cleanPlan, plan } = await import('../functions/_lib/plan.mjs');
+  const r = cleanPlan({ foodSales: 10000000, foodBuy: 3500000, appFee: 3500000, deliveryFee: 500000, deliveryKubun: 5, baseSales: 12000000, invoice: true, current: 'simple' });
+  assert.equal(r.input.appFee, 3500000);
+  assert.equal(r.input.deliveryFee, 500000);
+  assert.equal(r.input.deliveryKubun, 5);
+  assert.ok(!cleanPlan({ appFee: 100000 }).error);
+  // 手数料を入れると、本則の税が「10%の経費に入れた時」と同じだけ減る
+  const a = plan(r.input, '2026-12-11'), b = plan(cleanPlan({ foodSales: 10000000, foodBuy: 3500000, otherBuy: 3500000, otherSales: 500000, otherKubun: 5, baseSales: 12000000, invoice: true, current: 'simple' }).input, '2026-12-11');
+  assert.ok(a.periods.length > 0);
+  assert.equal(JSON.stringify(a.periods), JSON.stringify(b.periods));
+  assert.equal(JSON.stringify(a.stay), JSON.stringify(b.stay));
+});

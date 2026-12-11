@@ -27,14 +27,17 @@ const BUSINESS = {
   foodSales: money('Annual sales of food and non-alcoholic drinks (takeout, delivery, wholesale, retail), excluding tax, in yen (8% now, 1% during the cut).'),
   otherSales: money('Annual other sales at 10% (alcohol, goods), excluding tax, in yen.'),
   foodBuy: money('Annual purchases of food at the reduced rate, excluding tax, in yen.'),
-  otherBuy: money('Annual purchases and expenses at 10% (alcohol, supplies, rent, utilities, equipment), excluding tax, in yen.'),
+  otherBuy: money('Annual purchases and expenses at 10% (alcohol, supplies, rent, utilities, equipment), excluding tax, in yen. Include payment (card, QR) fees only when the statement or invoice shows 10% consumption tax on them; some card fees are not taxable. Do not include delivery app commissions (use appFee).'),
+  appFee: money('Annual commissions paid to food delivery apps (Uber Eats, Demae-can, Wolt, etc.), excluding tax, in yen. Taxed at 10%; deductible only under standard taxation. Do not also include them in otherBuy. The food sold through the apps goes in foodSales (before commissions).'),
+  deliveryFee: money('Annual delivery charges the shop itself collects separately from the food price, excluding tax, in yen. They stay at 10% (not food). Include the shop\'s own delivery fees even when the app collects them on the shop\'s behalf; exclude delivery fees that belong to the app or the courier.'),
+  deliveryKubun: kubun('Type for the shop\'s delivery fees. Decided per transaction; a restaurant delivering its own food is usually 4. Default 4.'),
   baseSales: money('Taxable sales in the base period (two years before), in yen. Needed to judge whether tax-exempt status (10 million yen or less) or simplified taxation (50 million yen or less) is allowed. If omitted, tax-exempt status is treated as not allowed.'),
   current: { type: 'string', enum: ['general', 'simple', 'exempt'], description: 'Current filing method: general (standard), simple (simplified) or exempt. Default general.' },
   preset: { type: 'string', enum: Object.keys(S.PRESETS), description: 'Business type used for default simplified-taxation types: ' + Object.entries(S.PRESETS).map(([k, v]) => `${k} (${v.label})`).join(', ') + '.' },
-  foodKubun: kubun('Type for food sales. Default from preset, else 2.'),
+  foodKubun: kubun('Type for food sales. Default from preset, else 2. Delivery of the same cooked dishes a restaurant serves in-store is 4; selling takeout food the shop makes, or food made and sold only by delivery by a shop with no eating facilities, is 3. One field cannot split a mix; run both 3 and 4 and show the difference.'),
   eatInKubun: kubun('Type for eat-in sales. Default 4.'),
   otherKubun: kubun('Type for other sales. Default from preset, else 2.'),
-  amountsIncludeTax: { type: 'boolean', description: 'true if the five sales and purchase amounts include tax (food at 8%, others at 10%), as on the site\'s 税込 input. Default false (excluding tax).' },
+  amountsIncludeTax: { type: 'boolean', description: 'true if the sales and purchase amounts include tax (food at 8%, others at 10%), as on the site\'s 税込 input. Default false (excluding tax).' },
   invoice: { type: 'boolean', description: 'Registered as a qualified invoice issuer (then tax-exempt status is not allowed). Default false.' },
   specifiedOver: { type: 'boolean', description: 'In the specified period (e.g. January-June of the previous year) both sales and salaries exceeded 10 million yen. Default false.' },
   usedTwentyPercentRuleLastPeriod: { type: 'boolean', description: 'compare_tax_methods only: the business actually used the 20% special rule (2割特例) in the taxable period just before the one that includes April 1, 2027 (individuals: 2026; corporations: the previous fiscal year). Using it requires invoice registration, so invoice is treated as true. It moves the deadline for switching to simplified taxation to the return deadline of the period that includes April 1, 2027 (individuals 2028-03-31; corporations two months after the period ends, moved to the next business day). These tools do not calculate the 30% rule for 2027. Default false. Set automatically when a screenLink has current=tokurei.' },
@@ -46,20 +49,22 @@ const BUSINESS = {
     description: 'A shohizei-check.com link with numbers in it (from openInBrowser, or a person\'s 「数字ごとURLで渡す」/「AIに渡す」 copy). Its numbers are used as the inputs; any field you also pass overrides the link. Use this when a person changed the numbers on the site and gives you the link back.',
   },
 };
-const FLOWS = ['eatIn', 'foodSales', 'otherSales', 'foodBuy', 'otherBuy'];
+const FLOWS = ['eatIn', 'foodSales', 'otherSales', 'foodBuy', 'otherBuy', 'appFee', 'deliveryFee'];
 
 // 税込みで入れた時に、税抜きへ戻す率（画面の TAXR と同じ。食料品は今の8%で入れる前提）
-const TAXR = { eatIn: 1.10, foodSales: 1.08, otherSales: 1.10, foodBuy: 1.08, otherBuy: 1.10 };
+const TAXR = { eatIn: 1.10, foodSales: 1.08, otherSales: 1.10, foodBuy: 1.08, otherBuy: 1.10, appFee: 1.10, deliveryFee: 1.10 };
 function toInput(a) {
   const pre = a.preset ? S.PRESETS[a.preset] : null;
   const f = (k) => (a.amountsIncludeTax ? Math.round((a[k] || 0) / TAXR[k]) : a[k] || 0);
   return {
     eatIn: f('eatIn'), foodSales: f('foodSales'), otherSales: f('otherSales'), foodBuy: f('foodBuy'), otherBuy: f('otherBuy'),
+    appFee: f('appFee'), deliveryFee: f('deliveryFee'),
     baseSales: a.baseSales === undefined ? undefined : a.baseSales,
     current: a.current || 'general',
     foodKubun: a.foodKubun || (pre ? pre.foodKubun : 2),
     eatInKubun: a.eatInKubun || 4,
     otherKubun: a.otherKubun || (pre ? pre.otherKubun : 2),
+    deliveryKubun: a.deliveryKubun || 4,
     // 2割特例を使ったなら、インボイスの登録を受けている（画面と同じ）
     invoice: !!a.invoice || !!a.usedTwentyPercentRuleLastPeriod || !!a.becameTaxableByInvoice, specifiedOver: !!a.specifiedOver,
     foodPass: a.foodPass === undefined ? 1 : Number(a.foodPass),
@@ -75,12 +80,13 @@ const method = (o) => ({ key: o.key, label: LABEL[o.key], labelEn: LABEL_EN[o.ke
 
 
 // 計算に使った条件の一覧（defaulted は、呼んだ側が渡さず、こちらが既定の値で埋めた項目）
-const DEFAULTS = { becameTaxableByInvoice: false, usedTwentyPercentRuleLastPeriod: false, foodPass: '1', current: 'general', who: 'individual', endMonth: 3, foodKubun: null, eatInKubun: 4, otherKubun: null, amountsIncludeTax: false, invoice: false, specifiedOver: false };
+const DEFAULTS = { becameTaxableByInvoice: false, usedTwentyPercentRuleLastPeriod: false, foodPass: '1', current: 'general', who: 'individual', endMonth: 3, foodKubun: null, eatInKubun: 4, otherKubun: null, deliveryKubun: 4, amountsIncludeTax: false, invoice: false, specifiedOver: false };
 function inputsUsed(a, p) {
   const used = {
     eatIn: a.eatIn || 0, foodSales: a.foodSales || 0, otherSales: a.otherSales || 0, foodBuy: a.foodBuy || 0, otherBuy: a.otherBuy || 0,
+    appFee: a.appFee || 0, deliveryFee: a.deliveryFee || 0,
     amountsIncludeTax: !!a.amountsIncludeTax, baseSales: a.baseSales === undefined ? null : a.baseSales,
-    current: p.current, preset: a.preset || null, foodKubun: p.foodKubun, eatInKubun: p.eatInKubun, otherKubun: p.otherKubun,
+    current: p.current, preset: a.preset || null, foodKubun: p.foodKubun, eatInKubun: p.eatInKubun, otherKubun: p.otherKubun, deliveryKubun: p.deliveryKubun,
     invoice: p.invoice, specifiedOver: p.specifiedOver, foodPass: String(p.foodPass), usedTwentyPercentRuleLastPeriod: p.usedTokurei, becameTaxableByInvoice: p.byInvoice, who: who(a), endMonth: who(a) === 'corporate' ? endMonth(a) : null,
   };
   const defaulted = Object.keys(DEFAULTS).filter((k) => a[k] === undefined && !(k === 'endMonth' && who(a) !== 'corporate'));
@@ -103,6 +109,7 @@ function screenLink(a, p, hash) {
   q.set('foodKubun', String(p.foodKubun));
   q.set('eatInKubun', String(p.eatInKubun));
   q.set('otherKubun', String(p.otherKubun));
+  q.set('deliveryKubun', String(p.deliveryKubun));
   q.set('invoice', p.invoice ? '1' : '');
   q.set('specifiedOver', p.specifiedOver ? '1' : '');
   q.set('tokurei', p.byInvoice ? '1' : '');
@@ -248,7 +255,7 @@ export const TOOLS = [
 
 // ---- 画面のリンクを、道具の入力に戻す（人が画面で直した条件を AI に返すため） ----
 // 画面の欄：金額6つ・kind・current・who・endMonth・per（year/month）・tax（excl/incl）・区分3つ・invoice/specifiedOver/tokurei（'1'）
-const SCREEN_KEYS = FLOWS.concat(['baseSales', 'kind', 'current', 'who', 'endMonth', 'per', 'tax', 'foodKubun', 'eatInKubun', 'otherKubun', 'foodPass', 'invoice', 'specifiedOver', 'tokurei']);
+const SCREEN_KEYS = FLOWS.concat(['baseSales', 'kind', 'current', 'who', 'endMonth', 'per', 'tax', 'foodKubun', 'eatInKubun', 'otherKubun', 'deliveryKubun', 'foodPass', 'invoice', 'specifiedOver', 'tokurei']);
 export function fromScreenLink(link) {
   let u;
   try { u = new URL(String(link)); } catch { return { error: 'invalid_input', code: 'invalid_link', details: ['screenLink is not a valid URL.'], problems: [{ field: 'screenLink', message: 'screenLink is not a valid URL.' }] }; }
@@ -273,7 +280,7 @@ export function fromScreenLink(link) {
   if (q.get('who') === 'corporate') args.who = 'corporate';
   else if (q.get('who') === 'individual') args.who = 'individual';
   const em = n('endMonth'); if (em >= 1 && em <= 12 && Number.isInteger(em)) args.endMonth = em;
-  for (const k of ['foodKubun', 'eatInKubun', 'otherKubun']) { const x = n(k); if (Number.isInteger(x) && x >= 1 && x <= 6) args[k] = x; }
+  for (const k of ['foodKubun', 'eatInKubun', 'otherKubun', 'deliveryKubun']) { const x = n(k); if (Number.isInteger(x) && x >= 1 && x <= 6) args[k] = x; }
   // 画面は、2割・3割特例を選んだ個人をインボイス登録済みとして計算する（特例の税額は外しても、登録は引き継ぐ）
   if (q.get('invoice') === '1' || tokureiOnScreen || q.get('current') === 'tokurei') args.invoice = true;
   if (q.get('specifiedOver') === '1') args.specifiedOver = true;

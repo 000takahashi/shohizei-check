@@ -243,3 +243,28 @@ test('持ち帰りが多く食材が少ないお店は、本則課税の納税�
   assert.equal(Math.round(c.changeIfStay), -420000);
   assert.ok(Math.abs(c.handIfStay) < 1);
 });
+
+test("出前アプリの手数料は本則課税でだけ引ける。出前が多い店は本則の方が約21万円少ない", () => {
+  // 出前の売上1,000万円・アプリの手数料350万円・食材350万円（税抜・1%が丸1年）
+  const p = { foodSales: 10_000_000, foodBuy: 3_500_000, appFee: 3_500_000, baseSales: 12_000_000, invoice: true, foodKubun: 3, foodRate: 0.01 };
+  const r = S.compute(p);
+  close(r.appFeeTax, 350_000);
+  close(r.general, 100_000 - 35_000 - 350_000); // 還付 28.5万円
+  close(r.simple, 0);                            // 食料品だけなら簡易は0（売上の税と同じ額を引く）
+  // 手数料を10%の経費に入れた時と同じ答え
+  const same = S.compute({ ...p, appFee: 0, otherBuy: 3_500_000 });
+  close(same.general, r.general);
+  assert.ok(r.notes.some((n) => n.includes("出前アプリの手数料")));
+  // 簡易課税は手数料の額で変わらない
+  close(S.compute({ ...p, appFee: 0 }).simple, r.simple);
+});
+
+test("店の配達料は10%の売上。簡易課税の区分は配達料の区分（既定 第4種）で、その他の売上の区分に連動しない", () => {
+  const p = { foodSales: 5_000_000, deliveryFee: 1_000_000, otherKubun: 2, foodRate: 0.01 };
+  const r = S.compute(p);
+  close(r.salesTax.delivery, 100_000);
+  close(r.salesTax.other, 0);
+  close(r.simple, 100_000 * (1 - 0.6));              // 第4種 60%
+  close(S.compute({ ...p, deliveryKubun: 5 }).simple, 50_000);
+  close(S.compute({ ...p, otherKubun: 5 }).simple, r.simple);
+});
