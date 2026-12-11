@@ -1435,6 +1435,9 @@ footer p { margin: 0 0 6px; max-width: 110ch; }
 :root[data-theme="dark"] .ps-card-badge, :root[data-theme="dark"] .ps-card.is-best .ps-card-btn:not([disabled]) { color: var(--bg); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .ps-card-badge, :root:not([data-theme="light"]) .ps-card.is-best .ps-card-btn:not([disabled]) { color: var(--bg); } }
 .ps-price-note { margin: 0 0 16px; font-size: .88rem; color: var(--ink-secondary); }
+.ps-sample { margin: 18px 0 20px; }
+.ps-sample img { display: block; width: 100%; height: auto; border: 1px solid var(--line-strong); border-radius: var(--radius); }
+.ps-sample figcaption { margin-top: 8px; font-size: .88rem; color: var(--ink-secondary); }
 .ps-rec-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 10px; margin: 0 0 12px; }
 .ps-rec-grid label { display: flex; flex-direction: column; gap: 4px; font-size: .9rem; font-weight: 700; color: var(--ink-secondary); }
 .ps-rec-grid input { min-height: 44px; padding: 8px 10px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--field, var(--paper)); color: var(--ink); font: inherit; font-weight: 400; }

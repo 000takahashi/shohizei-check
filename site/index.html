@@ -1465,6 +1465,9 @@ footer p { margin: 0 0 6px; max-width: 110ch; }
 :root[data-theme="dark"] .ps-card-badge, :root[data-theme="dark"] .ps-card.is-best .ps-card-btn:not([disabled]) { color: var(--bg); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .ps-card-badge, :root:not([data-theme="light"]) .ps-card.is-best .ps-card-btn:not([disabled]) { color: var(--bg); } }
 .ps-price-note { margin: 0 0 16px; font-size: .88rem; color: var(--ink-secondary); }
+.ps-sample { margin: 18px 0 20px; }
+.ps-sample img { display: block; width: 100%; height: auto; border: 1px solid var(--line-strong); border-radius: var(--radius); }
+.ps-sample figcaption { margin-top: 8px; font-size: .88rem; color: var(--ink-secondary); }
 .ps-rec-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 10px; margin: 0 0 12px; }
 .ps-rec-grid label { display: flex; flex-direction: column; gap: 4px; font-size: .9rem; font-weight: 700; color: var(--ink-secondary); }
 .ps-rec-grid input { min-height: 44px; padding: 8px 10px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--field, var(--paper)); color: var(--ink); font: inherit; font-weight: 400; }
@@ -2194,6 +2197,7 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
         <div class="ps-col"><h4>無料のまま使えること</h4><ul id="psFree"></ul></div>
         <div class="ps-col ps-col-paid"><h4>パスで増えること</h4><ul class="ps-features" id="psFeatures"></ul></div>
       </div>
+      <figure class="ps-sample"><img src="/pass-sample.webp" width="1200" height="782" loading="lazy" decoding="async" alt="パスで出せる結果の画面の例。見本の飲食店の数字で計算した表とまとめの文です。"><figcaption>パスで出せる「2年間の通しの見通し」の画面の例です。見本の飲食店の数字で計算しています。結果は入れる数字によって変わります。</figcaption></figure>
       <div class="ps-have" id="psHave" hidden><p id="psHaveText"></p><div class="bk-actions"><a class="bk-btn primary" href="#plan" data-view="plan">2年間の通しの見通しを出す</a><a class="bk-btn" href="#price" data-view="price">持ち帰りの値付けをする</a></div>
         <div class="ps-up" id="psUp" hidden><p id="psUpText"></p><dl class="ps-terms" id="psUpTerms"></dl><div class="bk-actions"><button type="button" class="bk-btn" id="psUpGo">30日間に切り替える</button></div></div>
       </div>

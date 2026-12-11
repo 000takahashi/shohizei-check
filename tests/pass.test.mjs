@@ -229,3 +229,12 @@ test('有料パスの頁：値段のカードが「無料でできること」�
   assert.doesNotMatch(cards, /pass\/checkout/);
   assert.match(cards, /scrollIntoView/);
 });
+
+test('有料パスの頁：パスで出せる結果の画像があり、見本の数字だと書いてある', async () => {
+  const { readFileSync, statSync } = await import('node:fs');
+  const html = readFileSync(new URL('../site/index.html', import.meta.url), 'utf8');
+  const v = html.slice(html.indexOf('id="v-pass"'), html.indexOf('id="psBuy"'));
+  assert.match(v, /<figure class="ps-sample"><img src="\/pass-sample\.webp"[^>]*alt="[^"]+"/);
+  assert.match(v, /<figcaption>[^<]*見本[^<]*<\/figcaption>/);
+  assert.ok(statSync(new URL('../site/pass-sample.webp', import.meta.url)).size < 150000);
+});
