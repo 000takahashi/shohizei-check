@@ -6,6 +6,8 @@ import { plan, cleanPlan, periods, teaser, SAMPLE } from '../functions/_lib/plan
 import { pricing, cleanPricing, SAMPLE as PRICE_SAMPLE, PRICE_LIMIT } from '../functions/_lib/pricing.mjs';
 import { onPlan, onPricing } from '../functions/api/paid.mjs';
 import { signPass } from '../functions/_lib/pass.mjs';
+// 販売開始日を知らせた後の動き（4月1日からの 402・販売）を試す。知らせる前は日付を過ぎても無料のまま（pass.test の★のテスト）
+createRequire(import.meta.url)('../site/shopinfo.js')._setSaleDateShown(true);
 const require = createRequire(import.meta.url);
 const S = require('../site/calc.js');
 

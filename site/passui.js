@@ -89,7 +89,7 @@
     // 押すと、そのパスを選んだ状態で、支払いの直前の決まり（特定商取引法 第12条の6）とお支払いのボタンの所へ移る
     b.addEventListener('click', function () {
       var r = document.querySelector('input[name="psPlan"][value="' + p.id + '"]'); if (r) { r.checked = true; chosen = p.id; terms(); }
-      var buy = $('psBuy'); if (buy && !buy.hidden) { buy.scrollIntoView({ behavior: 'smooth', block: 'start' }); try { $('psGo').focus({ preventScroll: true }); } catch (e) { /* 古いブラウザ */ } }
+      var buy = $('psBuy'); if (buy && !buy.hidden) { buy.scrollIntoView({ behavior: 'smooth', block: 'start' }); try { var t = $('psTerms'); if (t) { t.setAttribute('tabindex', '-1'); t.focus({ preventScroll: true }); } } catch (e) { /* 古いブラウザ */ } }
     });
     card.appendChild(b);
     $('psPriceRows').appendChild(card);
