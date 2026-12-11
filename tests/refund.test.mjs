@@ -9,7 +9,7 @@ import { SAMPLE as PLAN_SAMPLE } from '../functions/_lib/plan.mjs';
 const Shop = createRequire(import.meta.url)('../site/shopinfo.js');
 
 const env = { STRIPE_SECRET_KEY: 'sk_test_x', PASS_SIGNING_SECRET: 'test-secret-for-pass-signing' };
-const now = 1_800_000_000_000;
+const now = 1_810_000_000_000;
 const PI = 'pi_test1234567890';
 const SID = 'cs_test_' + 'a'.repeat(30);
 const D30 = Shop.PLANS[Shop.PLANS.length - 1];

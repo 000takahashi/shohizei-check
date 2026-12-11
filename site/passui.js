@@ -68,7 +68,7 @@
     Array.prototype.forEach.call(document.querySelectorAll('.plan-cta span'), function (n) { n.textContent = n.textContent.replace('（有料）', '（' + until + 'まで無料）'); });
     ['v-plan', 'v-price', 'v-pass'].forEach(function (id) {
       var head = document.querySelector('#' + id + ' .page-head-text');
-      if (head) head.appendChild(el('p', until + 'まで、この機能を無料でご利用いただけます。ご登録もお支払いも不要です。' + S.paidStartText() + 'からは、有料パスが必要となります。', 'free-note'));
+      if (head) head.appendChild(el('p', until + 'まで、この機能を無料でご利用いただけます。ご登録もお支払いも不要です。' + (S.paidStartText() ? S.paidStartText() + 'からは、有料パスが必要となります。' : ''), 'free-note'));
     });
   }
 
@@ -170,7 +170,7 @@
       b.textContent = canBuy ? P.days + '日間のパスを買う' : (S.freeOpen() && S.paidStartText() ? S.paidStartText() + 'から買えます' : '準備中です');
     });
     $('psSoon').hidden = !!(sale && sale.onSale) || active;
-    if (S.freeOpen()) $('psSoon').textContent = S.freeText() + 'までは、パスなしですべての機能をご利用いただけます。パスは、' + S.paidStartText() + 'からご購入いただけます。';
+    if (S.freeOpen()) $('psSoon').textContent = S.freeText() + 'までは、パスなしですべての機能をご利用いただけます。' + (S.paidStartText() ? 'パスは、' + S.paidStartText() + 'からご購入いただけます。' : 'パスの販売を始める日は、決まり次第、このページでお知らせします。');
   }
 
   // 表記のページ。販売者の表示が入るまでは「準備中」

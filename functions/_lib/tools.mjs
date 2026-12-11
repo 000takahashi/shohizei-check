@@ -191,7 +191,7 @@ export const TOOLS = [
         ],
         inputsUsed: inputsUsed(a, p),
         openInBrowser: screenLink(a, p, ''),
-        paidFeatures: 'A multi-year plan across all periods of the cut (POST /api/v1/plan) and takeout/eat-in pricing (POST /api/v1/pricing) are free until 2026-12-31; from 2027-01-01 they need a paid pass (Authorization: Bearer). See ' + SITE + '/llms.txt',
+        paidFeatures: 'A multi-year plan across all periods of the cut (POST /api/v1/plan) and takeout/eat-in pricing (POST /api/v1/pricing) are free until 2027-03-31; after that they may need a paid pass (Authorization: Bearer). See ' + SITE + '/llms.txt',
         source: SOURCE, page: SITE + '/', disclaimer: DISCLAIMER,
       };
     },
