@@ -74,15 +74,25 @@
 
   S.FEATURES.forEach(function (t) { $('psFeatures').appendChild(el('li', t)); });
   (S.FREE_FEATURES || []).forEach(function (t) { $('psFree').appendChild(el('li', t)); });
-  // 値段の表。1日あたりは四捨五入した目安
+  // 値段のカード。1日あたりは四捨五入した目安。1日あたりがいちばん安いパスに印をつける（事実だけ。おすすめとは言わない）
+  var perDay = function (p) { return p.yen / p.days; };
+  var best = S.PLANS.reduce(function (a, p) { return perDay(p) < perDay(a) ? p : a; }, S.PLANS[0]);
   S.PLANS.forEach(function (p) {
-    var row = el('div', '', 'ps-pr'), left = el('div', '', 'ps-pr-l'), right = el('div', '', 'ps-pr-r');
-    left.appendChild(el('b', p.days + '日間'));
-    left.appendChild(el('span', (S.PLAN_FIT && S.PLAN_FIT[p.id]) || ''));
-    right.appendChild(el('b', p.yen.toLocaleString('ja-JP') + '円'));
-    right.appendChild(el('span', '税込・1日あたり約' + Math.round(p.yen / p.days) + '円'));
-    row.appendChild(left); row.appendChild(right);
-    $('psPriceRows').appendChild(row);
+    var isBest = S.PLANS.length > 1 && p.id === best.id;
+    var card = el('div', '', 'ps-card' + (isBest ? ' is-best' : ''));
+    if (isBest) card.appendChild(el('span', '1日あたりがいちばん安い', 'ps-card-badge'));
+    card.appendChild(el('div', p.days + '日間', 'ps-card-days'));
+    var yen = el('div', p.yen.toLocaleString('ja-JP') + '円', 'ps-card-yen'); yen.appendChild(el('small', '税込')); card.appendChild(yen);
+    card.appendChild(el('div', '1日あたり約' + Math.round(perDay(p)) + '円・自動で更新されません', 'ps-card-per'));
+    var fit = (S.PLAN_FIT && S.PLAN_FIT[p.id]) || ''; if (fit) card.appendChild(el('div', fit, 'ps-card-fit'));
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'ps-card-btn'; b.dataset.plan = p.id; b.disabled = true;
+    // 押すと、そのパスを選んだ状態で、支払いの直前の決まり（特定商取引法 第12条の6）とお支払いのボタンの所へ移る
+    b.addEventListener('click', function () {
+      var r = document.querySelector('input[name="psPlan"][value="' + p.id + '"]'); if (r) { r.checked = true; chosen = p.id; terms(); }
+      var buy = $('psBuy'); if (buy && !buy.hidden) { buy.scrollIntoView({ behavior: 'smooth', block: 'start' }); try { $('psGo').focus({ preventScroll: true }); } catch (e) { /* 古いブラウザ */ } }
+    });
+    card.appendChild(b);
+    $('psPriceRows').appendChild(card);
   });
   $('psPrice').textContent = 'どちらも、買った時から数えた日数だけ使えます。自動で更新されず、会員登録も要りません。';
   // 買うパスを選ぶ（最初は日数の長い方）
@@ -154,6 +164,11 @@
     if (!active && exp > 0 && oru && !oldR) { oldR = el('a', '前のパスの領収書を開く（Stripe）', 'bk-btn'); oldR.id = 'psOldReceipt'; oldR.href = oru; oldR.target = '_blank'; oldR.rel = 'noopener'; var ob = el('div', '', 'bk-actions'); ob.appendChild(oldR); $('psMsg').parentNode.insertBefore(ob, $('psMsg').nextSibling); }
     if (oldR) oldR.parentNode.hidden = active;
     $('psBuy').hidden = !(sale && sale.onSale) || active;
+    Array.prototype.forEach.call(document.querySelectorAll('.ps-card-btn'), function (b) {
+      var P = S.planById(b.dataset.plan), canBuy = !!(sale && sale.onSale) && !active;
+      b.hidden = active; b.disabled = !canBuy;
+      b.textContent = canBuy ? P.days + '日間のパスを買う' : (S.freeOpen() && S.paidStartText() ? S.paidStartText() + 'から買えます' : '準備中です');
+    });
     $('psSoon').hidden = !!(sale && sale.onSale) || active;
     if (S.freeOpen()) $('psSoon').textContent = S.freeText() + 'までは、パスなしですべての機能をご利用いただけます。パスは、' + S.paidStartText() + 'からご購入いただけます。';
   }

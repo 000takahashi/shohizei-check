@@ -214,3 +214,18 @@ test('★支払いのあと: 受け取れるまで支払いの番号を残し、
   const b = await (await onClaim({ request: post('/api/v1/pass/claim', { session_id: SID }), env }, { fetch: stripe(paid()), now: now + 3600000 })).json();
   assert.equal(a.expiresAt, b.expiresAt);
 });
+
+// 2026-12-11 値段の見せ方：値段のカードを有料パスの頁のいちばん上に置き、カードのボタンは支払いの直前の決まりへ移るだけ
+test('有料パスの頁：値段のカードが「無料でできること」より上にあり、カードから直接お支払いに進まない', async () => {
+  const { readFileSync } = await import('node:fs');
+  const html = readFileSync(new URL('../site/index.html', import.meta.url), 'utf8');
+  const ui = readFileSync(new URL('../site/passui.js', import.meta.url), 'utf8');
+  const v = html.slice(html.indexOf('id="v-pass"'));
+  assert.ok(v.indexOf('id="psPriceRows"') > 0 && v.indexOf('id="psPriceRows"') < v.indexOf('無料でできることと、パスで増えること'));
+  assert.match(ui, /1日あたりがいちばん安い/);
+  // カードのボタンは checkout を呼ばない（決まりを見せる psBuy へ移るだけ）
+  const cards = ui.slice(ui.indexOf('// 値段のカード'), ui.indexOf("$('psPriceRows').appendChild(card)"));
+  assert.doesNotMatch(cards.replace(/\/\/[^\n]*/g, ''), /おすすめ/);
+  assert.doesNotMatch(cards, /pass\/checkout/);
+  assert.match(cards, /scrollIntoView/);
+});
