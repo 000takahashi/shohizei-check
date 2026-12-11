@@ -8,7 +8,7 @@ import SCALC from '../site/calc.js';
 const SAMPLE = { preset: 'restaurant', eatIn: 30000000, foodSales: 8000000, foodBuy: 9000000, otherBuy: 6000000, baseSales: 38000000, current: 'general' };
 const html = readFileSync(new URL('../site/index.html', import.meta.url), 'utf8');
 const list = (name) => JSON.parse(html.match(new RegExp('var ' + name + ' = (\\[[^\\]]+\\])'))[1].replace(/'/g, '"'));
-const FIELDS = list('MONEY').concat(['kind', 'current', 'who', 'endMonth', 'per', 'tax', 'foodKubun', 'eatInKubun', 'otherKubun', 'foodPass']).concat(list('CHECKS'));
+const FIELDS = list('MONEY').concat(['kind', 'current', 'who', 'endMonth', 'per', 'tax', 'foodKubun', 'eatInKubun', 'otherKubun', 'deliveryKubun', 'foodPass']).concat(list('CHECKS'));
 
 // 3割特例が一番少ない時は届出を勧めない。簡易課税の届出の話は filing.ifSimplifiedInstead に入る
 const fl = (r) => r.filing.ifSimplifiedInstead || r.filing;

@@ -64,7 +64,8 @@
    *   foodBuy     飲食料品の仕入れ（8%→1%）
    *   otherBuy    10%の仕入れ・経費（酒、消耗品、家賃、光熱費、設備など）
    *   appFee      出前アプリ（Uber Eats・出前館など）に払う手数料。10%の経費として引く（任意）
-   *   deliveryFee 店が別に受け取る配達料。食べ物と別の料金なので10%の売上（任意・区分は「その他」と同じ目安）
+   *   deliveryFee 店の売上になる配達料（食べ物と別に請求する分。アプリが店に代わって受け取る分も含む）。10%の売上（任意）
+   *   deliveryKubun 配達料の簡易課税の区分（省略時 4＝飲食店の出前。取引ごとに判定するので本人が選ぶ）
    *   foodKubun / eatInKubun / otherKubun  簡易課税の区分（1〜6）
    *   baseSales   基準期間（2年前）の課税売上高
    *   invoice     インボイス発行事業者の登録をしている（true なら免税は選べない）
@@ -83,13 +84,15 @@
     const kFood = KUBUN[p.foodKubun] ? p.foodKubun : 2;
     const kEat = KUBUN[p.eatInKubun] ? p.eatInKubun : 4;
     const kOther = KUBUN[p.otherKubun] ? p.otherKubun : 2;
+    const kDel = KUBUN[p.deliveryKubun] ? p.deliveryKubun : 4;
 
     const salesTax = {
       eatIn: s.eatIn * RATE.std,
       food: s.food * fr,
-      other: (s.other + s.delivery) * RATE.std,
+      other: s.other * RATE.std,
+      delivery: s.delivery * RATE.std,
     };
-    const salesTaxTotal = salesTax.eatIn + salesTax.food + salesTax.other;
+    const salesTaxTotal = salesTax.eatIn + salesTax.food + salesTax.other + salesTax.delivery;
     const appFeeTax = s.appFee * RATE.std;
     const buyTax = s.foodBuy * fr + s.otherBuy * RATE.std + appFeeTax;
 
@@ -102,7 +105,8 @@
     const deductFood = cutRule ? salesTax.food : salesTax.food * KUBUN[kFood].rate;
     const deduct = deductFood
       + salesTax.eatIn * KUBUN[kEat].rate
-      + salesTax.other * KUBUN[kOther].rate;
+      + salesTax.other * KUBUN[kOther].rate
+      + salesTax.delivery * KUBUN[kDel].rate;
     const simple = Math.max(0, salesTaxTotal - deduct);
 
     const base = num(p.baseSales);
@@ -195,19 +199,6 @@
         general: options.find((o) => o.key === "general").tax, canExempt: cut.canExempt, best })),
       full: { bestKey: cut.best.key, bestTax: cut.best.tax, stayTax: pick(cut, current).tax }, // 丸1年が1%の時
     };
-  }
-
-  /**
-   * 出前アプリの手数料と配達料を、10%の仕入れ・経費と、その他の売上に足し込んだ写しを返す。
-   * 手数料と配達料の欄を持たない計算（2年間の見通し・有料の画面・CSV）へ渡す時に使う。
-   */
-  function mergeFees(p) {
-    const o = Object.assign({}, p);
-    const fee = num(p.appFee), dl = num(p.deliveryFee);
-    if (fee > 0) o.otherBuy = num(p.otherBuy) + fee;
-    if (dl > 0) o.otherSales = num(p.otherSales) + dl;
-    delete o.appFee; delete o.deliveryFee;
-    return o;
   }
 
   /** 課税期間のうち、1%の期間（令和9年4月〜令和11年3月）に入る月の数。 */
@@ -346,5 +337,5 @@
     return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
   }
 
-  return { RATE, KUBUN, LIMIT, TOKUREI, SIMPLE_AFTER_TOKUREI, simpleDeadlineAfterTokurei, corporateReturnDeadline, PRESETS, CUT_START, CUT_END, PRICE_DISPLAY, compute, compare, mergeFees, period, steps, cutMonths };
+  return { RATE, KUBUN, LIMIT, TOKUREI, SIMPLE_AFTER_TOKUREI, simpleDeadlineAfterTokurei, corporateReturnDeadline, PRESETS, CUT_START, CUT_END, PRICE_DISPLAY, compute, compare, period, steps, cutMonths };
 });

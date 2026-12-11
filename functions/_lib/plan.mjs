@@ -58,7 +58,9 @@ export function cleanPlan(b) {
   const input = {
     eatIn: num(b.eatIn), foodSales: num(b.foodSales), otherSales: num(b.otherSales),
     foodBuy: num(b.foodBuy), otherBuy: num(b.otherBuy), baseSales: base,
-    foodKubun: kub(b.foodKubun, 2), eatInKubun: kub(b.eatInKubun, 4), otherKubun: kub(b.otherKubun, 2),
+    // 出前アプリの手数料（10%の経費・本則だけ引ける）と、店の売上になる配達料（10%の売上・区分は deliveryKubun）
+    appFee: num(b.appFee), deliveryFee: num(b.deliveryFee),
+    foodKubun: kub(b.foodKubun, 2), eatInKubun: kub(b.eatInKubun, 4), otherKubun: kub(b.otherKubun, 2), deliveryKubun: kub(b.deliveryKubun, 4),
     // 2割特例を使ったなら、インボイスの登録を受けている
     // 「インボイスの登録をきっかけに課税になった」個人（画面のチェック・tokurei）も登録済み。ただし届出の期限は延ばさない（延びるのは実際に2割特例を使った時だけ）
     invoice: b.invoice === true || b.invoice === '1' || b.invoice === 1 || !!tokureiDeadline || b.current === 'tokurei'
@@ -75,7 +77,7 @@ export function cleanPlan(b) {
     // 課税事業者選択届出書を出しているか。'yes' 出している / 'no' 出していない / 'unknown' わからない（両方の道を見せる）
     elected: ELECTED.includes(b.elected) ? b.elected : 'unknown',
   };
-  if (!(input.eatIn + input.foodSales + input.otherSales + input.foodBuy + input.otherBuy > 0)) return { error: 'empty' };
+  if (!(input.eatIn + input.foodSales + input.otherSales + input.foodBuy + input.otherBuy + input.appFee + input.deliveryFee > 0)) return { error: 'empty' };
   return { input };
 }
 

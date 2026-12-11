@@ -259,16 +259,12 @@ test("出前アプリの手数料は本則課税でだけ引ける。出前が�
   close(S.compute({ ...p, appFee: 0 }).simple, r.simple);
 });
 
-test("店が別に受け取る配達料は10%の売上（その他の区分）", () => {
-  const r = S.compute({ foodSales: 5_000_000, deliveryFee: 1_000_000, otherKubun: 5, foodRate: 0.01 });
-  close(r.salesTax.other, 100_000);
-  close(r.simple, 100_000 * (1 - 0.5));
-});
-
-test("mergeFees は手数料を10%の経費、配達料をその他の売上に足し、2つの欄を消す", () => {
-  const o = S.mergeFees({ otherBuy: 1_000_000, otherSales: 0, appFee: 300_000, deliveryFee: 50_000, eatIn: 1 });
-  assert.deepEqual(o, { otherBuy: 1_300_000, otherSales: 50_000, eatIn: 1 });
-  const p = { foodSales: 8_000_000, foodBuy: 2_000_000, appFee: 2_000_000, deliveryFee: 300_000, baseSales: 9_000_000, current: "simple", share: 0.75 };
-  close(S.compare(p).stayTax, S.compare(S.mergeFees(p)).stayTax);
-  close(S.compare(p).options[0].tax, S.compare(S.mergeFees(p)).options[0].tax);
+test("店の配達料は10%の売上。簡易課税の区分は配達料の区分（既定 第4種）で、その他の売上の区分に連動しない", () => {
+  const p = { foodSales: 5_000_000, deliveryFee: 1_000_000, otherKubun: 2, foodRate: 0.01 };
+  const r = S.compute(p);
+  close(r.salesTax.delivery, 100_000);
+  close(r.salesTax.other, 0);
+  close(r.simple, 100_000 * (1 - 0.6));              // 第4種 60%
+  close(S.compute({ ...p, deliveryKubun: 5 }).simple, 50_000);
+  close(S.compute({ ...p, otherKubun: 5 }).simple, r.simple);
 });
