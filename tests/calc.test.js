@@ -268,3 +268,20 @@ test("店の配達料は10%の売上。簡易課税の区分は配達料の区�
   close(S.compute({ ...p, deliveryKubun: 5 }).simple, 50_000);
   close(S.compute({ ...p, otherKubun: 5 }).simple, r.simple);
 });
+
+test("インボイスの無い仕入れは、本則課税で70%しか引けない（簡易課税は変わらない）", () => {
+  const base = { eatIn: 30000000, foodBuy: 0, otherBuy: 10000000, baseSales: 38000000, foodRate: 0.1 };
+  const a = S.compute(base);
+  const b = S.compute(Object.assign({}, base, { noInvoicePct: 50 }));
+  // 1,000万円 × 10% × 50% × 30% = 15万円 引けない
+  assert.equal(Math.round(b.noInvoiceLost), 150000);
+  assert.equal(Math.round(b.general - a.general), 150000);
+  assert.equal(b.simple, a.simple);
+  assert.ok(b.notes.some((x) => x.includes("インボイスの無い")));
+});
+
+test("高額特定資産の3年しばりの間は、本則課税だけ", () => {
+  const r = S.compute({ eatIn: 5000000, foodBuy: 1000000, otherBuy: 1000000, baseSales: 5000000, highAsset: true, tokurei: true, invoice: true });
+  assert.deepEqual(r.options.filter((o) => o.allowed).map((o) => o.key), ["general"]);
+  assert.equal(r.best.key, "general");
+});

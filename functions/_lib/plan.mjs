@@ -66,6 +66,9 @@ export function cleanPlan(b) {
     invoice: b.invoice === true || b.invoice === '1' || b.invoice === 1 || !!tokureiDeadline || b.current === 'tokurei'
       || (who === 'individual' && (b.tokurei === true || b.tokurei === '1' || b.tokurei === 1)),
     specifiedOver: b.specifiedOver === true || b.specifiedOver === '1' || b.specifiedOver === 1,
+    // インボイスの無い仕入れの割合（本則は経過措置の70%しか引けない）と、高額特定資産の3年しばり（本則だけ）
+    noInvoicePct: Math.min(num(b.noInvoicePct), 100),
+    highAsset: b.highAsset === true || b.highAsset === '1' || b.highAsset === 1,
     current: KEYS.includes(b.current) ? b.current : 'general',
     tokurei: !!tokureiDeadline,
     tokureiDeadline: tokureiDeadline || null,

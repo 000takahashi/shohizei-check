@@ -37,6 +37,11 @@
   // 2割・3割特例を受けた次の課税期間から簡易課税にする時の届出の期限（その期間の申告期限まで。個人は翌年3月31日）
   const SIMPLE_AFTER_TOKUREI = { individual: "2028-03-31" }; // 令和9年分から簡易課税にする場合
 
+  // インボイスの無い相手からの仕入れの税を、本則課税で引ける割合（経過措置）。
+  // 令和8年10月1日〜令和10年9月30日は70%（令和8年度の改正。解説記事で確認、国税庁の原文はまだ確かめていない）。
+  // このチェッカーが比べる期間（令和9年4月1日を含む課税期間）は、すべてこの間に入る。
+  const NO_INVOICE_RATE = 0.7;
+
   // 業種ごとの初期値（画面の「おすすめの区分」）
   const PRESETS = {
     restaurant: { label: "飲食店（店内飲食が中心）", foodKubun: 3, otherKubun: 4 },
@@ -73,6 +78,10 @@
    *   foodRate    飲食料品の税率（省略時 1%）
    *   tokurei     インボイスの登録で免税から課税になった個人で、2割・3割特例の条件に当てはまる（本人が確かめた）
    *   tokureiRate 特例の割合（省略時 0.3）
+   *   noInvoicePct 食材と10%の仕入れ・経費のうち、インボイス（登録番号のある請求書）が無い相手からの割合（%）。
+   *               本則課税では、その分の税は経過措置の割合（NO_INVOICE_RATE）しか引けない（任意）
+   *   highAsset   本則課税の期間に、税抜1,000万円以上の資産（高額特定資産）を買った・建てた後の3年のうち（本人が確かめた）。
+   *               この間は簡易課税・免税・2割/3割特例を選べない
    */
   function compute(p) {
     const s = {
@@ -94,7 +103,10 @@
     };
     const salesTaxTotal = salesTax.eatIn + salesTax.food + salesTax.other + salesTax.delivery;
     const appFeeTax = s.appFee * RATE.std;
-    const buyTax = s.foodBuy * fr + s.otherBuy * RATE.std + appFeeTax;
+    // インボイスの無い相手からの仕入れは、本則課税でも経過措置の割合しか引けない（出前アプリは登録している前提）
+    const noInv = Math.min(num(p.noInvoicePct), 100) / 100;
+    const noInvoiceLost = (s.foodBuy * fr + s.otherBuy * RATE.std) * noInv * (1 - NO_INVOICE_RATE);
+    const buyTax = s.foodBuy * fr + s.otherBuy * RATE.std + appFeeTax - noInvoiceLost;
 
     // 本則（一般課税）: 売上の税 − 仕入れの税。マイナスは還付。
     const general = salesTaxTotal - buyTax;
@@ -111,9 +123,11 @@
 
     const base = num(p.baseSales);
     // 免税は、2年前の売上が1,000万円以下で、特定期間も超えていなくて、インボイスに登録していない時だけ。
+    // 高額特定資産の3年しばりの間は、本則課税だけ
+    const bound = truthy(p.highAsset);
     const canExempt = p.baseSales !== undefined && p.baseSales !== "" && base <= LIMIT.exempt
-      && !truthy(p.invoice) && !truthy(p.specifiedOver);
-    const canSimple = !(p.baseSales !== undefined && p.baseSales !== "" && base > LIMIT.simple);
+      && !truthy(p.invoice) && !truthy(p.specifiedOver) && !bound;
+    const canSimple = !(p.baseSales !== undefined && p.baseSales !== "" && base > LIMIT.simple) && !bound;
 
     const options = [
       { key: "general", label: "本則課税（一般課税）", tax: general, allowed: true },
@@ -122,7 +136,7 @@
     // 2割・3割特例: 登録を受けていて、2年前の売上が1,000万円以下の個人だけ（申告書に書くだけで、届出は要らない）
     // 前年1〜6月（特定期間）の売上と給与がどちらも1,000万円を超えて課税になる年は使えない
     const tokureiOk = truthy(p.tokurei) && truthy(p.invoice) && p.baseSales !== undefined && p.baseSales !== "" && base <= LIMIT.exempt
-      && !truthy(p.specifiedOver);
+      && !truthy(p.specifiedOver) && !bound;
     const tRate = p.tokureiRate === undefined ? TOKUREI.cut : Number(p.tokureiRate);
     if (truthy(p.tokurei)) options.push({ key: "tokurei", label: tRate === TOKUREI.now ? "2割特例" : "3割特例", tax: salesTaxTotal * tRate, allowed: tokureiOk });
     options.push({ key: "exempt", label: "免税事業者", tax: 0, allowed: canExempt });
@@ -130,9 +144,9 @@
     const best = allowed.reduce((a, b) => (b.tax < a.tax ? b : a));
 
     return {
-      salesTax, salesTaxTotal, buyTax, appFeeTax, deduct, general, simple,
+      salesTax, salesTaxTotal, buyTax, appFeeTax, noInvoiceLost, highAsset: bound, deduct, general, simple,
       options, best, canExempt, canSimple, foodRate: fr,
-      notes: notesFor({ s, general, simple, canExempt, best }),
+      notes: notesFor({ s, general, simple, canExempt, best, noInvoiceLost, bound }),
     };
   }
 
@@ -214,8 +228,11 @@
     return n;
   }
 
-  function notesFor({ s, general, simple, canExempt, best }) {
+  function notesFor({ s, general, simple, canExempt, best, noInvoiceLost, bound }) {
     const n = [];
+    if (bound) n.push("税抜1,000万円以上の資産を本則課税の期間に買った後の3年は、簡易課税・免税・2割/3割特例を選べないため、本則課税だけで比べています。");
+    if (noInvoiceLost > 0) n.push("インボイスの無い相手からの仕入れの税は、本則課税でも" + Math.round(NO_INVOICE_RATE * 100) + "%しか引けません（1年で約"
+      + Math.round(noInvoiceLost).toLocaleString("ja-JP") + "円が引けない分）。この割合は令和8年10月から令和10年9月までの経過措置です（解説記事で確認、国税庁の原文はまだ確かめていません）。");
     if (s.appFee > 0) n.push("出前アプリの手数料にかかった消費税（1年で約" + Math.round(s.appFee * RATE.std).toLocaleString("ja-JP")
       + "円）は、本則課税なら差し引けます。簡易課税では、手数料がいくら多くても差し引く額は変わりません。");
     if (general < 0) n.push("本則課税であれば還付（納めた税金が戻ること）となります。還付を受けるには、本則課税で申告していただく必要があります。");
@@ -337,5 +354,5 @@
     return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
   }
 
-  return { RATE, KUBUN, LIMIT, TOKUREI, SIMPLE_AFTER_TOKUREI, simpleDeadlineAfterTokurei, corporateReturnDeadline, PRESETS, CUT_START, CUT_END, PRICE_DISPLAY, compute, compare, period, steps, cutMonths };
+  return { RATE, KUBUN, LIMIT, TOKUREI, SIMPLE_AFTER_TOKUREI, simpleDeadlineAfterTokurei, corporateReturnDeadline, PRESETS, CUT_START, CUT_END, PRICE_DISPLAY, NO_INVOICE_RATE, compute, compare, period, steps, cutMonths };
 });
