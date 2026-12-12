@@ -1575,6 +1575,7 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
 .sheet.blank .pass-box { display: none !important; }
 </style>
 <link rel="stylesheet" href="csvkit.css">
+<link rel="stylesheet" href="yoy.css">
 <link rel="stylesheet" href="print.css">
 <link rel="stylesheet" href="redesign.css">
 <link rel="stylesheet" href="sens.css">
@@ -1605,6 +1606,7 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
     <p class="nav-label">ツール</p>
       <a class="nav-item" href="#calc" data-view="calc"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 11h2M12 11h2M8 15h2M12 15h2M8 18h2M12 18h4"/></svg><span>申告方式の試算</span></a>
       <a class="nav-item" href="#bulk" data-view="bulk"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM4 9h16M4 14h16M10 9v11"/></svg><span>帳簿から読み込む（CSV）</span></a>
+      <a class="nav-item" href="#yoy" data-view="yoy"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16M7 16v-5M11 16V8M15 16v-3M19 16V6"/><path d="M4 9l4-3 4 2 6-4" stroke-dasharray="2 2"/></svg><span>前年とくらべる見通し</span></a>
       <a class="nav-item" href="#plan" data-view="plan"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16M6 16V9M11 16V5M16 16v-5M20 16v-8"/></svg><span>2年間の通しの見通し<small class="nav-paid">有料</small></span></a>
       <a class="nav-item" href="#price" data-view="price"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12V5a1 1 0 0 1 1-1h7l8 8-8 8z"/><circle cx="8.5" cy="8.5" r="1.3"/></svg><span>持ち帰りの値付け<small class="nav-paid">有料</small></span></a>
       <a class="nav-item" href="#year" data-view="year"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v4h-4"/></svg><span>8%の年の申告方式</span></a>
@@ -2110,6 +2112,7 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
       <p class="bk-hint">反映すると、「出前アプリの手数料・配達料」の欄は空になります。帳簿の手数料は10%の仕入れ・経費に、配達料は10%の売上に入っているためです。配達料を別の区分で試算する時は、反映した後で、その売上から配達料を差し引き、配達料の欄へ移してください。</p>
       <div class="bk-actions">
         <button type="button" class="bk-btn primary" id="bkApply">この数字で試算する</button>
+        <button type="button" class="bk-btn" id="bkYoy">前年とくらべて月ごとに見通す</button>
       </div>
       <p class="bk-hint">税区分が帳簿に正しく入力されていることを前提とした目安です。2年前の売上・インボイスの登録・業種は、試算の画面で入れてください。</p>
     </section>
@@ -2120,6 +2123,52 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
       <pre class="bk-prompt" id="bkPrompt"></pre>
       <div class="bk-actions"><button type="button" class="bk-btn" id="bkCopy">お願い文をコピー</button></div>
       <p class="bk-hint">AIに明細をお渡しになるかどうかは、ご自身のご判断でお願いします。当サイトからAIへ送信するものは一切ありません。</p>
+    </section>
+  </section>
+  <section class="view doc" id="v-yoy" data-view="yoy" hidden>
+    <div class="page-head"><div class="page-head-text"><p class="kicker">前年とくらべる見通し</p><h2 class="page-title">前年の数字で、1%の年を月ごとに見通す</h2><p class="lead">前年の帳簿の数字をもとに、<span class="nw">食料品の消費税が1%になった場合の1年を、</span><span class="nw">月ごとに前年と並べます。</span><span class="nw">値段の決め方とお客様の増減は、</span>お店で動かしてお試しください。</p></div></div>
+    <p class="bk-hint">食料品を1%にする法案は、まだ成立していません（参議院で審議中）。この画面は、成立した場合の目安です。</p>
+    <section class="doc-card">
+      <h3>1. もとにする前年の数字</h3>
+      <p class="yo-src" id="yoSrc" role="status"></p>
+      <div class="bk-actions">
+        <a class="bk-btn primary" href="#bulk" data-view="bulk">帳簿のCSVを読み込む（月ごと）</a>
+        <button type="button" class="bk-btn" id="yoUseCalc">試算の画面の1年分を使う</button>
+      </div>
+      <p class="bk-hint">帳簿のCSVを読み込んで「前年とくらべて月ごとに見通す」を押すと、前年の月ごとの数字で比べます。試算の画面の1年分を使う時は、12か月に均して比べるため、月ごとの波は入りません。簡易課税の区分は、試算の画面で選んだものを使います。ファイルも数字も、このブラウザの中だけで使い、どこにも送りません。</p>
+    </section>
+    <section class="doc-card">
+      <h3>2. 条件</h3>
+      <div class="yo-grid">
+        <label>比べる1年<select id="yoStart"></select></label>
+        <label>申告方式<select id="yoMethod"><option value="general">本則課税（一般課税）</option><option value="simple">簡易課税</option><option value="exempt">免税事業者</option></select></label>
+        <label>持ち帰りの値段<select id="yoPrice"><option value="1">本体の値段そのまま（税込が約6%下がる）</option><option value="0.5">税が下がった分の半分だけ下げる</option><option value="0">税込の値段そのまま</option></select></label>
+        <label>仕入れ先の食材の値段<select id="yoFoodPass"><option value="1">税が下がった分だけ下がる</option><option value="0.5">半分だけ下がる</option><option value="0">税込の値段のまま</option></select></label>
+        <label>1%の月の、持ち帰り・出前の売れる量<span class="yo-range"><input type="range" id="yoCustFood" min="-30" max="30" step="1" value="0" aria-describedby="yoCustNote"><output id="yoCustFoodV" for="yoCustFood">±0%</output></span></label>
+        <label>1%の月の、店内飲食の売れる量<span class="yo-range"><input type="range" id="yoCustEat" min="-30" max="30" step="1" value="0" aria-describedby="yoCustNote"><output id="yoCustEatV" for="yoCustEat">±0%</output></span></label>
+      </div>
+      <p class="bk-hint" id="yoCustNote">売れる量の増減は、計算では当てられません。お店の見込みで動かしてください。たとえば、持ち帰りが安くなって店内のお客様が持ち帰りへ移る、といった場合を試せます。量の増減は1%の月だけにかけ、食材の仕入れも売れる量に合わせて増減するものとして計算します。</p>
+      <p class="bk-hint" id="yoMethodNote" hidden></p>
+    </section>
+    <section class="doc-card" id="yoResCard" hidden>
+      <h3>3. 前年とくらべた見通し</h3>
+      <p class="yo-say" id="yoSay"></p>
+      <div class="yo-big" id="yoBig"></div>
+      <svg class="yo-chart" id="yoChart" viewBox="0 0 720 220" role="img" aria-labelledby="yoChartT"><title id="yoChartT">月ごとの、残る額の前年との差</title></svg>
+      <p class="yo-legend"><i style="background:var(--accent-soft)"></i>食料品が1%の月<i style="background:var(--good)"></i>前年より多い<i style="background:var(--bad)"></i>前年より少ない</p>
+      <div class="tablewrap">
+        <table class="bk-table bk-small yo-table">
+          <thead><tr><th>月</th><th>食料品</th><th class="r">売上<span class="yo-full">（税込）</span></th><th class="r">消費税</th><th class="r">残る額<span class="yo-full">の差</span></th></tr></thead>
+          <tbody id="yoBody"></tbody>
+          <tfoot id="yoFoot"></tfoot>
+        </table>
+      </div>
+      <p class="bk-hint">表の売上と消費税は「前年 → 見通し」です（スマホでは前年との差だけを出しています。くわしくはCSVでご覧いただけます）。消費税のマイナスは還付です。</p>
+      <p class="bk-hint" id="yoOther"></p>
+      <div class="bk-actions">
+        <button type="button" class="bk-btn" id="yoCsv">表をCSVでダウンロード</button>
+      </div>
+      <p class="bk-hint"><b>残る額</b>は、売上（税込）から、帳簿の課税の仕入れ・経費（税込）と消費税を引いた額です。給料・税金・保険など、帳簿で対象外の支出は入っていません。そのため、額そのものより前年との差をご覧ください。店内飲食の値段は変えず、10%の経費とその他の売上は前年と同じとしています。届出の期限や、選べる申告方式の条件は「申告方式の試算」でお確かめください。結果は目安です。</p>
     </section>
   </section>
   <section class="view doc" id="v-plan" data-view="plan" hidden>
@@ -2591,6 +2640,7 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
 <script src="csvkit.js"></script>
 <script src="csvui.js"></script>
 <script src="bulk.js"></script>
+<script src="yoy.js"></script>
 <script src="adsui.js" data-client="ca-pub-3013755960099768" data-pass-key="shohizei_pass" defer></script>
 <script>
 (function () {
@@ -3178,7 +3228,7 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
   });
 
   // 左のタブ（スマホはメニュー）で画面を切り替える
-  var VIEWS = ['calc', 'bulk', 'plan', 'price', 'pass', 'legal', 'terms', 'year', 'deadline', 'changes', 'guide', 'howto', 'faq', 'about'];
+  var VIEWS = ['calc', 'bulk', 'yoy', 'plan', 'price', 'pass', 'legal', 'terms', 'year', 'deadline', 'changes', 'guide', 'howto', 'faq', 'about'];
   var currentView = 'calc';
   var updMbar = function () {};
   // 文字の拡大や折り返しで上のバーが高くなっても、メニューをその下に置く。
@@ -3324,6 +3374,15 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
     if (!state.res || !window.ShohizeiApply) return;
     window.ShohizeiApply(B.toForm(state.res, $('bk10').value, scale(state.res)));
   });
+  // 前年とくらべる見通しへ（月ごとの数字を渡すだけ。どこにも送らない）
+  $('bkYoy').addEventListener('click', function () {
+    if (!state.res || !window.ShohizeiYoy) return;
+    var base = window.ShohizeiYoy.fromBulk(state.res, $('bk10').value);
+    if (!base.have.length) { msg('日付の読める行が無いため、月ごとに分けられません。日付を 2026/04/01 の形にしてお試しください。', true); return; }
+    window.ShohizeiYoyBase = base;
+    document.dispatchEvent(new CustomEvent('shohizei:yoybase'));
+    location.hash = 'yoy';
+  });
   $('bkIncl').addEventListener('change', run);
   ['bk10', 'bkScale'].forEach(function (id) { $(id).addEventListener('change', function () { if (state.res) render(state.res); }); });
 })();
@@ -3335,6 +3394,7 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
 <script src="yearui.js"></script>
 <script src="passui.js"></script>
 <script src="planui.js"></script>
+<script src="yoyui.js"></script>
 <!-- seo:jsonld:start -->
 <script type="application/ld+json">
 {

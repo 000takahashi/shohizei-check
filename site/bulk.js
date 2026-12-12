@@ -63,7 +63,8 @@
 
   /*
    * opt = { included: true|false|'auto' }
-   * 戻り値: { totals: { saleR, saleS, buyR, buyS }（税抜き）, used, skipped: {理由: 件数}, from, to, months, map, ... }
+   * 戻り値: { totals: { saleR, saleS, buyR, buyS }（税抜き）, byMonth: { 'YYYY-MM': 同じ形 }（日付の読めた行だけ）,
+   *          used, skipped: {理由: 件数}, from, to, months, map, ... }
    */
   function run(text, opt, mapOverride) {
     opt = opt || {};
@@ -75,6 +76,7 @@
 
     var totals = { saleR: 0, saleS: 0, buyR: 0, buyS: 0 };
     var counts = { saleR: 0, saleS: 0, buyR: 0, buyS: 0 };
+    var byMonth = {}, rowYm = '';
     var skipped = {}, used = 0, from = '', to = '', dateIssues = {}, undated = 0, undatedLines = [];
     function skip(reason) { skipped[reason] = (skipped[reason] || 0) + 1; }
     function add(c, amount, taxV, sign) {
@@ -83,6 +85,11 @@
       var k = c.side + (c.rate === 'r' ? 'R' : 'S');
       totals[k] += ex * sign;
       counts[k]++;
+      // 月ごと（前年とくらべる見通しに使う）。日付の読めない行は入れない
+      if (rowYm) {
+        var b = byMonth[rowYm] || (byMonth[rowYm] = { saleR: 0, saleS: 0, buyR: 0, buyS: 0 });
+        b[k] += ex * sign;
+      }
       return true;
     }
 
@@ -90,6 +97,8 @@
       // 列の数が見出しと合わず、どの数字がどの列か決まらない行（確認待ち）は集めない
       if (raw.held) { skip('確認待ち（列の数が見出しと合わない）'); return; }
       var ok = false;
+      var d0 = K.date(get(raw, map, 'date'));
+      rowYm = d0 ? d0.slice(0, 7) : '';
       if (journal) {
         var dc = classify(get(raw, map, 'debitCat'), '', get(raw, map, 'debitAccount'));
         var cc = classify(get(raw, map, 'creditCat'), '', get(raw, map, 'creditAccount'));
@@ -116,7 +125,8 @@
     var months = 0;
     if (from && to) months = (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 + Number(to.slice(5, 7)) - Number(from.slice(5, 7)) + 1;
     Object.keys(totals).forEach(function (k) { totals[k] = Math.round(totals[k]); });
-    return { headers: t.headers, map: map, journal: journal, included: included, totals: totals, counts: counts, used: used, rows: t.rows.length, skipped: skipped, from: from, to: to, months: months, truncated: t.truncated, read: t.read, dateIssues: dateIssues, undated: undated, undatedLines: undatedLines };
+    Object.keys(byMonth).forEach(function (ym) { Object.keys(byMonth[ym]).forEach(function (k) { byMonth[ym][k] = Math.round(byMonth[ym][k]); }); });
+    return { headers: t.headers, map: map, journal: journal, included: included, totals: totals, byMonth: byMonth, counts: counts, used: used, rows: t.rows.length, skipped: skipped, from: from, to: to, months: months, truncated: t.truncated, read: t.read, dateIssues: dateIssues, undated: undated, undatedLines: undatedLines };
   }
 
   /*
