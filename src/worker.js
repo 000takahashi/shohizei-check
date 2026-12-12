@@ -2,6 +2,7 @@
 // /mcp と /api/v1/* は functions/ の処理で答え、それ以外は site/ の静的ファイルを返す。
 // www 付きは正式なURLへ転送し、仮URL（*.workers.dev）は検索に載せない。
 import { count } from './count.mjs';
+import { onFeedback } from './voice.mjs';
 import { maintenanceOn, passThrough, maintenanceResponse } from './maintenance.mjs';
 import { onStatus as passStatus, onCheckout as passCheckout, onClaim as passClaim, onCheck as passCheck, onRecover as passRecover, onSendLink as passSendLink, onClaimLink as passClaimLink } from '../functions/api/pass.mjs';
 import { onPlan, onPricing } from '../functions/api/paid.mjs';
@@ -11,6 +12,7 @@ import { onCompare, onPeriod, onNormalYear, onWhatIf, onLedger } from '../functi
 const ROUTES = {
   // AI 向けの窓口（鍵なし・無料の試算と同じ計算だけ）。中身は functions/_lib/tools.mjs
   '/mcp': mcp,
+  '/api/v1/feedback': onFeedback, // ご意見箱（src/voice.mjs・名前やメールは受け取らない・返事はしない）
   '/api/v1/compare': onCompare, '/api/v1/period': onPeriod, '/api/v1/normal-year': onNormalYear,
   '/api/v1/what-if': onWhatIf, '/api/v1/ledger': onLedger,
   '/.well-known/mcp.json': onCard, '/.well-known/mcp/server-card.json': onCard, // AI が自動で見つける案内
