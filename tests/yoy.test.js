@@ -1,0 +1,107 @@
+// 前年とくらべる見通し（site/yoy.js）と、帳簿の月ごとの集計（bulk.js の byMonth）
+const test = require('node:test');
+const assert = require('node:assert');
+const S = require('../site/calc.js');
+const B = require('../site/bulk.js');
+const Y = require('../site/yoy.js');
+
+const near = (a, b, msg) => assert.ok(Math.abs(a - b) < 0.5, `${msg}: ${a} と ${b}`);
+const YEAR = { eatIn: 24_000_000, foodSales: 12_000_000, otherSales: 1_200_000, foodBuy: 9_600_000, otherBuy: 6_000_000 };
+const KUBUN = { foodKubun: 3, eatInKubun: 4, otherKubun: 4, deliveryKubun: 4 };
+
+test('帳簿の月ごとの集計を足すと、1年の合計と同じ', () => {
+  const csv = '日付,収支区分,勘定科目,税区分,金額\n' +
+    '2026/01/05,収入,売上高,課税売上8%（軽）,108000\n' +
+    '2026/01/09,収入,売上高,課税売上10%,220000\n' +
+    '2026/02/03,支出,仕入高,課対仕入8%（軽）,54000\n' +
+    '2026/02/20,収入,売上高,課税売上8%（軽）,216000\n' +
+    '2026/03/01,支出,消耗品費,課対仕入10%,11000\n';
+  const r = B.run(csv, {});
+  assert.deepStrictEqual(Object.keys(r.byMonth).sort(), ['2026-01', '2026-02', '2026-03']);
+  for (const k of ['saleR', 'saleS', 'buyR', 'buyS']) {
+    near(Object.values(r.byMonth).reduce((s, m) => s + m[k], 0), r.totals[k], k);
+  }
+  assert.strictEqual(r.byMonth['2026-02'].saleR, 200000);
+});
+
+test('日付の読めない行は月ごとに入れない（1年の合計には入る）', () => {
+  const r = B.run('日付,収支区分,勘定科目,税区分,金額\n2026/01/05,収入,売上高,課税売上8%（軽）,108000\nあした,収入,売上高,課税売上8%（軽）,108000\n', {});
+  assert.strictEqual(r.totals.saleR, 200000);
+  assert.strictEqual(r.byMonth['2026-01'].saleR, 100000);
+});
+
+test('均した前年・量も値段もそのままなら、1年の差は calc.js の compare と同じ（本則・令和9年分）', () => {
+  const base = Y.fromAnnual(YEAR);
+  for (const foodPass of [1, 0.5, 0]) {
+    const f = Y.forecast(base, { start: '2027-01', method: 'general', pricePass: 1, foodPass, kubun: KUBUN });
+    const c = S.compare(Object.assign({}, YEAR, KUBUN, { share: 9 / 12, current: 'general', foodPass }));
+    assert.strictEqual(f.cutMonths, 9);
+    near(f.total.next.tax, c.options.find((o) => o.key === 'general').tax, '見通しの納税');
+    near(f.total.prev.tax, c.nowTax, '前年の納税');
+    near(f.diff.keep, c.handIfStay, '残る額の差 foodPass=' + foodPass);
+  }
+});
+
+test('簡易課税も compare と同じ納税になる', () => {
+  const f = Y.forecast(Y.fromAnnual(YEAR), { start: '2027-01', method: 'simple', kubun: KUBUN });
+  const c = S.compare(Object.assign({}, YEAR, KUBUN, { share: 9 / 12, current: 'simple' }));
+  near(f.total.next.tax, c.options.find((o) => o.key === 'simple').tax, '簡易');
+  assert.strictEqual(f.other.method, 'general');
+});
+
+test('免税は消費税が0', () => {
+  const f = Y.forecast(Y.fromAnnual(YEAR), { method: 'exempt' });
+  assert.strictEqual(f.total.next.tax, 0);
+  assert.strictEqual(f.other, null);
+});
+
+test('税込の値段そのまま（pricePass 0）なら、持ち帰りの税込の売上は前年と同じ', () => {
+  const f = Y.forecast(Y.fromAnnual({ foodSales: 1_200_000 }), { start: '2027-01', pricePass: 0 });
+  near(f.total.next.sales, f.total.prev.sales, '税込の売上');
+  const g = Y.forecast(Y.fromAnnual({ foodSales: 1_200_000 }), { start: '2027-01', pricePass: 1 });
+  near(g.total.next.sales - g.total.prev.sales, 9 * 100_000 * (0.01 - 0.08), '本体の値段そのまま');
+});
+
+test('量の増減は1%の月だけ・食材の仕入れも売れる量に合わせて動く', () => {
+  const f = Y.forecast(Y.fromAnnual({ foodSales: 1_200_000, foodBuy: 600_000 }), { start: '2027-01', custFood: 10, pricePass: 1, foodPass: 1 });
+  const jan = f.rows[0], apr = f.rows[3];
+  assert.strictEqual(jan.cut, false); assert.strictEqual(apr.cut, true);
+  near(jan.diff.sales, 0, '1月は前年と同じ');
+  near(apr.next.salesEx, 110_000, '4月の税抜の売上は1割増え');
+  near(apr.next.costs, 55_000 * 1.01, '4月の食材も1割増え');
+});
+
+test('月ごとの帳簿では、同じ暦の月どうしを比べ、無い月は知らせる', () => {
+  const res = { byMonth: { '2026-04': { saleR: 100, saleS: 0, buyR: 0, buyS: 0 }, '2026-12': { saleR: 300, saleS: 0, buyR: 0, buyS: 0 } } };
+  const base = Y.fromBulk(res, 'eatIn');
+  assert.deepStrictEqual(base.have, [4, 12]);
+  const f = Y.forecast(base, { start: '2027-01', pricePass: 0 });
+  assert.strictEqual(f.missing.length, 10);
+  near(f.rows[3].prev.salesEx, 100, '4月');
+  near(f.rows[11].prev.salesEx, 300, '12月');
+});
+
+test('13か月以上の帳簿は新しい12か月を使う', () => {
+  const byMonth = {};
+  for (let i = 0; i < 14; i++) { const ym = Y.ymAdd('2025-01', i); byMonth[ym] = { saleR: i, saleS: 0, buyR: 0, buyS: 0 }; }
+  const base = Y.fromBulk({ byMonth }, 'eatIn');
+  assert.strictEqual(base.from, '2025-03');
+  assert.strictEqual(base.months[1].foodSales, 12); // 2026-01
+});
+
+test('比べる年の候補：個人は令和9年から3年、法人は決算月の翌月から', () => {
+  assert.deepStrictEqual(Y.periods('individual').map((p) => [p.start, p.cutMonths]), [['2027-01', 9], ['2028-01', 12], ['2029-01', 3]]);
+  assert.strictEqual(Y.periods('corporate', 3)[0].start, '2027-04');
+});
+
+test('変な数字は丸める（量は±90%まで・割合は0〜1）', () => {
+  const f = Y.forecast(Y.fromAnnual(YEAR), { custFood: 500, custEat: 'x', pricePass: 3, start: 'abc' });
+  assert.strictEqual(f.custFood, 90); assert.strictEqual(f.custEat, 0); assert.strictEqual(f.pricePass, 1); assert.strictEqual(f.start, '2027-01');
+});
+
+test('CSV の行に合計と注意が入る', () => {
+  const rows = Y.csvRows(Y.forecast(Y.fromAnnual(YEAR), {}), '2026-12-12');
+  assert.ok(rows.some((r) => r[0] === '合計'));
+  assert.ok(rows[rows.length - 1][0].includes('対象外'));
+  assert.strictEqual(rows.filter((r) => /^\d{4}年\d{2}月$/.test(r[0])).length, 12);
+});
