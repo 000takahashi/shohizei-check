@@ -39,6 +39,8 @@ const BUSINESS = {
   otherKubun: kubun('Type for other sales. Default from preset, else 2.'),
   amountsIncludeTax: { type: 'boolean', description: 'true if the sales and purchase amounts include tax (food at 8%, others at 10%), as on the site\'s 税込 input. Default false (excluding tax).' },
   invoice: { type: 'boolean', description: 'Registered as a qualified invoice issuer (then tax-exempt status is not allowed). Default false.' },
+  noInvoicePct: { type: 'number', minimum: 0, maximum: 100, description: 'Percent of foodBuy and otherBuy bought from sellers who give no qualified invoice (tax-exempt suppliers, many small farmers and individuals). Under standard taxation only 70% of their tax is deductible (transitional rule from October 2026 to September 2028). Ask the user; the standard-taxation figure is too low (too favorable) if you leave this out and such purchases exist. Default 0.' },
+  highAsset: { type: 'boolean', description: 'Within the three-year lock after buying or building an asset of 10 million yen or more (excluding tax, 高額特定資産) during a period under standard taxation. Then simplified taxation, tax-exempt status and the 20%/30% rules are not allowed, and only standard taxation is shown. Ask the user if they bought expensive equipment or a building recently. Default false.' },
   specifiedOver: { type: 'boolean', description: 'In the specified period (e.g. January-June of the previous year) both sales and salaries exceeded 10 million yen. Default false.' },
   usedTwentyPercentRuleLastPeriod: { type: 'boolean', description: 'compare_tax_methods only: the business actually used the 20% special rule (2割特例) in the taxable period just before the one that includes April 1, 2027 (individuals: 2026; corporations: the previous fiscal year). Using it requires invoice registration, so invoice is treated as true. It moves the deadline for switching to simplified taxation to the return deadline of the period that includes April 1, 2027 (individuals 2028-03-31; corporations two months after the period ends, moved to the next business day). These tools do not calculate the 30% rule for 2027. Default false. Set automatically when a screenLink has current=tokurei.' },
   becameTaxableByInvoice: { type: 'boolean', description: 'compare_tax_methods only: an individual who went from tax-exempt to taxable by registering for the invoice system (the site\'s 2割・3割特例 checkbox). invoice is then treated as true, and thirtyPercentRule2027 tells whether the 30% rule for 2027 is allowed and cheapest on the site (it is not added to methods). Default false. Set automatically when a screenLink has tokurei=1.' },
@@ -67,6 +69,7 @@ function toInput(a) {
     deliveryKubun: a.deliveryKubun || 4,
     // 2割特例を使ったなら、インボイスの登録を受けている（画面と同じ）
     invoice: !!a.invoice || !!a.usedTwentyPercentRuleLastPeriod || !!a.becameTaxableByInvoice, specifiedOver: !!a.specifiedOver,
+    noInvoicePct: a.noInvoicePct || 0, highAsset: !!a.highAsset,
     foodPass: a.foodPass === undefined ? 1 : Number(a.foodPass),
     usedTokurei: !!a.usedTwentyPercentRuleLastPeriod,
     byInvoice: !!a.becameTaxableByInvoice && who(a) !== 'corporate',
@@ -80,14 +83,14 @@ const method = (o) => ({ key: o.key, label: LABEL[o.key], labelEn: LABEL_EN[o.ke
 
 
 // 計算に使った条件の一覧（defaulted は、呼んだ側が渡さず、こちらが既定の値で埋めた項目）
-const DEFAULTS = { becameTaxableByInvoice: false, usedTwentyPercentRuleLastPeriod: false, foodPass: '1', current: 'general', who: 'individual', endMonth: 3, foodKubun: null, eatInKubun: 4, otherKubun: null, deliveryKubun: 4, amountsIncludeTax: false, invoice: false, specifiedOver: false };
+const DEFAULTS = { becameTaxableByInvoice: false, usedTwentyPercentRuleLastPeriod: false, foodPass: '1', current: 'general', who: 'individual', endMonth: 3, foodKubun: null, eatInKubun: 4, otherKubun: null, deliveryKubun: 4, amountsIncludeTax: false, invoice: false, specifiedOver: false, noInvoicePct: 0, highAsset: false };
 function inputsUsed(a, p) {
   const used = {
     eatIn: a.eatIn || 0, foodSales: a.foodSales || 0, otherSales: a.otherSales || 0, foodBuy: a.foodBuy || 0, otherBuy: a.otherBuy || 0,
     appFee: a.appFee || 0, deliveryFee: a.deliveryFee || 0,
     amountsIncludeTax: !!a.amountsIncludeTax, baseSales: a.baseSales === undefined ? null : a.baseSales,
     current: p.current, preset: a.preset || null, foodKubun: p.foodKubun, eatInKubun: p.eatInKubun, otherKubun: p.otherKubun, deliveryKubun: p.deliveryKubun,
-    invoice: p.invoice, specifiedOver: p.specifiedOver, foodPass: String(p.foodPass), usedTwentyPercentRuleLastPeriod: p.usedTokurei, becameTaxableByInvoice: p.byInvoice, who: who(a), endMonth: who(a) === 'corporate' ? endMonth(a) : null,
+    invoice: p.invoice, specifiedOver: p.specifiedOver, noInvoicePct: p.noInvoicePct, highAsset: p.highAsset, foodPass: String(p.foodPass), usedTwentyPercentRuleLastPeriod: p.usedTokurei, becameTaxableByInvoice: p.byInvoice, who: who(a), endMonth: who(a) === 'corporate' ? endMonth(a) : null,
   };
   const defaulted = Object.keys(DEFAULTS).filter((k) => a[k] === undefined && !(k === 'endMonth' && who(a) !== 'corporate'));
   if (a.baseSales === undefined) defaulted.push('baseSales');
@@ -112,6 +115,8 @@ function screenLink(a, p, hash) {
   q.set('deliveryKubun', String(p.deliveryKubun));
   q.set('invoice', p.invoice ? '1' : '');
   q.set('specifiedOver', p.specifiedOver ? '1' : '');
+  q.set('noInvoicePct', p.noInvoicePct ? String(p.noInvoicePct) : '');
+  q.set('highAsset', p.highAsset ? '1' : '');
   q.set('tokurei', p.byInvoice ? '1' : '');
   q.set('foodPass', String(p.foodPass));
   return SITE + '/?' + q.toString() + (hash || '');
@@ -255,7 +260,7 @@ export const TOOLS = [
 
 // ---- 画面のリンクを、道具の入力に戻す（人が画面で直した条件を AI に返すため） ----
 // 画面の欄：金額6つ・kind・current・who・endMonth・per（year/month）・tax（excl/incl）・区分3つ・invoice/specifiedOver/tokurei（'1'）
-const SCREEN_KEYS = FLOWS.concat(['baseSales', 'kind', 'current', 'who', 'endMonth', 'per', 'tax', 'foodKubun', 'eatInKubun', 'otherKubun', 'deliveryKubun', 'foodPass', 'invoice', 'specifiedOver', 'tokurei']);
+const SCREEN_KEYS = FLOWS.concat(['baseSales', 'kind', 'current', 'who', 'endMonth', 'per', 'tax', 'foodKubun', 'eatInKubun', 'otherKubun', 'deliveryKubun', 'foodPass', 'invoice', 'specifiedOver', 'tokurei', 'noInvoicePct', 'highAsset']);
 export function fromScreenLink(link) {
   let u;
   try { u = new URL(String(link)); } catch { return { error: 'invalid_input', code: 'invalid_link', details: ['screenLink is not a valid URL.'], problems: [{ field: 'screenLink', message: 'screenLink is not a valid URL.' }] }; }
@@ -284,6 +289,8 @@ export function fromScreenLink(link) {
   // 画面は、2割・3割特例を選んだ個人をインボイス登録済みとして計算する（特例の税額は外しても、登録は引き継ぐ）
   if (q.get('invoice') === '1' || tokureiOnScreen || q.get('current') === 'tokurei') args.invoice = true;
   if (q.get('specifiedOver') === '1') args.specifiedOver = true;
+  if (q.get('highAsset') === '1') args.highAsset = true;
+  { const x = n('noInvoicePct'); if (x !== undefined && x <= 100) args.noInvoicePct = x; }
   if (['1', '0.5', '0'].includes(q.get('foodPass'))) args.foodPass = q.get('foodPass');
   else if (q.get('foodPass') !== null && q.get('foodPass').trim() !== '') ignored.push('foodPass=' + q.get('foodPass') + ' (allowed values are 1, 0.5 and 0; the default 1 was used)');
   if (q.get('tokurei') === '1') {
@@ -374,7 +381,7 @@ TOOLS.push({
       amountsIncludeTax: { type: 'string', enum: ['auto', 'yes', 'no'], description: 'Whether amounts in the CSV include tax. Default auto (guessed from the tax categories, as on the site).' },
       tenPercentSalesAre: { type: 'string', enum: ['eatIn', 'otherSales'], description: 'Where to put 10% sales: eatIn (eat-in, default) or otherSales (alcohol, goods).' },
       annualize: { type: 'boolean', description: 'If the CSV covers fewer than 12 months, scale the totals to one year (default true).' },
-      preset: BUSINESS.preset, current: BUSINESS.current, baseSales: BUSINESS.baseSales, invoice: BUSINESS.invoice, specifiedOver: BUSINESS.specifiedOver,
+      preset: BUSINESS.preset, current: BUSINESS.current, baseSales: BUSINESS.baseSales, invoice: BUSINESS.invoice, specifiedOver: BUSINESS.specifiedOver, noInvoicePct: BUSINESS.noInvoicePct, highAsset: BUSINESS.highAsset,
       foodKubun: BUSINESS.foodKubun, eatInKubun: BUSINESS.eatInKubun, otherKubun: BUSINESS.otherKubun, ...WHO,
     },
     required: ['csv'], additionalProperties: false,
