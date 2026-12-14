@@ -282,7 +282,7 @@ test('直接入力：前の期に2割特例を使ったなら、登録欄を省�
 test('個人で3割特例の方が少ない時：画面は「届出不要」なので、答えにも3割特例が一番少ないと添える', () => {
   const r = TOOL.compare_tax_methods.run({ screenLink: TOKUREI_LINK });
   assert.equal(r.thirtyPercentRule2027.cheapestOnSite, true);
-  assert.equal(r.thirtyPercentRule2027.taxYen, 188250);
+  assert.equal(r.thirtyPercentRule2027.taxYen, 186000); // 1%の食料品の売上の税は全額引ける（法律の第7条・2026-12-14）
   assert.equal(r.notes[0], r.fromScreenLink.warning);
   assert.equal(r.notes[1], r.thirtyPercentRule2027.note);
   const so = TOOL.compare_tax_methods.run({ screenLink: TOKUREI_LINK.replace('invoice=', 'specifiedOver=1&invoice=') });

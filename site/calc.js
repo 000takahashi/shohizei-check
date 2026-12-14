@@ -2,11 +2,12 @@
  * 食料品の消費税1% 試算（計算だけ・画面に依存しない）
  *
  * 出典: 国税庁「飲食料品に係る2年間の消費税率引下げについて」（令和8年9月）。
- * 大綱（令和8年9月15日閣議決定）にもとづく案で、法案は成立前。
+ * 令和8年12月14日に成立した法律（飲食料品に係る消費税率の臨時的な引下げ等の法律）にもとづく。
  *
  * 金額はすべて「税抜き・1年分」。税は国と地方を合わせた率で計算する目安。
  * 端数処理、75%ルール、経過措置の8%取引は扱わない。
  * インボイスの2割・3割特例は、個人で条件に当てはまると本人が確かめた時（p.tokurei）だけ比べる。
+ *   1%の食品の売上の税は、簡易課税と同じく全額を差し引く（法律の第4条・第7条）。
  *   令和8年分＝2割特例、令和9年分・10年分＝3割特例（国税庁「令和8年度税制改正特集」）。
  */
 (function (root, factory) {
@@ -124,7 +125,9 @@
     const tokureiOk = truthy(p.tokurei) && truthy(p.invoice) && p.baseSales !== undefined && p.baseSales !== "" && base <= LIMIT.exempt
       && !truthy(p.specifiedOver);
     const tRate = p.tokureiRate === undefined ? TOKUREI.cut : Number(p.tokureiRate);
-    if (truthy(p.tokurei)) options.push({ key: "tokurei", label: tRate === TOKUREI.now ? "2割特例" : "3割特例", tax: salesTaxTotal * tRate, allowed: tokureiOk });
+    // 1%の食品の売上の税は、2割・3割特例でも全額を差し引ける（法律の第7条）。残りの売上の税に割合をかける。
+    const tokureiBase = cutRule ? salesTaxTotal - salesTax.food : salesTaxTotal;
+    if (truthy(p.tokurei)) options.push({ key: "tokurei", label: tRate === TOKUREI.now ? "2割特例" : "3割特例", tax: tokureiBase * tRate, allowed: tokureiOk });
     options.push({ key: "exempt", label: "免税事業者", tax: 0, allowed: canExempt });
     const allowed = options.filter((o) => o.allowed);
     const best = allowed.reduce((a, b) => (b.tax < a.tax ? b : a));
