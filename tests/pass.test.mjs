@@ -113,7 +113,7 @@ test('受け取る: 値段を変えた後でも、支払い画面を作った時
 
 test('状態: 売り出し中かと値段を返す（鍵は返さない）', async () => {
   const out = await (await onStatus({ request: new Request('https://shohizei-check.com/api/v1/pass/status'), env }, { operator, now })).json();
-  assert.deepEqual(out, { onSale: true, mail: false, freeUntil: '', plans: Shop.PLANS.map((p) => ({ id: p.id, days: p.days, priceYen: p.yen })) });
+  assert.deepEqual(out, { onSale: true, mail: false, freeUntil: '', freeNow: false, freeUntilPassed: false, plans: Shop.PLANS.map((p) => ({ id: p.id, days: p.days, priceYen: p.yen })) });
   assert.equal((await (await onStatus({ request: new Request('https://shohizei-check.com/api/v1/pass/status'), env: {} })).json()).onSale, false);
 });
 
@@ -252,6 +252,20 @@ test('★販売の開始日は決まるまで画面に出さない（2026-12-11 
     assert.equal(S.freeOpen(after), true);
     assert.equal(S.freeText(after), 'お知らせする日');
     assert.equal(S.freeText(Date.parse('2027-03-31T03:00:00Z')), '2027年3月31日');
+    // メニューの札は年を省いて短く（390幅の枠 110px に収める・2026-12-14 Codex P2）。期限後・未告知は「いまは無料」
+    const before = Date.parse('2027-03-31T03:00:00Z');
+    assert.equal(S.freeShort(before), '3月31日まで無料');
+    assert.equal(S.freeShort(after), 'いまは無料');
+    // 文の頭の言い回し。期限後・未告知は「決まるまで」（何をお知らせするかが分かる形・Codex P3）
+    assert.equal(S.freeUntilPhrase(before), '2027年3月31日まで');
+    assert.equal(S.freeUntilPhrase(after), 'パスの販売を始める日が決まるまで');
+    // 窓口も、期限後・未告知は無料が続いていると分かる（Codex P3）
+    const st = await (await onStatus({ request: new Request('https://shohizei-check.com/api/v1/pass/status'), env: {} }, { now: after })).json();
+    assert.equal(st.freeNow, true);
+    assert.equal(st.freeUntilPassed, true);
+    const st0 = await (await onStatus({ request: new Request('https://shohizei-check.com/api/v1/pass/status'), env: {} }, { now: before })).json();
+    assert.equal(st0.freeNow, true);
+    assert.equal(st0.freeUntilPassed, false);
   } finally { S._setSaleDateShown(true); }
   const src = (await import('node:fs')).readFileSync(new URL('../site/shopinfo.js', import.meta.url), 'utf8');
   assert.match(src, /var SALE_DATE_SHOWN = false;/);
