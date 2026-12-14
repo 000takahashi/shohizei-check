@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { onStatus, onCheckout, onClaim, onCheck, checkoutForm, returnOrigin, onSale, CHECKOUT_TTL_MIN } from '../functions/api/pass.mjs';
 import { verifyPass } from '../functions/_lib/pass.mjs';
+// 販売開始日を知らせた後の動き（4月1日からの 402・販売）を試す。知らせる前は日付を過ぎても無料のまま（pass.test の★のテスト）
+createRequire(import.meta.url)('../site/shopinfo.js')._setSaleDateShown(true);
 const Shop = createRequire(import.meta.url)('../site/shopinfo.js');
 
 const env = { STRIPE_SECRET_KEY: 'sk_test_x', PASS_SIGNING_SECRET: 'test-secret-for-pass-signing' };
@@ -111,7 +113,7 @@ test('受け取る: 値段を変えた後でも、支払い画面を作った時
 
 test('状態: 売り出し中かと値段を返す（鍵は返さない）', async () => {
   const out = await (await onStatus({ request: new Request('https://shohizei-check.com/api/v1/pass/status'), env }, { operator, now })).json();
-  assert.deepEqual(out, { onSale: true, mail: false, freeUntil: '', plans: Shop.PLANS.map((p) => ({ id: p.id, days: p.days, priceYen: p.yen })) });
+  assert.deepEqual(out, { onSale: true, mail: false, freeUntil: '', freeNow: false, freeUntilPassed: false, plans: Shop.PLANS.map((p) => ({ id: p.id, days: p.days, priceYen: p.yen })) });
   assert.equal((await (await onStatus({ request: new Request('https://shohizei-check.com/api/v1/pass/status'), env: {} })).json()).onSale, false);
 });
 
@@ -242,7 +244,31 @@ test('有料パスの頁：パスで出せる結果の画像があり、見本�
 test('★販売の開始日は決まるまで画面に出さない（2026-12-11 案A。4月から売ると約束しない）', async () => {
   const S = Shop;
   assert.equal(S.FREE_UNTIL, '2027-03-31');
-  assert.equal(S.paidStartText(), '');
+  S._setSaleDateShown(false); // 出荷時の値（このファイルの上で true にしている）
+  try {
+    assert.equal(S.paidStartText(), '');
+    // 4月1日を過ぎても、販売開始日を知らせていない間は無料のまま（予告なしに有料へ切り替わらない）
+    const after = Date.parse('2027-04-01T03:00:00Z');
+    assert.equal(S.freeOpen(after), true);
+    assert.equal(S.freeText(after), 'お知らせする日');
+    assert.equal(S.freeText(Date.parse('2027-03-31T03:00:00Z')), '2027年3月31日');
+    // メニューの札は年を省いて短く（390幅の枠 110px に収める・2026-12-14 Codex P2）。期限後・未告知は「いまは無料」
+    const before = Date.parse('2027-03-31T03:00:00Z');
+    assert.equal(S.freeShort(before), '3月31日まで無料');
+    assert.equal(S.freeShort(after), 'いまは無料');
+    // 文の頭の言い回し。期限後・未告知は「決まるまで」（何をお知らせするかが分かる形・Codex P3）
+    assert.equal(S.freeUntilPhrase(before), '2027年3月31日まで');
+    assert.equal(S.freeUntilPhrase(after), 'パスの販売を始める日が決まるまで');
+    // 窓口も、期限後・未告知は無料が続いていると分かる（Codex P3）
+    const st = await (await onStatus({ request: new Request('https://shohizei-check.com/api/v1/pass/status'), env: {} }, { now: after })).json();
+    assert.equal(st.freeNow, true);
+    assert.equal(st.freeUntilPassed, true);
+    const st0 = await (await onStatus({ request: new Request('https://shohizei-check.com/api/v1/pass/status'), env: {} }, { now: before })).json();
+    assert.equal(st0.freeNow, true);
+    assert.equal(st0.freeUntilPassed, false);
+  } finally { S._setSaleDateShown(true); }
+  const src = (await import('node:fs')).readFileSync(new URL('../site/shopinfo.js', import.meta.url), 'utf8');
+  assert.match(src, /var SALE_DATE_SHOWN = false;/);
   const { readFileSync } = await import('node:fs');
   const ui = readFileSync(new URL('../site/passui.js', import.meta.url), 'utf8');
   assert.match(ui, /パスの販売を始める日は、決まり次第、このページでお知らせします。/);

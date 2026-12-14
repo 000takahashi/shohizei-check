@@ -63,12 +63,12 @@
       Array.prototype.forEach.call(v.querySelectorAll('.doc-card'), function (d) { if (d !== card) d.hidden = true; });
     });
   } else if (S.freeOpen()) {
-    var until = S.freeText();
-    Array.prototype.forEach.call(document.querySelectorAll('.nav-paid'), function (n) { n.textContent = until + 'まで無料'; });
-    Array.prototype.forEach.call(document.querySelectorAll('.plan-cta span'), function (n) { n.textContent = n.textContent.replace('（有料）', '（' + until + 'まで無料）'); });
+    var until = S.freeUntilPhrase(), short = S.freeShort();
+    Array.prototype.forEach.call(document.querySelectorAll('.nav-paid'), function (n) { n.textContent = short; });
+    Array.prototype.forEach.call(document.querySelectorAll('.plan-cta span'), function (n) { n.textContent = n.textContent.replace('（有料）', '（' + short + '）'); });
     ['v-plan', 'v-price', 'v-pass'].forEach(function (id) {
       var head = document.querySelector('#' + id + ' .page-head-text');
-      if (head) head.appendChild(el('p', until + 'まで、この機能を無料でご利用いただけます。ご登録もお支払いも不要です。' + (S.paidStartText() ? S.paidStartText() + 'からは、有料パスが必要となります。' : ''), 'free-note'));
+      if (head) head.appendChild(el('p', until + '、この機能を無料でご利用いただけます。ご登録もお支払いも不要です。' + (S.paidStartText() ? S.paidStartText() + 'からは、有料パスが必要となります。' : ''), 'free-note'));
     });
   }
 
@@ -89,7 +89,7 @@
     // 押すと、そのパスを選んだ状態で、支払いの直前の決まり（特定商取引法 第12条の6）とお支払いのボタンの所へ移る
     b.addEventListener('click', function () {
       var r = document.querySelector('input[name="psPlan"][value="' + p.id + '"]'); if (r) { r.checked = true; chosen = p.id; terms(); }
-      var buy = $('psBuy'); if (buy && !buy.hidden) { buy.scrollIntoView({ behavior: 'smooth', block: 'start' }); try { $('psGo').focus({ preventScroll: true }); } catch (e) { /* 古いブラウザ */ } }
+      var buy = $('psBuy'); if (buy && !buy.hidden) { buy.scrollIntoView({ behavior: 'smooth', block: 'start' }); try { var t = $('psTerms'); if (t) { t.setAttribute('tabindex', '-1'); t.focus({ preventScroll: true }); } } catch (e) { /* 古いブラウザ */ } }
     });
     card.appendChild(b);
     $('psPriceRows').appendChild(card);
@@ -113,7 +113,7 @@
     $('psTerms').textContent = '';
     $('psGo').textContent = P.days + '日間 ' + P.yen.toLocaleString('ja-JP') + '円で購入する';
   [
-    ['内容', '上記の内容でご利用いただけます。計算の結果は目安です。法案の成立を前提としています。'],
+    ['内容', '上記の内容でご利用いただけます。計算の結果は目安です。令和8年12月14日に成立した法律にもとづきます。'],
     ['価格', P.yen.toLocaleString('ja-JP') + '円（税込）。ほかにかかる費用は、通信料のみです。'],
     ['期間', 'お支払いの時点から' + P.days + '日間。自動で更新されません。期限の3日前から、このサイトを開いた時に画面の上でお知らせします（メールではお知らせしません）。' + (S.upgradeFrom(P.id) ? 'パスの有効期間中は、差額の' + S.upgradeFrom(P.id).yen.toLocaleString('ja-JP') + '円で' + S.upgradeFrom(P.id).to.days + '日間に切り替えられます。' : '')],
     ['支払い', 'クレジットカード・デビットカード。ご購入時に確定します。'],
@@ -170,7 +170,7 @@
       b.textContent = canBuy ? P.days + '日間のパスを買う' : (S.freeOpen() && S.paidStartText() ? S.paidStartText() + 'から買えます' : '準備中です');
     });
     $('psSoon').hidden = !!(sale && sale.onSale) || active;
-    if (S.freeOpen()) $('psSoon').textContent = S.freeText() + 'までは、パスなしですべての機能をご利用いただけます。' + (S.paidStartText() ? 'パスは、' + S.paidStartText() + 'からご購入いただけます。' : 'パスの販売を始める日は、決まり次第、このページでお知らせします。');
+    if (S.freeOpen()) $('psSoon').textContent = S.freeUntilPhrase() + 'は、パスなしですべての機能をご利用いただけます。' + (S.paidStartText() ? 'パスは、' + S.paidStartText() + 'からご購入いただけます。' : 'パスの販売を始める日は、決まり次第、このページでお知らせします。');
   }
 
   // 表記のページ。販売者の表示が入るまでは「準備中」

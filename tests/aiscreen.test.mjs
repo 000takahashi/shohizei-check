@@ -282,7 +282,7 @@ test('直接入力：前の期に2割特例を使ったなら、登録欄を省�
 test('個人で3割特例の方が少ない時：画面は「届出不要」なので、答えにも3割特例が一番少ないと添える', () => {
   const r = TOOL.compare_tax_methods.run({ screenLink: TOKUREI_LINK });
   assert.equal(r.thirtyPercentRule2027.cheapestOnSite, true);
-  assert.equal(r.thirtyPercentRule2027.taxYen, 188250);
+  assert.equal(r.thirtyPercentRule2027.taxYen, 186000); // 1%の食料品の売上の税は全額引ける（法律の第7条・2026-12-14）
   assert.equal(r.notes[0], r.fromScreenLink.warning);
   assert.equal(r.notes[1], r.thirtyPercentRule2027.note);
   const so = TOOL.compare_tax_methods.run({ screenLink: TOKUREI_LINK.replace('invoice=', 'specifiedOver=1&invoice=') });
@@ -325,4 +325,54 @@ test('3割特例が一番少ない時：shouldSwitch は false、届出は要ら
   const so = TOOL.compare_tax_methods.run({ preset: 'restaurant', current: 'general', who: 'individual', baseSales: 5e6, eatIn: 5e6, foodBuy: 1e6, becameTaxableByInvoice: true, specifiedOver: true });
   assert.equal(so.cheapestOnSite, undefined);
   assert.equal(so.filing.ifSimplifiedInstead, undefined);
+});
+
+// Codex 27回目（2026-12-14）：what_if でも3割特例を引き継ぐ。3割特例の結果が無い答えで「別に計算している」と言わない
+test('what_if_tax_methods：3割特例の 186,000円と「一番少ない」を各行に引き継ぐ', () => {
+  const w = TOOL.what_if_tax_methods.run({ eatIn: 6e6, foodSales: 1e6, foodBuy: 2e6, otherBuy: 1e6, baseSales: 9e6, usedTwentyPercentRuleLastPeriod: true, vary: 'foodSales', values: [1e6] });
+  const c = TOOL.compare_tax_methods.run({ eatIn: 6e6, foodSales: 1e6, foodBuy: 2e6, otherBuy: 1e6, baseSales: 9e6, usedTwentyPercentRuleLastPeriod: true });
+  assert.equal(w.baseline.thirtyPercentRule2027.taxYen, 186000);
+  assert.equal(w.baseline.cheapestOnSite.taxYen, 186000);
+  assert.equal(w.rows[0].thirtyPercentRule2027.taxYen, c.thirtyPercentRule2027.taxYen);
+  assert.deepEqual(w.rows[0].cheapestOnSite, c.cheapestOnSite);
+  const l = TOOL.what_if_tax_methods.run({ screenLink: TOKUREI_LINK, vary: 'foodSales', changePct: [10] });
+  assert.match(l.fromScreenLink.warning, /thirtyPercentRule2027/);
+});
+
+test('法人と8%の年の答えでは、無い3割特例の結果を案内しない', () => {
+  const corp = TOOL.compare_tax_methods.run({ screenLink: TOKUREI_LINK.replace('who=individual', 'who=corporate') });
+  assert.equal(corp.thirtyPercentRule2027, undefined);
+  assert.ok(!JSON.stringify(corp).includes('thirtyPercentRule2027'));
+  const cy = corp.fromScreenLink.ignored.find((x) => x.startsWith('current=tokurei'));
+  assert.match(cy, /corporation/);
+  const ny = TOOL.compare_normal_year.run({ screenLink: TOKUREI_LINK });
+  assert.equal(ny.thirtyPercentRule2027, undefined);
+  assert.ok(!ny.fromScreenLink.warning.includes('thirtyPercentRule2027'));
+  assert.match(ny.fromScreenLink.warning, /does not include the 30% special rule/);
+});
+
+// Codex 28回目（2026-12-14）：8%の年の比較で届出の期限が食い違わない。法人に「2割特例も個人だけ」と言わない
+test('compare_normal_year：2割特例を使った個人は、簡易課税へ移る期限と注意文がそろう。使っていない人は通常の期限', () => {
+  const RealNow = Date.now; Date.now = () => Date.parse('2026-12-14T00:00:00Z');
+  try {
+    const base = { eatIn: 2e6, foodSales: 1e6, foodBuy: 2e5, otherBuy: 2e5, baseSales: 3e6 };
+    const t = TOOL.compare_normal_year.run({ ...base, usedTwentyPercentRuleLastPeriod: true });
+    assert.equal(t.nextTaxablePeriod.start, '2027-01-01');
+    assert.equal(t.nextTaxablePeriod.deadlineToSwitchToSimplified, '2028-03-31');
+    assert.equal(t.nextTaxablePeriod.usualDeadline, '2026-12-31');
+    assert.equal(t.best.key, 'simple'); assert.equal(t.shouldSwitch, true);
+    assert.equal(t.nextTaxablePeriod.deadlineToChange, '2028-03-31');
+    assert.ok(t.notes.some((n) => n.includes('2028-03-31')));
+    const n = TOOL.compare_normal_year.run(base);
+    assert.equal(n.nextTaxablePeriod.deadlineToChange, '2026-12-31');
+    assert.equal(n.nextTaxablePeriod.deadlineToSwitchToSimplified, undefined);
+    assert.ok(!n.notes.some((x) => x.includes('2028-03-31')));
+  } finally { Date.now = RealNow; }
+});
+
+test('法人の答えに「2割特例も個人だけ」と書かない（3割特例だけが個人の対象）', () => {
+  const corp = TOOL.compare_tax_methods.run({ screenLink: TOKUREI_LINK.replace('who=individual', 'who=corporate') });
+  const text = JSON.stringify(corp);
+  assert.ok(!text.includes('for individuals only'));
+  assert.match(text, /30% special rule is available only to eligible individual/);
 });
