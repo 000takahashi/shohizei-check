@@ -69,7 +69,7 @@ export async function onStatus(context, deps = {}) {
   const { request, env } = context;
   if (request.method !== 'GET') return json({ error: 'Use GET.' }, 405, { Allow: 'GET' });
   const free = Shop.freeOpen(deps.now);
-  return json({ onSale: !free && onSale(env, deps.operator), mail: mailOn(env), freeUntil: free ? Shop.FREE_UNTIL : '', plans: Shop.PLANS.map((p) => ({ id: p.id, days: p.days, priceYen: p.yen })) });
+  return json({ onSale: !free && onSale(env, deps.operator), mail: mailOn(env), freeUntil: free ? Shop.FREE_UNTIL : '', freeNow: free, freeUntilPassed: free && Shop.freeText(deps.now) === 'お知らせする日', plans: Shop.PLANS.map((p) => ({ id: p.id, days: p.days, priceYen: p.yen })) });
 }
 
 export async function onCheckout(context, deps = {}) {
