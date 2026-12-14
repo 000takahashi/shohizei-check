@@ -187,7 +187,9 @@ export const TOOLS = [
           'Rounding and the 75% rule of simplified taxation are not included.',
           'Standard taxation assumes the full consumption tax on food purchases and other costs can be deducted. If some purchases have no qualified invoice (for example from tax-exempt suppliers), only part can be deducted and the real tax is higher.',
           'foodPass changes only the food purchase prices. Takeout and other food sale prices are assumed to fall by the full tax cut (tax-excluded price unchanged).',
-          'The 20%/30% special rules are not included in methods or best (when they apply, the 30% rule for 2027 is calculated separately in thirtyPercentRule2027; under the enacted law, Article 7, the tax on 1% food sales is deducted in full, so only the remaining output tax is multiplied by 30%): individuals who became taxable by registering for the invoice system, with base-period sales of 10 million yen or less, may pay 30% of the output tax for 2027 and 2028 (no notification needed). Those who used the 20%/30% rule can file for simplified taxation until the tax return deadline of the next year (for 2027, by March 31, 2028).',
+          who(a) === 'corporate'
+            ? 'The 20%/30% special rules are for individuals only and are not included here. For a corporation, using the 20% rule in the previous fiscal year is used only to set the filing deadline.'
+            : 'The 20%/30% special rules are not included in methods or best (when they apply, the 30% rule for 2027 is calculated separately in thirtyPercentRule2027; under the enacted law, Article 7, the tax on 1% food sales is deducted in full, so only the remaining output tax is multiplied by 30%): individuals who became taxable by registering for the invoice system, with base-period sales of 10 million yen or less, may pay 30% of the output tax for 2027 and 2028 (no notification needed). Those who used the 20%/30% rule can file for simplified taxation until the tax return deadline of the next year (for 2027, by March 31, 2028).',
         ],
         inputsUsed: inputsUsed(a, p),
         openInBrowser: screenLink(a, p, ''),
@@ -273,7 +275,9 @@ export function fromScreenLink(link) {
   const tokureiOnScreen = q.get('who') !== 'corporate' && (q.get('current') === 'tokurei' || q.get('tokurei') === '1');
   if (['general', 'simple', 'exempt'].includes(q.get('current'))) args.current = q.get('current');
   else if (q.get('current') === 'tokurei') {
-    ignored.push('current=tokurei (the current tax under the 20% special rule is not calculated by these tools; standard taxation is used as the current method for the tax amounts. The 30% rule for 2027 is calculated separately in thirtyPercentRule2027)');
+    ignored.push(q.get('who') === 'corporate'
+      ? 'current=tokurei (for a corporation, using the 20% special rule in the previous fiscal year is used only to set the filing deadline; standard taxation is used as the current method for the tax amounts)'
+      : 'current=tokurei (the current tax under the 20% special rule is not calculated by these tools; standard taxation is used as the current method for the tax amounts)');
     args.usedTwentyPercentRuleLastPeriod = true; // 法人は前の事業年度に2割特例を使った（3割特例は無いが、届出の期限は延びる）
   }
   else if (q.get('current')) ignored.push('current=' + q.get('current') + ' (not supported here)');
@@ -287,11 +291,11 @@ export function fromScreenLink(link) {
   if (['1', '0.5', '0'].includes(q.get('foodPass'))) args.foodPass = q.get('foodPass');
   else if (q.get('foodPass') !== null && q.get('foodPass').trim() !== '') ignored.push('foodPass=' + q.get('foodPass') + ' (allowed values are 1, 0.5 and 0; the default 1 was used)');
   if (q.get('tokurei') === '1') {
-    ignored.push('tokurei (the 20%/30% special rule is not in methods; see thirtyPercentRule2027 and assumptions)');
+    ignored.push('tokurei (the 20%/30% special rule is not in methods or best)');
     if (q.get('who') !== 'corporate') args.becameTaxableByInvoice = true;
   }
   const warning = tokureiOnScreen
-    ? 'On the site this person chose the 20%/30% special rule (2割・3割特例). methods and best (and the current tax) cover only standard taxation, simplified taxation and tax-exempt status, so they can differ from the site. The 30% rule for 2027 is calculated separately in thirtyPercentRule2027 (the tax on 1% food sales is deducted in full). Tell the person. To see the special rule, send them fromScreenLink.specialRuleLink (their own link, which keeps the special rule). The filing deadline already follows the site (an individual who used the 20% rule for 2026 can file for simplified taxation until 2028-03-31).'
+    ? 'On the site this person chose the 20%/30% special rule (2割・3割特例). methods and best (and the current tax) cover only standard taxation, simplified taxation and tax-exempt status, so they can differ from the site. Tell the person. To see the special rule, send them fromScreenLink.specialRuleLink (their own link, which keeps the special rule). The filing deadline already follows the site (an individual who used the 20% rule for 2026 can file for simplified taxation until 2028-03-31).'
     : null;
   // 特例の残った元のリンク。受け取った URL をそのまま返さず、公式の https・ホスト名・ポートなし・画面の欄だけで組み直す
   let specialRuleLink = null;
@@ -302,6 +306,10 @@ export function fromScreenLink(link) {
   }
   return { args, ignored, warning, specialRuleLink, monthly, hash: u.hash || '' };
 }
+// 注意文の最後に、この答えに3割特例の結果が入っているかどうかを足す（入っていない道具で「別に計算している」と言わない）
+const THIRTY_IN = ' The 30% rule for 2027 is calculated separately in thirtyPercentRule2027 (the tax on 1% food sales is deducted in full); if thirtyPercentRule2027.cheapestOnSite is true, it is the cheapest method on the site.';
+const THIRTY_OUT = ' This answer does not include the 30% special rule; check it on the site with specialRuleLink.';
+function warningFor(warning, hasThirty) { return warning ? warning + (hasThirty ? THIRTY_IN : THIRTY_OUT) : null; }
 // screenLink を受け取れる道具は、リンクの数字を土台にして、渡された欄で上書きする
 function withLink(run) {
   return function (a, ctx) {
@@ -312,7 +320,8 @@ function withLink(run) {
     const out = run({ ...L.args, ...rest }, ctx);
     if (out && !out.error) {
       out.fromScreenLink = { used: L.args, ignored: L.ignored, overriddenByArguments: Object.keys(rest) };
-      if (L.warning) { out.fromScreenLink.warning = L.warning; out.fromScreenLink.specialRuleLink = L.specialRuleLink; if (Array.isArray(out.notes)) out.notes.unshift(L.warning); }
+      const w = warningFor(L.warning, !!out.thirtyPercentRule2027);
+      if (w) { out.fromScreenLink.warning = w; out.fromScreenLink.specialRuleLink = L.specialRuleLink; if (Array.isArray(out.notes)) out.notes.unshift(w); }
     }
     return out;
   };
@@ -320,10 +329,13 @@ function withLink(run) {
 for (const t of TOOLS) if (t.inputSchema.properties.screenLink) t.run = withLink(t.run);
 
 // ---- 「ここが変わったら」 ----
+// 3割特例の結果（thirtyPercentRule2027・cheapestOnSite）も、各行に引き継ぐ（compare_tax_methods と答えが食い違わないように）
 const pickMethods = (r) => ({
   bestKey: r.best.key, bestLabel: r.best.label, bestTaxYen: r.best.taxYen,
   stayTaxYen: r.stayTaxYen, shouldSwitch: r.shouldSwitch,
   taxByMethod: Object.fromEntries(r.methods.map((m) => [m.key, m.taxYen])),
+  ...(r.thirtyPercentRule2027 ? { thirtyPercentRule2027: { allowed: r.thirtyPercentRule2027.allowed, taxYen: r.thirtyPercentRule2027.taxYen, cheapestOnSite: r.thirtyPercentRule2027.cheapestOnSite } } : {}),
+  ...(r.cheapestOnSite ? { cheapestOnSite: r.cheapestOnSite } : {}),
 });
 const VARY = FLOWS.concat(['baseSales']);
 TOOLS.push({
@@ -331,7 +343,7 @@ TOOLS.push({
   title: 'Food consumption tax 1%: what if one amount changes',
   description:
     'Run compare_tax_methods (the period that includes April 1, 2027) several times, changing only one amount (vary) to the given values or by the given percent changes, ' +
-    'and return the cheapest method and the tax for each method for every row. Use it to answer "what if takeout sales grow 20%?" or "at what purchase level does simplified taxation stop paying off?". ' +
+    'and return the cheapest method and the tax for each method for every row. For an individual who used the 20% rule or became taxable by invoice registration, each row also has thirtyPercentRule2027, and cheapestOnSite when the 30% rule for 2027 is cheaper than every method in taxByMethod (then use cheapestOnSite, not bestKey, as the cheapest). Use it to answer "what if takeout sales grow 20%?" or "at what purchase level does simplified taxation stop paying off?". ' +
     'Every row has its own openInBrowser link. Same inputs as compare_tax_methods plus vary, values and changePct. ' + DISCLAIMER,
   inputSchema: { type: 'object', properties: { ...BUSINESS, ...whatIfProps(VARY) }, required: ['vary'], additionalProperties: false },
   run(a, ctx) {
@@ -343,7 +355,6 @@ TOOLS.push({
       if (L.error) return L;
       base = { ...L.args, ...rest };
       fromLink = { used: L.args, ignored: L.ignored };
-      if (L.warning) { fromLink.warning = L.warning; fromLink.specialRuleLink = L.specialRuleLink; }
     }
     const r = runWhatIf(base, {
       run: (x) => TOOL.compare_tax_methods.run(x, ctx),
@@ -351,7 +362,12 @@ TOOLS.push({
       base: (x, b) => (x[a.vary] !== undefined ? x[a.vary] : b.inputsUsed[a.vary] || 0),
       round: Object.fromEntries(VARY.map((k) => [k, (v) => Math.round(v)])),
     });
-    if (fromLink && !r.error) r.fromScreenLink = fromLink;
+    if (fromLink && !r.error) {
+      r.fromScreenLink = fromLink;
+      const L = fromScreenLink(a.screenLink);
+      const w = warningFor(L.warning, !!(r.baseline && r.baseline.thirtyPercentRule2027));
+      if (w) { fromLink.warning = w; fromLink.specialRuleLink = L.specialRuleLink; }
+    }
     if (!r.error) { r.page = SITE + '/'; r.disclaimer = DISCLAIMER; }
     return r;
   },

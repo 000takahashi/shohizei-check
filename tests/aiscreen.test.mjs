@@ -326,3 +326,27 @@ test('3割特例が一番少ない時：shouldSwitch は false、届出は要ら
   assert.equal(so.cheapestOnSite, undefined);
   assert.equal(so.filing.ifSimplifiedInstead, undefined);
 });
+
+// Codex 27回目（2026-12-14）：what_if でも3割特例を引き継ぐ。3割特例の結果が無い答えで「別に計算している」と言わない
+test('what_if_tax_methods：3割特例の 186,000円と「一番少ない」を各行に引き継ぐ', () => {
+  const w = TOOL.what_if_tax_methods.run({ eatIn: 6e6, foodSales: 1e6, foodBuy: 2e6, otherBuy: 1e6, baseSales: 9e6, usedTwentyPercentRuleLastPeriod: true, vary: 'foodSales', values: [1e6] });
+  const c = TOOL.compare_tax_methods.run({ eatIn: 6e6, foodSales: 1e6, foodBuy: 2e6, otherBuy: 1e6, baseSales: 9e6, usedTwentyPercentRuleLastPeriod: true });
+  assert.equal(w.baseline.thirtyPercentRule2027.taxYen, 186000);
+  assert.equal(w.baseline.cheapestOnSite.taxYen, 186000);
+  assert.equal(w.rows[0].thirtyPercentRule2027.taxYen, c.thirtyPercentRule2027.taxYen);
+  assert.deepEqual(w.rows[0].cheapestOnSite, c.cheapestOnSite);
+  const l = TOOL.what_if_tax_methods.run({ screenLink: TOKUREI_LINK, vary: 'foodSales', changePct: [10] });
+  assert.match(l.fromScreenLink.warning, /thirtyPercentRule2027/);
+});
+
+test('法人と8%の年の答えでは、無い3割特例の結果を案内しない', () => {
+  const corp = TOOL.compare_tax_methods.run({ screenLink: TOKUREI_LINK.replace('who=individual', 'who=corporate') });
+  assert.equal(corp.thirtyPercentRule2027, undefined);
+  assert.ok(!JSON.stringify(corp).includes('thirtyPercentRule2027'));
+  const cy = corp.fromScreenLink.ignored.find((x) => x.startsWith('current=tokurei'));
+  assert.match(cy, /corporation/);
+  const ny = TOOL.compare_normal_year.run({ screenLink: TOKUREI_LINK });
+  assert.equal(ny.thirtyPercentRule2027, undefined);
+  assert.ok(!ny.fromScreenLink.warning.includes('thirtyPercentRule2027'));
+  assert.match(ny.fromScreenLink.warning, /does not include the 30% special rule/);
+});
