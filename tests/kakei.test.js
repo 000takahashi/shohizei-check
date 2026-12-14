@@ -74,7 +74,7 @@ test("ページは計算を読み込み、外へ送らず、サイトマップ�
   assert.match(page, /<script src="\/kakei\/kakei\.js"><\/script>/);
   assert.match(page, /<link rel="canonical" href="https:\/\/shohizei-check\.com\/kakei\/">/);
   assert.doesNotMatch(page + site("kakei/kakei.js"), /fetch\(|XMLHttpRequest|sendBeacon|localStorage\.setItem/);
-  assert.match(page, /参議院で審議中/);
+  assert.match(page, /12月14日に成立/);
   assert.ok(site("sitemap.xml").includes("<loc>https://shohizei-check.com/kakei/</loc>"));
   assert.ok(site("llms.txt").includes("https://shohizei-check.com/kakei/"));
   assert.ok(site("index.html").includes('href="/kakei/"'));
