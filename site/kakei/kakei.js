@@ -5,7 +5,7 @@
   if (typeof module === "object" && module.exports) module.exports = factory();
   else root.Kakei = factory();
 })(typeof self !== "undefined" ? self : this, function () {
-  // 食料品1%の期間（法案。令和9年4月1日〜令和11年3月31日の2年間）
+  // 食料品1%の期間（令和8年12月14日に成立した法律。令和9年4月1日〜令和11年3月31日の2年間）
   const PERIOD = { start: "2027-04-01", end: "2029-03-31", months: 24 };
   const FIELDS = ["food", "out", "other", "nontax"];
   const LIMIT = 100000000; // 1か月1億円まで（打ち間違いを止める）
