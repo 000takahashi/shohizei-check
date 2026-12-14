@@ -350,3 +350,29 @@ test('法人と8%の年の答えでは、無い3割特例の結果を案内し�
   assert.ok(!ny.fromScreenLink.warning.includes('thirtyPercentRule2027'));
   assert.match(ny.fromScreenLink.warning, /does not include the 30% special rule/);
 });
+
+// Codex 28回目（2026-12-14）：8%の年の比較で届出の期限が食い違わない。法人に「2割特例も個人だけ」と言わない
+test('compare_normal_year：2割特例を使った個人は、簡易課税へ移る期限と注意文がそろう。使っていない人は通常の期限', () => {
+  const RealNow = Date.now; Date.now = () => Date.parse('2026-12-14T00:00:00Z');
+  try {
+    const base = { eatIn: 2e6, foodSales: 1e6, foodBuy: 2e5, otherBuy: 2e5, baseSales: 3e6 };
+    const t = TOOL.compare_normal_year.run({ ...base, usedTwentyPercentRuleLastPeriod: true });
+    assert.equal(t.nextTaxablePeriod.start, '2027-01-01');
+    assert.equal(t.nextTaxablePeriod.deadlineToSwitchToSimplified, '2028-03-31');
+    assert.equal(t.nextTaxablePeriod.usualDeadline, '2026-12-31');
+    assert.equal(t.best.key, 'simple'); assert.equal(t.shouldSwitch, true);
+    assert.equal(t.nextTaxablePeriod.deadlineToChange, '2028-03-31');
+    assert.ok(t.notes.some((n) => n.includes('2028-03-31')));
+    const n = TOOL.compare_normal_year.run(base);
+    assert.equal(n.nextTaxablePeriod.deadlineToChange, '2026-12-31');
+    assert.equal(n.nextTaxablePeriod.deadlineToSwitchToSimplified, undefined);
+    assert.ok(!n.notes.some((x) => x.includes('2028-03-31')));
+  } finally { Date.now = RealNow; }
+});
+
+test('法人の答えに「2割特例も個人だけ」と書かない（3割特例だけが個人の対象）', () => {
+  const corp = TOOL.compare_tax_methods.run({ screenLink: TOKUREI_LINK.replace('who=individual', 'who=corporate') });
+  const text = JSON.stringify(corp);
+  assert.ok(!text.includes('for individuals only'));
+  assert.match(text, /30% special rule is available only to eligible individual/);
+});

@@ -40,7 +40,7 @@ const BUSINESS = {
   amountsIncludeTax: { type: 'boolean', description: 'true if the sales and purchase amounts include tax (food at 8%, others at 10%), as on the site\'s 税込 input. Default false (excluding tax).' },
   invoice: { type: 'boolean', description: 'Registered as a qualified invoice issuer (then tax-exempt status is not allowed). Default false.' },
   specifiedOver: { type: 'boolean', description: 'In the specified period (e.g. January-June of the previous year) both sales and salaries exceeded 10 million yen. Default false.' },
-  usedTwentyPercentRuleLastPeriod: { type: 'boolean', description: 'compare_tax_methods only: the business actually used the 20% special rule (2割特例) in the taxable period just before the one that includes April 1, 2027 (individuals: 2026; corporations: the previous fiscal year). Using it requires invoice registration, so invoice is treated as true. It moves the deadline for switching to simplified taxation to the return deadline of the period that includes April 1, 2027 (individuals 2028-03-31; corporations two months after the period ends, moved to the next business day). The 30% rule for 2027 is not in methods or best; it is calculated separately in thirtyPercentRule2027. Default false. Set automatically when a screenLink has current=tokurei.' },
+  usedTwentyPercentRuleLastPeriod: { type: 'boolean', description: 'compare_tax_methods (and the filing deadline of compare_normal_year and summarize_ledger_csv): the business actually used the 20% special rule (2割特例) in the taxable period just before the one that includes April 1, 2027 (individuals: 2026; corporations: the previous fiscal year). Using it requires invoice registration, so invoice is treated as true. It moves the deadline for switching to simplified taxation to the return deadline of the period that includes April 1, 2027 (individuals 2028-03-31; corporations two months after the period ends, moved to the next business day). The 30% rule for 2027 is not in methods or best; it is calculated separately in thirtyPercentRule2027. Default false. Set automatically when a screenLink has current=tokurei.' },
   becameTaxableByInvoice: { type: 'boolean', description: 'compare_tax_methods only: an individual who went from tax-exempt to taxable by registering for the invoice system (the site\'s 2割・3割特例 checkbox). invoice is then treated as true, and thirtyPercentRule2027 tells whether the 30% rule for 2027 is allowed and cheapest on the site (it is not added to methods). Default false. Set automatically when a screenLink has tokurei=1.' },
   foodPass: { type: 'string', enum: ['1', '0.5', '0'], description: 'compare_tax_methods only: how much suppliers lower food purchase prices when the rate drops to 1%. "1" = by the full tax cut (tax-excluded price unchanged), "0.5" = half, "0" = not at all (tax-included price stays the same as today). Default "1". The site\'s 「食材の仕入れ値が下がらなかったら」 choice.' },
   ...WHO,
@@ -188,7 +188,7 @@ export const TOOLS = [
           'Standard taxation assumes the full consumption tax on food purchases and other costs can be deducted. If some purchases have no qualified invoice (for example from tax-exempt suppliers), only part can be deducted and the real tax is higher.',
           'foodPass changes only the food purchase prices. Takeout and other food sale prices are assumed to fall by the full tax cut (tax-excluded price unchanged).',
           who(a) === 'corporate'
-            ? 'The 20%/30% special rules are for individuals only and are not included here. For a corporation, using the 20% rule in the previous fiscal year is used only to set the filing deadline.'
+            ? 'The 30% special rule is available only to eligible individual businesses. Eligible corporations may have used the 20% special rule in the previous fiscal year; this tool does not calculate a corporation\'s 20% special-rule tax, and that previous use is taken into account only when setting the deadline to switch to simplified taxation.'
             : 'The 20%/30% special rules are not included in methods or best (when they apply, the 30% rule for 2027 is calculated separately in thirtyPercentRule2027; under the enacted law, Article 7, the tax on 1% food sales is deducted in full, so only the remaining output tax is multiplied by 30%): individuals who became taxable by registering for the invoice system, with base-period sales of 10 million yen or less, may pay 30% of the output tax for 2027 and 2028 (no notification needed). Those who used the 20%/30% rule can file for simplified taxation until the tax return deadline of the next year (for 2027, by March 31, 2028).',
         ],
         inputsUsed: inputsUsed(a, p),
@@ -238,6 +238,11 @@ export const TOOLS = [
       if (np.cutMonths > 0) notes.push(`The next taxable period includes ${np.cutMonths} month(s) at 1%. Use compare_tax_methods for that period.`);
       if (r.shouldSwitch && r.bestKey === 'simple') notes.push('Simplified taxation must be kept for 2 years once chosen.');
       if (r.bestKey === 'exempt' && r.shouldSwitch) notes.push('How to return to tax-exempt status depends on why the business became taxable; invoice registration must also be cancelled.');
+      // 2割特例を使った次の課税期間（個人は令和9年分・法人は令和9年4月1日を含む事業年度）から簡易課税にする届出は、その期間の申告期限まで（Codex 28回目・2026-12-14）
+      const sp = p.usedTokurei ? S.simpleDeadlineAfterTokurei('tokurei', who(a), endMonth(a)) : null;
+      const spApplies = !!sp && np.start === S.period(who(a), endMonth(a)).start;
+      const toSimple = r.shouldSwitch && r.bestKey === 'simple';
+      if (spApplies) notes.push(`Because the 20% special rule was used in the previous period, the notification to switch to simplified taxation for this period can be filed until ${sp} (the return deadline of this period). Other changes keep the usual deadline ${np.deadline}. deadlineToChange shows the one that applies to the recommended change.`);
       return {
         foodRatePercent: 8,
         currentMethod: r.current, currentMethodAllowed: r.currentAllowed,
@@ -245,7 +250,12 @@ export const TOOLS = [
         best: { key: r.bestKey, label: LABEL[r.bestKey], labelEn: LABEL_EN[r.bestKey], taxYen: yen(r.bestTax) },
         stayTaxYen: yen(r.stayTax), savingYen: yen(r.saving), shouldSwitch: r.shouldSwitch,
         form: r.form,
-        nextTaxablePeriod: { start: np.start, end: np.end, deadlineToChange: np.deadline, monthsAt1Percent: np.cutMonths },
+        nextTaxablePeriod: {
+          start: np.start, end: np.end,
+          deadlineToChange: spApplies && toSimple ? sp : np.deadline,
+          ...(spApplies ? { usualDeadline: np.deadline, deadlineToSwitchToSimplified: sp } : {}),
+          monthsAt1Percent: np.cutMonths,
+        },
         notes,
         inputsUsed: inputsUsed(a, p),
         openInBrowser: screenLink(a, p, '#year'),
@@ -276,7 +286,7 @@ export function fromScreenLink(link) {
   if (['general', 'simple', 'exempt'].includes(q.get('current'))) args.current = q.get('current');
   else if (q.get('current') === 'tokurei') {
     ignored.push(q.get('who') === 'corporate'
-      ? 'current=tokurei (for a corporation, using the 20% special rule in the previous fiscal year is used only to set the filing deadline; standard taxation is used as the current method for the tax amounts)'
+      ? 'current=tokurei (a corporation\'s 20% special-rule tax is not calculated by these tools; its use in the previous fiscal year is taken into account only for the deadline to switch to simplified taxation. Standard taxation is used as the current method for the tax amounts)'
       : 'current=tokurei (the current tax under the 20% special rule is not calculated by these tools; standard taxation is used as the current method for the tax amounts)');
     args.usedTwentyPercentRuleLastPeriod = true; // 法人は前の事業年度に2割特例を使った（3割特例は無いが、届出の期限は延びる）
   }
@@ -295,7 +305,7 @@ export function fromScreenLink(link) {
     if (q.get('who') !== 'corporate') args.becameTaxableByInvoice = true;
   }
   const warning = tokureiOnScreen
-    ? 'On the site this person chose the 20%/30% special rule (2割・3割特例). methods and best (and the current tax) cover only standard taxation, simplified taxation and tax-exempt status, so they can differ from the site. Tell the person. To see the special rule, send them fromScreenLink.specialRuleLink (their own link, which keeps the special rule). The filing deadline already follows the site (an individual who used the 20% rule for 2026 can file for simplified taxation until 2028-03-31).'
+    ? 'On the site this person chose the 20%/30% special rule (2割・3割特例). methods and best (and the current tax) cover only standard taxation, simplified taxation and tax-exempt status, so they can differ from the site. Tell the person. To see the special rule, send them fromScreenLink.specialRuleLink (their own link, which keeps the special rule). The filing deadline already follows the site (an individual who used the 20% rule for 2026 can file to switch to simplified taxation for 2027 until 2028-03-31).'
     : null;
   // 特例の残った元のリンク。受け取った URL をそのまま返さず、公式の https・ホスト名・ポートなし・画面の欄だけで組み直す
   let specialRuleLink = null;
@@ -392,6 +402,7 @@ TOOLS.push({
       annualize: { type: 'boolean', description: 'If the CSV covers fewer than 12 months, scale the totals to one year (default true).' },
       preset: BUSINESS.preset, current: BUSINESS.current, baseSales: BUSINESS.baseSales, invoice: BUSINESS.invoice, specifiedOver: BUSINESS.specifiedOver,
       foodKubun: BUSINESS.foodKubun, eatInKubun: BUSINESS.eatInKubun, otherKubun: BUSINESS.otherKubun, ...WHO,
+      usedTwentyPercentRuleLastPeriod: BUSINESS.usedTwentyPercentRuleLastPeriod, becameTaxableByInvoice: BUSINESS.becameTaxableByInvoice,
     },
     required: ['csv'], additionalProperties: false,
   },
@@ -422,7 +433,7 @@ TOOLS.push({
       annualAmounts: form,
       comparison: compare,
       openInBrowser: compare.openInBrowser || null,
-      note: '8% purchases are treated as food purchases. Sales and purchases are assumed to be even through the year. Check the totals on the site (openInBrowser) before relying on them.',
+      note: '8% purchases are treated as food purchases. Sales and purchases are assumed to be even through the year. The 20%/30% special rules are not in comparison.methods; for an individual who used the 20% rule or became taxable by invoice registration, pass usedTwentyPercentRuleLastPeriod or becameTaxableByInvoice and see comparison.thirtyPercentRule2027. Check the totals on the site (openInBrowser) before relying on them.',
       page: SITE + '/', disclaimer: DISCLAIMER,
     };
   },
