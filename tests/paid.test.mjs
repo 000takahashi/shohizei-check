@@ -395,6 +395,8 @@ test('画面から見通しと1年の比べへ渡す入力も、チェックや2
   // 設定の部分は settingsOf にまとめた（見通しの画面からも金額なしで呼べるように）。ShohizeiInput はそれを使う
   const body = html.slice(i, html.indexOf('window.ShohizeiSettings', i));
   assert.match(body, /return Object\.assign\(out, settingsOf\(v\)\);/);
+  // 仕入れ先の値下げ割合も、金額が空でも見通しへ渡す
+  assert.match(body, /out\.foodPass = passVal\(v\.foodPass\);/);
   assert.match(body, /out\.invoice = v\.invoice === '1' \|\| out\.tokurei \|\| v\.current === 'tokurei';/);
 });
 

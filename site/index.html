@@ -3341,6 +3341,7 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
     out.current = v.current; out.who = state.who; out.endMonth = state.who === 'corporate' ? Number(v.endMonth) : 12;
     ['foodKubun', 'eatInKubun', 'otherKubun', 'deliveryKubun'].forEach(function (k) { out[k] = Number(v[k]); });
     out.specifiedOver = v.specifiedOver === '1';
+    out.foodPass = passVal(v.foodPass);
     out.noInvoiceFoodPct = Number(v.noInvoiceFoodPct) || 0; out.noInvoiceOtherPct = Number(v.noInvoiceOtherPct) || 0;
     out.highAsset = v.highAsset === '1'; out.highAssetDate = v.highAssetDate || '';
     out.tokurei = state.who !== 'corporate' && (v.tokurei === '1' || v.current === 'tokurei');

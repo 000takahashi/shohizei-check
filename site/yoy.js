@@ -47,7 +47,7 @@
    *          have: [月], lack: ['YYYY-MM'], neg: ['YYYY-MM'], old: 使わなかった古い月の数, source: 'csv' }
    */
   function fromBulk(res, where10) {
-    var out = { months: {}, yms: {}, have: [], lack: [], neg: [], old: 0, source: 'csv', from: '', to: '' };
+    var out = { months: {}, yms: {}, have: [], lack: [], neg: [], odd: [], old: 0, source: 'csv', from: '', to: '' };
     var all = Object.keys((res && res.byMonth) || {}).filter(function (ym) { return /^\d{4}-\d{2}$/.test(ym); }).sort();
     if (!all.length) return out;
     var latest = all[all.length - 1], earliest = ymAdd(latest, -11);
@@ -60,6 +60,7 @@
       if (KEYS.some(function (k) { return o[k] < 0; })) out.neg.push(ym);
       out.months[m] = o;
       out.yms[m] = ym;
+      if (res.rateOdd && res.rateOdd[ym]) out.odd.push(ym);
     });
     for (var i = 0; i < 12; i++) { var ym = ymAdd(earliest, i); if (!out.yms[Number(ym.slice(5, 7))]) out.lack.push(ym); }
     out.from = earliest; out.to = latest;
@@ -147,15 +148,16 @@
       if (fromCut === toCut) return o;
       if (toCut) {
         // 8% → 1%：値段と量の変化をかける
-        var f = v.foodSales, e = v.eatIn, base8 = f + e;
-        var vol = base8 > 0 ? (f * cf1 + e * ce1) / base8 : 1;
+        // 食材の仕入れの量の重みは、プラスの売上だけで決める（返品が上回った月で重みが崩れないように）
+        var f = v.foodSales, e = v.eatIn, wf = Math.max(0, f), we = Math.max(0, e);
+        var vol = wf + we > 0 ? (wf * cf1 + we * ce1) / (wf + we) : 1;
         o.foodSales = f * cf1 * priceK; o.eatIn = e * ce1;
         o.foodBuy = v.foodBuy * vol * buyK;
         o.appFee = v.appFee * cf1; o.deliveryFee = v.deliveryFee * cf1;
       } else {
         // 1% → 8%：値段と量が、1%になる前に戻ったと見る
-        var f0 = v.foodSales / cf1 / priceK, e0 = v.eatIn / ce1, b0 = f0 + e0;
-        var vol0 = b0 > 0 ? (f0 * cf1 + e0 * ce1) / b0 : 1;
+        var f0 = v.foodSales / cf1 / priceK, e0 = v.eatIn / ce1, wf0 = Math.max(0, f0), we0 = Math.max(0, e0);
+        var vol0 = wf0 + we0 > 0 ? (wf0 * cf1 + we0 * ce1) / (wf0 + we0) : 1;
         o.foodSales = f0; o.eatIn = e0;
         o.foodBuy = v.foodBuy / vol0 / buyK;
         o.appFee = v.appFee / cf1; o.deliveryFee = v.deliveryFee / cf1;

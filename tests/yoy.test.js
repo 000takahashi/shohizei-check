@@ -223,3 +223,47 @@ test('CSV の見出しは「試算・目安」で、成立前の言い方をし�
   assert.strictEqual(rows[0][0], '消費税1%チェッカー 前年とくらべる見通し（試算・目安）');
   assert.ok(!JSON.stringify(rows).includes('法案'));
 });
+
+// ---- Codex 依頼文57 の指摘 ----
+const allFinite = (f) => {
+  const nums = [];
+  for (const r of f.rows) for (const side of ['prev', 'next']) for (const k of Object.keys(r[side])) nums.push(r[side][k]);
+  for (const k of ['sales', 'tax', 'keep']) nums.push(f.diff[k]);
+  JSON.stringify(Y.csvRows(f, 'x')).replace(/-?\d+(\.\d+)?|Infinity|NaN/g, (m) => { nums.push(Number(m)); return m; });
+  return nums.every(Number.isFinite);
+};
+
+test('返品が上回った月と量の変化を重ねても、仕入れがマイナスや無限大にならない', () => {
+  const cases = [
+    { saleR: 100_000, saleS: -90_000 }, { saleR: -90_000, saleS: 100_000 },
+    { saleR: 50_000, saleS: -50_000 }, { saleR: -30_000, saleS: -20_000 }, { saleR: 0, saleS: 0 },
+  ];
+  for (const c of cases) {
+    for (const year of ['2027', '2028']) { // 2027 は帳簿8%→1%、2028 は帳簿1%（2028年の帳簿）→ 2029 で1%→8%
+      const ym = year + '-04';
+      const base = Y.fromBulk({ byMonth: { [ym]: { saleR: c.saleR, saleS: c.saleS, buyR: 50_000, buyS: 0 } } }, 'eatIn');
+      for (const custFood of [-30, 0, 30]) for (const method of ['general', 'simple']) {
+        const start = year === '2027' ? '2027-01' : '2029-01';
+        const f = Y.forecast(base, { start, method, pricePass: 0.5, foodPass: 0.5, custFood, custEat: 0, kubun: KUBUN });
+        assert.ok(allFinite(f), JSON.stringify({ c, year, custFood, method }));
+        for (const r of f.rows) {
+          assert.ok(r.next.costs >= 0 && r.prev.costs >= 0, '仕入れの返品が無いのに仕入れがマイナス ' + JSON.stringify({ c, year, custFood, ym: r.ym }));
+        }
+      }
+    }
+  }
+});
+
+test('Codex の再現例：8%→1%で店内飲食の返品が上回っても、仕入れは持ち帰りの量で動く', () => {
+  const base = Y.fromBulk({ byMonth: { '2026-04': { saleR: 100_000, saleS: -90_000, buyR: 50_000, buyS: 0 } } }, 'eatIn');
+  const f = Y.forecast(base, { start: '2027-01', method: 'general', pricePass: 0, foodPass: 1, custFood: -30, custEat: 0, kubun: KUBUN });
+  const apr = f.rows.find((r) => r.month === 4);
+  near(apr.next.costs, 50_000 * 0.7 * 1.01, '仕入れ（税込）は 3割減の 1% 込み');
+});
+
+test('帳簿の税率がその月のふつうの税率と違う月を知らせる', () => {
+  const r = B.run('日付,収支区分,勘定科目,税区分,金額\n2028/04/01,収入,売上高,課税売上8%（軽）,108000\n2026/04/01,収入,売上高,課税売上1%,101000\n2027/05/01,収入,売上高,課税売上1%,101000\n2026/05/01,収入,売上高,課税売上10%,110000\n', {});
+  assert.deepStrictEqual(Object.keys(r.rateOdd).sort(), ['2026-04', '2028-04']);
+  const base = Y.fromBulk(r, 'eatIn');
+  assert.deepStrictEqual(base.odd, ['2028-04']); // 新しい12か月（2027-05〜2028-04）の中だけ
+});

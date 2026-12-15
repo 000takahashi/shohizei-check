@@ -79,7 +79,7 @@
 
     var totals = { saleR: 0, saleS: 0, buyR: 0, buyS: 0 };
     var counts = { saleR: 0, saleS: 0, buyR: 0, buyS: 0 };
-    var byMonth = {}, rowYm = '', cut = 0;
+    var byMonth = {}, rowYm = '', cut = 0, rateOdd = {};
     var skipped = {}, used = 0, from = '', to = '', dateIssues = {}, undated = 0, undatedLines = [];
     function skip(reason) { skipped[reason] = (skipped[reason] || 0) + 1; }
     function add(c, amount, taxV, sign) {
@@ -89,6 +89,11 @@
       totals[k] += ex * sign;
       counts[k]++;
       if (c.rate === 'c') cut++;
+      // 食料品の行の税率が、その月のふつうの税率（令和9年4月〜令和11年3月は1%、ほかは8%）と違う月を覚える
+      if (rowYm && c.rate !== 's') {
+        var yv = Number(rowYm.slice(0, 4)) * 100 + Number(rowYm.slice(5, 7));
+        if ((c.rate === 'c') !== (yv >= 202704 && yv <= 202903)) rateOdd[rowYm] = (rateOdd[rowYm] || 0) + 1;
+      }
       // 月ごと（前年とくらべる見通しに使う）。日付の読めない行は入れない
       if (rowYm) {
         var b = byMonth[rowYm] || (byMonth[rowYm] = { saleR: 0, saleS: 0, buyR: 0, buyS: 0 });
@@ -130,7 +135,7 @@
     if (from && to) months = (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 + Number(to.slice(5, 7)) - Number(from.slice(5, 7)) + 1;
     Object.keys(totals).forEach(function (k) { totals[k] = Math.round(totals[k]); });
     Object.keys(byMonth).forEach(function (ym) { Object.keys(byMonth[ym]).forEach(function (k) { byMonth[ym][k] = Math.round(byMonth[ym][k]); }); });
-    return { headers: t.headers, map: map, journal: journal, included: included, totals: totals, byMonth: byMonth, counts: counts, used: used, rows: t.rows.length, skipped: skipped, from: from, to: to, months: months, truncated: t.truncated, read: t.read, dateIssues: dateIssues, undated: undated, undatedLines: undatedLines, cut: cut };
+    return { headers: t.headers, map: map, journal: journal, included: included, totals: totals, byMonth: byMonth, counts: counts, used: used, rows: t.rows.length, skipped: skipped, from: from, to: to, months: months, truncated: t.truncated, read: t.read, dateIssues: dateIssues, undated: undated, undatedLines: undatedLines, cut: cut, rateOdd: rateOdd };
   }
 
   /*

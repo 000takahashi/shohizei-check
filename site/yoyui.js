@@ -44,6 +44,7 @@
       el.textContent = '帳簿のCSVの月ごとの数字（' + ymText(base.from) + '〜' + ymText(base.to) + '）を使っています。同じ月どうしで比べます。'
         + (miss > 0 ? '帳簿に無い月が' + miss + 'か月（' + base.lack.map(function (ym) { return ymText(ym); }).join('・') + '）あり、その月は0円として扱います。' : '')
         + (base.neg && base.neg.length ? '返品や値引きが売上・仕入れを上回った月（' + base.neg.map(function (ym) { return ymText(ym); }).join('・') + '）は、マイナスのまま計算しています。' : '')
+        + (base.odd && base.odd.length ? '帳簿に、その月の標準的な食料品の税率と異なる取引があります（' + base.odd.map(function (ym) { return ymText(ym); }).join('・') + '）。見通しでは、その月の税率に合わせて計算するため、帳簿の税込金額と異なる場合があります。' : '')
         + (base.old ? 'これより前の月（' + base.old + 'か月分）は、新しい12か月に入らないため使っていません。' : '');
     } else {
       el.textContent = '試算の画面の1年分を、12か月に均して使っています（月ごとの波は入っていません）。食料品が8%の時の数字として扱います。';
@@ -130,8 +131,8 @@
       n.hidden = set.current !== 'tokurei';
       n.textContent = '2割・3割特例は、この見通しには入れていません。本則課税か簡易課税をお選びください。';
     }
-    if (input && input.foodPass !== undefined && !$('yoFoodPass').dataset.chosen) {
-      var fp = String(input.foodPass);
+    if (set && set.foodPass !== undefined && !$('yoFoodPass').dataset.chosen) {
+      var fp = String(set.foodPass);
       if (['1', '0.5', '0'].indexOf(fp) >= 0) $('yoFoodPass').value = fp;
     }
     render();
