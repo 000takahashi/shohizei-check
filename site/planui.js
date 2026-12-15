@@ -57,7 +57,7 @@
     li.appendChild(el('b', f.form));
     if (f.info) {
       li.appendChild(el('span', f.when, 'pl-date'));
-      li.appendChild(el('p', perText(r.periods[f.index]) + ' の期間は、届出をしなくても免税事業者になります（基準期間の課税売上高が1,000万円以下で、特定期間の判定でも要件を満たす場合。特定期間は売上に代えて給与等の支払額で判定することもできます）。この届出は期限ではなく、事由が生じたら速やかにご提出ください。'));
+      li.appendChild(el('p', (f.highAssetEnd ? '高額特定資産の決まりが終わるため、' : '') + perText(r.periods[f.index]) + ' の期間は、届出をしなくても免税事業者になります（基準期間の課税売上高が1,000万円以下で、特定期間の判定でも要件を満たす場合。特定期間は売上に代えて給与等の支払額で判定することもできます）。この届出は期限ではなく、事由が生じたら速やかにご提出ください。'));
       return li;
     }
     li.appendChild(el('span', wa(f.deadline) + ' まで', 'pl-date'));
@@ -65,7 +65,9 @@
       + (f.tokurei ? '2割・3割特例を受けた次の年の特例により、この期間の申告期限までにご提出いただければ間に合います。' : f.special ? '特例により、この期間の中にご提出いただければ間に合います。届出書の参考事項の欄には「飲食料品特例」とご記入ください。' : 'この期間が始まる前日が期限です。')
       + (f.to === 'simple' ? '簡易課税は、選択すると2年間は継続していただく必要があります。' : '')
       + (f.from === 'exempt' ? '課税事業者を選択すると、2年間は課税事業者のままとなります（一定の場合は3年）。' : '')
-      + (f.to === 'exempt' ? '課税事業者を選んだ期間の初日から2年を経過する日の属する課税期間が始まるまでは、この届出を出せません。' : '')));
+      + (f.to === 'exempt' ? '課税事業者を選んだ期間の初日から2年を経過する日の属する課税期間が始まるまでは、この届出を出せません。' : '')
+      + (f.highAssetEnd ? '高額特定資産の決まりで課税事業者になっていた期間が終わり、選択届を出さなければ、この期間は免税事業者になるためです。' : '')
+      + (f.notBefore ? '高額特定資産の決まりにより、' + wa(f.notBefore) + 'より前には出せません。' : '')));
     return li;
   }
   function pathText(path) { return path.map(function (m) { return LABEL[m]; }).join(' → '); }
@@ -104,18 +106,21 @@
       r.best.filings.forEach(function (f) { ol.appendChild(filingItem(f, r)); });
       box.appendChild(ol);
     }
-    // 選択届をすでに出していて、2年の継続期間を終えた人の道（出発点が違う）
+    // 選択届をすでに出している人の道（出発点が違う。2年の継続期間は始めた時期のお答えで入れる）
     var e = r.ifElected;
     if (e) {
-      box.appendChild(el('h3', 'すでに課税事業者選択届出書を出している場合'));
-      if (e.same) box.appendChild(el('p', '選択届を出してから2年を過ぎている場合も、最も少ない道は同じです。' + (e.filings.length ? '要る届出は次のとおりです（目安）' + (r.best.filings.some(f => f.elect || f.info) ? '（上の一覧の' + r.best.filings.filter(f => f.elect || f.info).map(f => f.form).join('と') + 'は不要です）' : '') + '。' : '届出は不要です。')));
-      else box.appendChild(el('p', '選択届を出してから2年を過ぎている場合の最も少ない道は「' + pathText(e.path) + '」で、通算 ' + taxText(e.total) + '（今のままより約' + man(e.saving) + '少ない）です。' + (e.filings.length ? 'ご提出いただく届出は次のとおりです。' : '届出は不要です。')));
+      box.appendChild(el('h3', 'すでに課税事業者選択届出書を提出している場合'));
+      if (e.same) box.appendChild(el('p', 'すでに課税事業者選択届出書を提出している場合も、最も少ない道は同じです。' + (e.filings.length ? '要る届出は次のとおりです（目安）' + (r.best.filings.some(f => f.elect || f.info) ? '（上の一覧の' + r.best.filings.filter(f => f.elect || f.info).map(f => f.form).join('と') + 'は不要です）' : '') + '。' : '届出は不要です。')));
+      else box.appendChild(el('p', 'すでに課税事業者選択届出書を提出している場合の最も少ない道は「' + pathText(e.path) + '」で、通算 ' + taxText(e.total) + '（今のままより約' + man(e.saving) + '少ない）です。' + (e.filings.length ? 'ご提出いただく届出は次のとおりです。' : '届出は不要です。')));
       if (e.filings.length) { var ol2 = el('ol', null, 'pl-steps'); e.filings.forEach(function (f) { ol2.appendChild(filingItem(f, r)); }); box.appendChild(ol2); }
-      box.appendChild(el('p', '選んでから2年を過ぎていない場合は、上の「まだ出していない場合」と同じく、2年間は課税事業者のままとなります。インボイスの登録を受けている場合は、免税事業者になるには登録の取消しを求める届出書（取り消したい課税期間の初日から起算して15日前の日まで）も必要です。', 'bk-hint'));
+      box.appendChild(el('p', 'この欄は、選択届を出してから2年を過ぎていない場合は、その間は課税事業者のままとして計算しております（今の方式を始めた時期のお答えで見ています）。インボイスの登録を受けている場合は、免税事業者になるには登録の取消しを求める届出書（取り消したい課税期間の初日から起算して15日前の日まで）も必要です。', 'bk-hint'));
     }
     // 期限をカレンダーに入れる（ファイルはこの端末で作る。どこにも送らない）
-    var evMain = calEvents(r, r.best.filings, r.twoStarts ? '（選択届をまだ出していない場合）' : '');
-    var evElect = e && !e.same ? calEvents(r, e.filings, '（選択届を出している場合）') : [];
+    var both = !!e;
+    var evMain = calEvents(r, r.best.filings, both || r.twoStarts ? '（選択届をまだ出していない場合）' : '');
+    // 道が同じでも、要る届出と期限が違えば、選択届を出している場合の予定も作る
+    var key = function (fs) { return fs.filter(function (f) { return !f.info; }).map(function (f) { return f.form + '|' + f.deadline; }).join(','); };
+    var evElect = e && key(e.filings) !== key(r.best.filings) ? calEvents(r, e.filings, '（選択届を出している場合）') : [];
     if (window.IcsKit && (evMain.length || evElect.length)) {
       var cal = el('div', null, 'bk-actions pl-noprint');
       var addCal = function (label, ev) {
@@ -144,11 +149,11 @@
     // 方式を変えない場合の比べ
     box.appendChild(el('h3', 'ずっと同じ方式にした場合の合計'));
     box.appendChild(table(['方式', '合計'], r.constant.map(function (c) {
-      return { cells: [LABEL[c.key] + (c.key === r.current ? '（今）' : ''), taxText(c.total) + (c.reachable ? '' : '（届出の期限を過ぎているため、最初の期間からは選択できません）')] };
+      return { cells: [LABEL[c.key] + (c.key === r.current ? '（今）' : ''), taxText(c.total) + (c.reachable ? '' : '（今の条件や届出の期限により、最初の期間から続けては選べません）')] };
     })));
 
     if (r.notes.length) { var ul = el('ul', null, 'pl-notes'); r.notes.forEach(function (t) { ul.appendChild(el('li', t)); }); box.appendChild(ul); }
-    box.appendChild(el('p', '前提：売上と仕入れは毎年同じとし、1%の月と8%の月を月数で按分しています。1%が終わる時の届出の特例はまだ公表されていないため、通常の期限で計算しています。高額な設備を購入した場合の3年間の継続義務、インボイスの2割・3割特例、75%ルール、端数処理は含めていません。結果は目安です。届出と申告につきましては、税理士または税務署にご確認ください。', 'bk-hint'));
+    box.appendChild(el('p', '前提：売上と仕入れは毎年同じとし、1%の月と8%の月を月数で按分しています。1%が終わる時の届出の特例はまだ公表されていないため、通常の期限で計算しています。高額特定資産の決まりは、買った月を入れた時だけ期間ごとに判定しています（建てている途中の年は入れていません）。インボイスの2割・3割特例、75%ルール、端数処理は含めていません。結果は目安です。届出と申告につきましては、税理士または税務署にご確認ください。', 'bk-hint'));
 
     var act = el('div', null, 'bk-actions pl-noprint');
     var pb = el('button', '印刷する（税理士の先生へのご相談用）', 'bk-btn'); pb.type = 'button';

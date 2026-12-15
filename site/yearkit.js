@@ -32,7 +32,15 @@
   /** 食料品8%の1年分で、方式ごとの納税を比べる。p は compute と同じ（current を足す）。 */
   function normalYear(p) {
     // 2割・3割特例はこの画面の比べに入れない（画面の説明どおり）。登録済み（invoice）はそのまま引き継ぐ＝免税は選べない
-    var r = S.compute(Object.assign({}, p, { foodRate: S.RATE.foodNow, tokurei: false }));
+    // 期間（p.start・p.end）があれば、インボイスの無い仕入れの割合（仕入れの月で80%→70%→50%…）と
+    // 高額特定資産の制限を、その期間で決める
+    var extra = { foodRate: S.RATE.foodNow, tokurei: false };
+    if (p.start && p.end) {
+      var nr = S.noInvoiceRateAvg(p.start, p.end);
+      if (nr !== null) extra.noInvoiceRate = nr;
+      extra.highAsset = S.highAssetBound(p, p.start, p.end);
+    }
+    var r = S.compute(Object.assign({}, p, extra));
     var pick = function (k) { for (var i = 0; i < r.options.length; i++) if (r.options[i].key === k) return r.options[i]; };
     var input = ['general', 'simple', 'exempt'].indexOf(p.current) >= 0 ? p.current : 'general';
     var current = pick(input).allowed ? input : 'general';
@@ -40,7 +48,7 @@
     var sw = best.key !== current && stay - best.tax >= 1;
     // 簡易課税は、1年だけ少なくても2年は続ける。免税⇄簡易は届出が2つ要るので、ここでは名前を出さない
     return {
-      options: r.options, current: current, currentAllowed: pick(input).allowed,
+      options: r.options, current: current, noInvoiceRate: r.noInvoiceRate, highAsset: r.highAsset, notes: r.notes, currentAllowed: pick(input).allowed,
       stayTax: stay, bestKey: best.key, bestTax: best.tax, saving: sw ? stay - best.tax : 0, shouldSwitch: sw,
       form: sw ? (FORMS[current + '>' + best.key] || null) : null,
     };

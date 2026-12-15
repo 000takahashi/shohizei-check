@@ -6,6 +6,8 @@ import { plan, cleanPlan, periods, teaser, SAMPLE } from '../functions/_lib/plan
 import { pricing, cleanPricing, SAMPLE as PRICE_SAMPLE, PRICE_LIMIT } from '../functions/_lib/pricing.mjs';
 import { onPlan, onPricing } from '../functions/api/paid.mjs';
 import { signPass } from '../functions/_lib/pass.mjs';
+// 販売開始日を知らせた後の動き（4月1日からの 402・販売）を試す。知らせる前は日付を過ぎても無料のまま（pass.test の★のテスト）
+createRequire(import.meta.url)('../site/shopinfo.js')._setSaleDateShown(true);
 const require = createRequire(import.meta.url);
 const S = require('../site/calc.js');
 
@@ -93,16 +95,21 @@ test('★今の方式を始めた時期: 2年たっていなければ、通常�
   assert.equal(sp.best.filings[0].special, true);
   // 届出で課税事業者を選んだばかりの人（選択済みの見通し）は、その間は免税に戻らない
   const g = run({ eatIn: 0, foodSales: 9000000, foodBuy: 2000000, otherBuy: 1000000, baseSales: 9000000, current: 'general', foodKubun: 2, since: 'this' });
-  // 始めた時期を選んだ人は、今の方式から出発する道だけが主の結果（免税からの道と混ぜない）
-  assert.equal(g.twoStarts, false);
-  assert.equal(g.ifElected, null);
-  assert.notEqual(g.best.path[0], 'exempt');
-  assert.notEqual(g.best.path[1], 'exempt');
+  // 選択届が「わからない」人は、出していない場合と出している場合の両方を見せる（2つ目の欄は今の方式から）
+  assert.equal(g.twoStarts, true);
+  assert.ok(g.ifElected);
+  assert.notEqual(g.ifElected.path[0], 'exempt');
+  assert.notEqual(g.ifElected.path[1], 'exempt');
+  // 出していると答えた人は、今の方式から出発する道だけが主の結果
+  const gy = run({ eatIn: 0, foodSales: 9000000, foodBuy: 2000000, otherBuy: 1000000, baseSales: 9000000, current: 'general', foodKubun: 2, since: 'this', elected: 'yes' });
+  assert.equal(gy.ifElected, null);
+  assert.deepEqual(gy.best.path, g.ifElected.path);
   assert.equal(run({ eatIn: 0, foodSales: 9000000, foodBuy: 2000000, otherBuy: 1000000, baseSales: 9000000, current: 'general', foodKubun: 2, since: 'old' }).twoStarts, true);
   // 簡易を始めたばかりの人も、主の結果で最初の期間から免税にはならない
-  const s1 = run({ eatIn: 0, foodSales: 9000000, foodBuy: 2000000, otherBuy: 1000000, baseSales: 9000000, current: 'simple', foodKubun: 2, since: 'last' });
+  const s1 = run({ eatIn: 0, foodSales: 9000000, foodBuy: 2000000, otherBuy: 1000000, baseSales: 9000000, current: 'simple', foodKubun: 2, since: 'last', elected: 'yes' });
   assert.equal(s1.twoStarts, false);
   assert.equal(s1.best.path[0], 'simple');
+  assert.equal(run({ eatIn: 0, foodSales: 9000000, foodBuy: 2000000, otherBuy: 1000000, baseSales: 9000000, current: 'simple', foodKubun: 2, since: 'last' }).ifElected.path[0], 'simple');
   assert.equal(cleanPlan({ ...SAMPLE, since: 'x' }).input.since, 'old');
 });
 
@@ -121,19 +128,19 @@ test('★選択届を出しているか: 出している人は今の方式から
   assert.equal(no.ifElected, null);
   assert.deepEqual(no.best.path, un.best.path);
   assert.ok(no.notes.some((n) => n.startsWith('この見通しは、課税事業者選択届出書を出していない方')));
-  assert.ok(!no.notes.some((n) => n.includes('「すでに課税事業者選択届出書を出している場合」')));
+  assert.ok(!no.notes.some((n) => n.includes('「すでに課税事業者選択届出書を提出している場合」')));
   // 始めたばかりでも、出していないと答えた人は免税から（選んだ2年の決まりは無い）
   const noNew = run({ ...o, elected: 'no', since: 'this' });
   assert.equal(noNew.twoStarts, true);
   assert.ok(!noNew.notes.some((n) => n.startsWith('届出で課税事業者を選んでから2年間')));
   // 簡易と課税事業者を同じ時期に選んだ人は、特例で本則へ移っても、課税事業者の2年が残る（すぐ免税には戻らない）
   const w = { eatIn: 0, foodSales: 14000000, foodBuy: 13000000, otherBuy: 0, baseSales: 9000000, current: 'simple', foodKubun: 1, since: 'this' };
-  for (const el of ['yes', 'unknown']) {
-    const r = run({ ...w, elected: el });
-    assert.notEqual(r.best.path[0], 'exempt');
-    assert.notEqual(r.best.path[1], 'exempt');
-    assert.ok(r.notes.some((n) => n.startsWith('課税事業者選択届出書も簡易課税と同じ時期に')));
-  }
+  const wy = run({ ...w, elected: 'yes' });
+  assert.notEqual(wy.best.path[0], 'exempt');
+  assert.notEqual(wy.best.path[1], 'exempt');
+  assert.ok(wy.notes.some((n) => n.startsWith('課税事業者選択届出書も簡易課税と同じ時期に')));
+  const wu = run({ ...w, elected: 'unknown' });
+  assert.deepEqual(wu.ifElected.path, wy.best.path); // わからない人の2つ目の欄は、出している人の結果と同じ
   // 売上が1,000万円を超えていれば、答えにかかわらず今の方式から
   assert.equal(run({ ...o, baseSales: 20000000, elected: 'no' }).twoStarts, false);
 });
@@ -197,7 +204,7 @@ test('★最初の課税事業者選択届出書と期限を、届出の一覧�
   assert.deepEqual(forms(r.ifElected.filings), [['課税事業者選択不適用届出書', '2028-12-31']]);
   const csv = require('../site/plancsv.js').rows(r, '2026-11-15').map((x) => x.join(',')).join('\n');
   assert.match(csv, /課税事業者選択届出書,2027-12-31,2027年1月〜2027年12月,免税事業者（課税事業者を選択）,本則課税,飲食料品特例/);
-  assert.match(csv, /すでに課税事業者選択届出書を出していて、2年を過ぎている場合/);
+  assert.match(csv, /すでに課税事業者選択届出書を提出している場合/);
   const ui = require('node:fs').readFileSync(new URL('../site/planui.js', import.meta.url), 'utf8');
   assert.match(ui, /calEvents\(r, r\.best\.filings/); // カレンダーは届出の一覧から作る（速やかに出す届出は入れない）
 });

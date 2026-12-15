@@ -8,7 +8,7 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="description" content="令和9年4月からの食料品の消費税1%（案）で、飲食店・食品の卸・小売の税額が本則課税・簡易課税・免税でいくらになるかを比べ、出す届出と期限の目安をお示しする無料ツールです。">
 <meta property="og:title" content="消費税1%チェッカー｜食料品1%の申告方式と届出の期限">
-<meta property="og:description" content="食料品の消費税を1%にする法案（参議院で審議中）が成立した場合の2年間、本則・簡易・免税のどれが少ないか。届出の期限まで目安を示します。">
+<meta property="og:description" content="食料品の消費税を1%にする法律（令和8年12月14日成立）の2年間、本則・簡易・免税のどれが少ないか。届出の期限まで目安を示します。">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://shohizei-check.com/">
 <meta property="og:image" content="https://shohizei-check.com/og.png">
@@ -1627,7 +1627,7 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
     <div class="nav-foot">
       <p class="nav-foot-title">もとにしている資料</p>
       <p class="nf-row"><span>国税庁のパンフレット</span><b>令和8年9月</b></p>
-      <p class="nf-row"><span>法案</span><b>衆議院で可決（11月6日）・参議院で審議中</b></p>
+      <p class="nf-row"><span>法律</span><b>成立（12月14日）</b></p>
     </div>
   </nav>
 
@@ -1659,7 +1659,7 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
   function el(tag, text, cls) { var e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; }
   var price = S.PLANS.map(function (p) { return p.days + '日間 ' + p.yen.toLocaleString('ja-JP') + '円'; }).join('・'), next = '';
   if (free) next = S.paidStartText();
-  box.appendChild(el('p', free ? S.freeText() + 'まで、有料の機能も無料でお使いいただけます。ご登録もお支払いも不要です。' : '有料パスで、次の機能をお使いいただけます。', 'fn-lead'));
+  box.appendChild(el('p', free ? S.freeUntilPhrase() + '、有料の機能も無料でお使いいただけます。ご登録もお支払いも不要です。' : '有料パスで、次の機能をお使いいただけます。', 'fn-lead'));
   var acts = el('div', '', 'fn-acts');
   items.forEach(function (it) { var a = el('a', it[0], 'fn-btn'); a.href = it[1]; acts.appendChild(a); });
   box.appendChild(acts);
@@ -1739,7 +1739,13 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
           </div>
           <div class="stack adv" id="exemptChecks">
             <label class="check"><input type="checkbox" id="invoice"><span><b>インボイス発行事業者の登録をしている</b><br><small class="muted">ご登録中は、免税事業者になることはできません。</small></span></label>
-            <label class="check" id="tokureiRow"><input type="checkbox" id="tokurei"><span><b>インボイスの登録をきっかけに、免税事業者から課税事業者になった（個人）</b><br><small class="muted">2年前の課税売上高が1,000万円以下で、前年1〜6月の売上と給与がどちらも1,000万円を超えていなければ、令和9年分は3割特例（売上の税の3割を納める）も比べます。届出は要りません。法人は対象外です。</small></span></label>
+            <label class="check" id="tokureiRow"><input type="checkbox" id="tokurei"><span><b>インボイスの登録をきっかけに、免税事業者から課税事業者になった（個人）</b><br><small class="muted">2年前の課税売上高が1,000万円以下で、前年1〜6月の売上と給与がどちらも1,000万円を超えていなければ、令和9年分は3割特例（売上の税の3割を納める。1%の食料品の売上の税は、全額引けるので納めずに済む）も比べます。届出は要りません。3割特例は、法人は対象外です。</small></span></label>
+            <label class="check"><input type="checkbox" id="highAsset"><span><b>本則課税の時に、税抜1,000万円以上の設備や建物を買った・建てた（その後3年のうち）</b><br><small class="muted">買った課税期間の初日から3年を過ぎる日を含む課税期間までは、簡易課税・免税・2割/3割特例を選べません（高額特定資産の決まり。<a href="https://www.nta.go.jp/taxes/shiraberu/taxanswer/shohi/6502.htm" target="_blank" rel="noopener">国税庁 No.6502</a>）。対象は設備や建物のほか、1,000万円以上の商品（棚卸資産）も含みます。</small></span></label>
+            <div class="field" id="highAssetDateField">
+              <div class="field-head"><label for="highAssetDate">買った月（自分で建てた時は、完成した月）</label></div>
+              <input type="month" id="highAssetDate" min="2020-01" max="2035-12">
+              <span class="hint">入れると、制限が終わった後の年は他の方式とも比べます。空のままだと、どの年も本則課税だけで比べます。自分で建てる資産は、建てている途中で仕入れの合計が税抜1,000万円以上になると、完成前の年から制限を受けることがあります。建てている途中の年や、一定の調整対象固定資産の決まりは入れていないので、当てはまる方は税務署か税理士にお確かめください。</span>
+            </div>
             <label class="check"><input type="checkbox" id="specifiedOver"><span><b>前年の1〜6月の売上と給与が、どちらも1,000万円を超えた</b><br><small class="muted">法人の場合は、前事業年度の開始から6か月間が対象です。いずれも超えた場合は、免税事業者になることはできません。</small></span></label>
           </div>
         </div>
@@ -1837,6 +1843,22 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
             </div>
             <span class="hint">お酒・消耗品・店舗の家賃・光熱費・設備などが該当します。給与と保険料は含めないでください。カードやQR決済の手数料は、明細や請求書に10%の消費税があるものだけ入れます（消費税がかからない手数料もあります）。</span>
             <span class="hint yearly" data-for="otherBuy"></span>
+          </div>
+          <div class="field full-mobile">
+            <div class="field-head"><label for="noInvoiceFoodPct">食材の仕入れのうち、インボイスが無い相手からの割合</label></div>
+            <div class="input-wrap">
+              <input type="number" id="noInvoiceFoodPct" inputmode="decimal" step="1" min="0" max="100" placeholder="0">
+              <span class="input-unit">%</span>
+            </div>
+            <span class="hint">登録番号のある請求書や領収書が無い相手（免税の農家や個人の業者など）からの分です。本則課税では、その消費税の一部しか引けません（令和8年9月までは80%、令和10年9月までは70%、令和12年9月までは50%、令和13年9月までは30%）。1万円未満で全額を引ける特例（少額特例）の分は入れないでください。</span>
+          </div>
+          <div class="field full-mobile">
+            <div class="field-head"><label for="noInvoiceOtherPct">10%の仕入れ・経費のうち、インボイスが無い相手からの割合</label></div>
+            <div class="input-wrap">
+              <input type="number" id="noInvoiceOtherPct" inputmode="decimal" step="1" min="0" max="100" placeholder="0">
+              <span class="input-unit">%</span>
+            </div>
+            <span class="hint">食材と税率が違うので、別々に入れます。引ける割合は上と同じで、仕入れの時期で変わります。</span>
           </div>
         </div>
         <details class="fold adv" id="foldFee">
@@ -1986,7 +2008,7 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
       <div class="acc-body">
       <p>令和9年4月1日から令和11年3月31日までの2年間、食料品（お酒と外食を除く飲食料品）の消費税が8%から1%に下がる予定です。このツールは、お店の1年分の売上と仕入れから、<b>本則課税（一般課税）・簡易課税・免税事業者のどれで申告すると、納める消費税が一番少なくなるか</b>を試算します。方式を変える場合は、出す届出の名前と期限もあわせて示します。</p>
       <p>店内飲食が中心の飲食店、持ち帰り・弁当・惣菜のお店、食品の卸・小売・製造のお店を想定しています。同じ「食料品が1%になる」でも、店内飲食が多いお店は納税が増え、食品を売るお店は納税が減るか還付が出るなど、業種によって向きが逆になります。</p>
-      <p>法案は令和8年11月6日に衆議院で可決され、参議院で審議中です。この試算は法案の成立を前提にしています。入れた数字はお使いの端末の中だけで計算し、当サイトのサーバーには送りません。</p>
+      <p>法律は令和8年12月14日に成立しました。入れた数字はお使いの端末の中だけで計算し、当サイトのサーバーには送りません。</p>
       </div>
     </details>
     <details>
@@ -2192,6 +2214,7 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
           </select>
         </label>
       </div>
+      <p class="bk-hint pl-noprint">始めた時期は、簡易課税の方と、課税事業者選択届出書を出して課税事業者になった方だけに使います。本則課税で選択届を出していない方には、2年の決まりはかかりません。</p>
       <div class="bk-actions pl-noprint">
         <button type="button" class="bk-btn primary" id="plGo">通しの見通しを出す</button>
         <button type="button" class="bk-btn" id="plSample">見本で見る</button>
@@ -2320,7 +2343,7 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
       <h4>8. 法律と裁判所</h4>
       <p>この規約は、日本の法律に従います。争いになった時は、運営者の住所地を受け持つ地方裁判所を、最初の裁判所とします。</p>
       <p>お問い合わせは、<a href="#about" data-view="about">運営者情報</a>のメールアドレスへお送りください。使い方や不具合のご連絡にはお答えしますが、個別の税務のご相談（お店の数字を見て、どうするのがよいか等）にはお答えしておりません。税理士または税務署にご相談ください。</p>
-      <p class="tm-date">2026年11月25日 制定・2026年12月5日 改定（2027年1月1日からの有料パス）</p>
+      <p class="tm-date">2026年11月25日 制定・2026年12月5日 改定（有料パスの決まりを足した改定）</p>
     </section>
   </section>
 
@@ -2417,6 +2440,32 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
       <h3>レジと値札の準備</h3>
       <p>4月1日から、持ち帰りと食品の販売は1%で計算します。レジや会計ソフトの税率の設定を、1%の区分で打てるように切り替えておく必要があります。レジの会社によっては、設定の変更や機種の入れ替えに時間がかかることがあります。</p>
       <p>値札やメニューは、税込の総額で表示する決まりがあります。持ち帰りのお値段を下げるか、据え置くかを決めておくと、4月1日の表示の切り替えがあわてずに済みます。持ち帰りのお値段の決め方は、「<a href="#price" data-view="price">持ち帰りの値付け</a>」で試せます。</p>
+      <p>値札の張り替えには特例があります。令和9年2月1日〜5月31日と、令和11年2月1日〜5月31日に、張り替えが間に合わないなど、本来の税込価格を表示するのが難しい事情がある時の決まりです。その時は、実際に支払う金額をお客様が誤解しないための工夫（「レジで正しい税率で精算します」の掲示など）をすれば、切り替え前か後の税込価格を出しておけます（法律の第6条）。免税事業者の方は、この特例の対象外です。</p>
+      <p>レジの入れ替えや改修には、国の補助があります。中小企業庁の「デジタル化・AI導入補助金」で、令和8年9月15日以降に導入した補助の対象のスマートレジや、対象となるPOSレジの改修などは、あとから申請できる制度があります（事前着手制度）。金額の上限や申請の時期は、公募要領が出てからでないと確かめられません。正式な条件は、<a href="https://www.chusho.meti.go.jp/keiei/gijut/2026/260915001.html" target="_blank" rel="noopener">中小企業庁のページ</a>と、これから出る公募要領でご確認ください。</p>
+    </section>
+    <section class="doc-card">
+      <h3>減税に合わせた国の支援</h3>
+      <p>減税に合わせた国の支援には、法律で決まったものと、これから予算で決まるものがあります。令和8年12月15日の時点で分かっている事をまとめました。金額や条件は変わることがあるので、申し込む前に役所のページでご確認ください。</p>
+      <ul>
+        <li>働く方への支援金（就業者負担軽減支援金）：同じ法律で決まりました。給料や事業などの所得があり、所得の額や、税と社会保険料の負担について一定の条件にあてはまる方に、令和9年度から年度ごとに支給されます。支給するのは、原則としてその年の1月1日に住所があった市町村です。金額や所得の基準は、これから政令で決まります。市町村への申請が必要になる場合があります。</li>
+        <li>レジの入れ替えや改修の補助：上の「レジと値札の準備」のとおり、中小企業庁の制度があります。</li>
+        <li>外食のお店への支援（検討中）：店内飲食は10%のままなので、飲食代の割引券を出すお店を国が助ける方向と報じられています。今回の法律に具体的な中身は入っておらず、農林水産省は予算を決める中で支援の中身を具体化するとしています。</li>
+        <li>小規模な農林漁業者への給付（検討中）：免税事業者や簡易課税の農家などでは、減税に合わせて売る値段が下がる一方、肥料や農機具、燃料などにかかる消費税は10%のままなので、手取りが減ることがあります。売上に応じた給付を行う方向と報じられていますが、今回の法律に具体的な中身は入っておらず、農林水産省は予算を決める中で支援の中身を具体化するとしています。</li>
+      </ul>
+      <p>くわしくは、国税庁の「<a href="https://www.nta.go.jp/taxes/shiraberu/zeimokubetsu/shohi/keigenzeiritsu/zeiritsuhikisage.htm" target="_blank" rel="noopener">消費税率引下げ特設サイト</a>」、内閣官房の「<a href="https://www.cas.go.jp/jp/seisaku/shouhizei_zeigakukoujo/index.html" target="_blank" rel="noopener">飲食料品に係る消費税率の引下げ及び給付付き税額控除について</a>」、農林水産省の「<a href="https://www.maff.go.jp/j/keiei/tyosei/syouhizei.html" target="_blank" rel="noopener">飲食料品消費税率の臨時的な引下げについて</a>」でご確認ください。この計算は、支援金や給付、割引券の分を入れていません。</p>
+    </section>
+    <section class="doc-card">
+      <h3>8%のまま残る取引</h3>
+      <p>次の取引は、令和9年4月1日以降に届けても8%のままです（法律の第2条）。</p>
+      <ul>
+        <li>令和9年1月1日より前に結んだ、不特定多数のお客様に定期的に続けて届ける契約（定期便など）で、4月1日より前に代金を受け取った分。</li>
+        <li>令和9年1月1日より前に値段などの条件を出した、または出す準備を終えていた通信販売で、4月1日より前に申し込みを受け、その条件どおりに売る分。</li>
+      </ul>
+      <p>ただし、1%の税率で売ることを前提に結んだ契約や、出した条件は、8%のまま残る対象から外れます。定期便や通信販売をなさっているお店は、どの注文が8%のまま残るか、税理士または税務署にご確認ください。このツールの計算は、8%のまま残る分を分けずに、1%として計算しています。</p>
+    </section>
+    <section class="doc-card">
+      <h3>中間申告の特例</h3>
+      <p>令和9年4月1日以降に始まる中間申告の期間で、その前の課税期間が令和9年3月31日以前に始まっている場合の決まりです。前の課税期間の食品の売上と食品の仕入れを、1%だったとみなし、簡易課税や2割・3割特例の特例も当てはめて計算した額で、中間申告をすることができます（法律の第5条）。令和11年4月1日以降に始まる中間申告の期間でも、その前の課税期間が令和11年3月31日以前に始まっている場合は、8%に戻したとみなして計算できる決まりがあります。中間申告をなさっているお店は、税理士または税務署にご確認ください。</p>
     </section>
   </section>
 
@@ -2512,7 +2561,7 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
     <section class="doc-card">
       <details>
         <summary>いつから1%になりますか？</summary>
-        <p>令和9年4月1日から令和11年3月31日までの2年間です。法案は令和8年11月6日に衆議院で可決され、現在は参議院で審議中です。本ツールは法案の成立を前提としています。</p>
+        <p>令和9年4月1日から令和11年3月31日までの2年間です。法律は令和8年12月14日に成立しました。細かい決まり（政令など）が出ましたら、計算を見直します。</p>
       </details>
       <details>
         <summary>飲食店のテイクアウトも1%ですか？</summary>
@@ -2532,7 +2581,7 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
       </details>
       <details>
         <summary>2割特例や3割特例は入っていますか？</summary>
-        <p>個人の方は比べられます。インボイスの登録をきっかけに免税事業者から課税事業者になり、2年前の課税売上高が1,000万円以下の個人の方は、令和8年分は2割特例、令和9年分・10年分は3割特例（売上の税の3割を納める）を使えます。届出は要りません。「現在の申告方式」で「2割特例」を選ぶか、「インボイスの登録をきっかけに…」にチェックを入れてください。法人は対象外です。条件は税理士または税務署にご確認ください。</p>
+        <p>個人の方は比べられます。インボイスの登録をきっかけに免税事業者から課税事業者になり、2年前の課税売上高が1,000万円以下の個人の方は、令和8年分は2割特例、令和9年分・10年分は3割特例（売上の税の3割を納める。1%の食料品の売上の税は、全額引けるので納めずに済む）を使える場合があります（ほかにも使えない場合の条件があります）。届出は要りません。「現在の申告方式」で「2割特例」を選ぶか、「インボイスの登録をきっかけに…」にチェックを入れてください。3割特例は個人の方が対象です。法人も、対象となる課税期間に条件を満たせば2割特例を使えますが、この画面では法人の2割特例の税額は計算していません。条件は税理士または税務署にご確認ください。</p>
       </details>
           <details>
         <summary>お酒も1%になりますか？</summary>
@@ -2562,10 +2611,12 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
     <section class="doc-card">
       <h3>運営者</h3>
       <p>運営者：チェッカー編集室<br>連絡先：<a href="mailto:contact@shohizei-check.com">contact@shohizei-check.com</a>（計算の誤りのご指摘やご意見は、こちらまでお寄せください）<br>返事の目安：3営業日以内にお返しします（土日・祝日・年末年始を除きます）。お支払いやパスのお困りごとは、先にお返しします。</p>
-      <p>国税庁のパンフレット「飲食料品に係る2年間の消費税率引下げについて」（令和8年9月）をもとに作成しています。法案の成立や内容の変更がありましたら、速やかに計算を修正します。</p>
+      <p>国税庁のパンフレット「飲食料品に係る2年間の消費税率引下げについて」（令和8年9月）をもとに作成しています。法律は令和8年12月14日に成立しました。細かい決まり（政令など）や内容の変更がありましたら、速やかに計算を修正します。</p>
       <p>有料の機能（2年間の通しの見通し・持ち帰りの値付け）は、サーバーで計算します。入力の数字と結果は保存しません。お支払いは Stripe の画面で行っていただき、カード番号が当サイトに届くことはありません。パスは、お名前やメールアドレスを含まない有効期限つきの証票で、お使いの端末のブラウザにのみ保存されます。</p>
       <ul class="history">
+        <li>2026年12月15日：食材と10%の仕入れ・経費のそれぞれで、インボイスが無い相手からの割合を入れられるようにしました。本則課税で引ける割合は、仕入れの時期で80%・70%・50%・30%と変わるのに合わせて、課税期間ごとに計算します。あわせて、税抜1,000万円以上の資産を買った後の決まり（本則課税だけ）を、買った月から期間ごとに判定します。</li>
         <li>2026年12月11日：2027年3月31日まで、すべての機能を無料でお使いいただけます。</li>
+        <li>2026年12月14日：食料品を1%にする法律が成立したため、文を直しました。あわせて、2割・3割特例で申告する場合に、1%の食品の売上にかかる税を差し引く特例（法律の第7条）を計算に入れました。</li>
         <li>2026年12月5日：2027年1月1日から、一部の機能を有料パス（7日間300円、30日間980円、税込）にする予定です。基本の計算は無料です。</li>
         <li>2026年11月29日：2026年12月31日まで、すべての機能を無料にしました。</li>
         <li>2026年11月23日：有料の機能（2年間の通しの見通し・持ち帰りの値付け）を無料でお使いいただける期間を、12月31日まで延長しました。有料パス（7日間300円・30日間980円）が必要となるのは、2027年1月1日からです。</li>
@@ -2631,7 +2682,7 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
   <footer>
     <p class="foot-links"><a href="/checkers/">3つのチェッカー・ホーム画面に置く方法</a><a href="#about">運営者情報・プライバシーポリシー</a><a href="#pass">有料パス</a><a href="#legal">特定商取引法に基づく表記</a><a href="#terms">利用規約</a><a href="https://yunyu-rieki.com/" target="_blank" rel="noopener">姉妹サイト：輸入利益チェッカー</a><a href="https://menzei-check.com/" target="_blank" rel="noopener">姉妹サイト：免税チェッカー</a></p>
     <p class="foot-official">公式サイトは https://shohizei-check.com のみです。当サイトの画面で、お名前・ご住所・お電話番号・カード番号（すべての桁）をお伺いすることはありません。<a href="#about" data-view="about">なりすましへのご注意</a></p>
-    <p>出典：国税庁<span class="nwl">「飲食料品に係る2年間の消費税率引下げについて」（令和8年9月）</span>。法案は令和8年11月6日に衆議院で可決され、参議院で審議中です（まだ成立していません）。計算結果は一般的な目安であり、個別の税務相談に代わるものではありません。ご利用により生じた損害についての責任は、<a href="#terms" data-view="terms">利用規約</a>のとおりです。</p>
+    <p>出典：国税庁<span class="nwl">「飲食料品に係る2年間の消費税率引下げについて」（令和8年9月）</span>。法律は令和8年12月14日に成立しました。計算結果は一般的な目安であり、個別の税務相談に代わるものではありません。ご利用により生じた損害についての責任は、<a href="#terms" data-view="terms">利用規約</a>のとおりです。</p>
   </footer>
 </div>
 
@@ -2651,14 +2702,14 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
   var LABEL = { general: '本則課税', simple: '簡易課税', exempt: '免税事業者', tokurei: '2割・3割特例' };
   var MONEY = ['baseSales', 'eatIn', 'foodSales', 'otherSales', 'foodBuy', 'otherBuy', 'appFee', 'deliveryFee'];
   var FLOWS = ['eatIn', 'foodSales', 'otherSales', 'foodBuy', 'otherBuy', 'appFee', 'deliveryFee']; // 1か月で入れられる金額
-  var CHECKS = ['invoice', 'specifiedOver', 'tokurei'];
-  var FIELDS = MONEY.concat(['kind', 'current', 'who', 'endMonth', 'per', 'tax', 'foodKubun', 'eatInKubun', 'otherKubun', 'deliveryKubun', 'foodPass']).concat(CHECKS);
+  var CHECKS = ['invoice', 'specifiedOver', 'tokurei', 'highAsset'];
+  var FIELDS = MONEY.concat(['kind', 'current', 'who', 'endMonth', 'per', 'tax', 'foodKubun', 'eatInKubun', 'otherKubun', 'deliveryKubun', 'foodPass', 'noInvoiceFoodPct', 'noInvoiceOtherPct', 'highAssetDate']).concat(CHECKS);
   // 税込で入れた時に割る数（食料品は今の8%で割る）
   var TAXR = { eatIn: 1.10, foodSales: 1.08, otherSales: 1.10, foodBuy: 1.08, otherBuy: 1.10, appFee: 1.10, deliveryFee: 1.10 };
   var EXAMPLE = {
     kind: 'restaurant', current: 'general', who: 'individual', endMonth: '3', per: 'year', tax: 'excl',
     baseSales: 38000000, eatIn: 36000000, foodSales: 4000000, otherSales: 0, foodBuy: 12000000, otherBuy: 9000000, appFee: 0, deliveryFee: 0,
-    foodKubun: '3', eatInKubun: '4', otherKubun: '4', deliveryKubun: '4', foodPass: '1'
+    foodKubun: '3', eatInKubun: '4', otherKubun: '4', deliveryKubun: '4', foodPass: '1', noInvoiceFoodPct: '', noInvoiceOtherPct: '', highAssetDate: ''
   };
 
   var man = function (n) {
@@ -2713,12 +2764,16 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
     return v;
   }
   function writeForm(v) {
+    // 前の版の保存やリンクは、インボイスが無い割合が1つ（noInvoicePct）。食材と経費の両方に入れる
+    if (v && v.noInvoicePct !== undefined && v.noInvoiceFoodPct === undefined && v.noInvoiceOtherPct === undefined) {
+      v = Object.assign({}, v, { noInvoiceFoodPct: v.noInvoicePct, noInvoiceOtherPct: v.noInvoicePct });
+    }
     FIELDS.forEach(function (f) {
       if (!$(f)) return;
       if (CHECKS.indexOf(f) >= 0) { $(f).checked = v[f] === '1' || v[f] === true; return; }
       if (v[f] !== undefined && v[f] !== null) $(f).value = v[f];
       // 手数料・配達料の欄より前の保存やリンクには、その欄が無い。前に表示していた数字を残さない
-      else if (f === 'appFee' || f === 'deliveryFee') $(f).value = '';
+      else if (f === 'appFee' || f === 'deliveryFee' || f === 'noInvoiceFoodPct' || f === 'noInvoiceOtherPct' || f === 'highAssetDate') $(f).value = '';
       else if (f === 'deliveryKubun') $(f).value = '4';
     });
     if (!S.PRESETS[$('kind').value]) $('kind').value = 'restaurant';
@@ -2909,6 +2964,7 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
     // 法人は3割特例を使えないので、本則課税を今として比べる（届出の期限の延長は残る）
     if (state.who === 'corporate' && current === 'tokurei') current = 'general';
     $('aiTokureiNote').hidden = !tokureiOn;
+    $('highAssetDateField').hidden = v.highAsset !== '1';
     var pr0 = S.period(state.who, Number(v.endMonth));
     var months = S.cutMonths(pr0.start, pr0.end);
     var share = months / 12;
@@ -2918,6 +2974,9 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
       baseSales: vals.baseSales, current: current,
       foodKubun: Number(v.foodKubun), eatInKubun: Number(v.eatInKubun), otherKubun: Number(v.otherKubun), deliveryKubun: Number(v.deliveryKubun),
       invoice: v.invoice === '1' || tokureiOn || usedTk, specifiedOver: v.specifiedOver === '1', share: share,
+      noInvoiceFoodPct: Number(v.noInvoiceFoodPct) || 0, noInvoiceOtherPct: Number(v.noInvoiceOtherPct) || 0,
+      highAsset: v.highAsset === '1', highAssetDate: v.highAssetDate || '',
+      start: pr0.start, end: pr0.end, who: state.who, endMonth: Number(v.endMonth),
       tokurei: tokureiOn, foodPass: passVal(v.foodPass)
     };
     var c = S.compare(cargs);
@@ -3004,8 +3063,8 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
     // 気づいたこと
     var notes = c.notes.slice();
     // 3割特例の対象になりうる個人には、一律に方式をすすめず、条件を確かめてもらう
-    if (state.who !== 'corporate' && !tokureiOn && v.invoice === '1' && (baseBlank || Number(vals.baseSales) <= S.LIMIT.exempt))
-      notes.unshift('インボイスの登録をきっかけに免税事業者から課税事業者になった個人の方は、令和9年分に3割特例（売上の税の3割を納める。届出は不要）を使える場合があります。令和8年分で2割特例を受けた方は、令和9年分から簡易課税にする届出を令和10年3月31日まで出せます。当てはまる方は、上の「インボイスの登録をきっかけに…」にチェックを入れてください。');
+    if (state.who !== 'corporate' && !tokureiOn && !c.highAsset && v.invoice === '1' && (baseBlank || Number(vals.baseSales) <= S.LIMIT.exempt))
+      notes.unshift('インボイスの登録をきっかけに免税事業者から課税事業者になった個人の方は、令和9年分に3割特例（売上の税の3割を納める。1%の食料品の売上の税は納めずに済む。届出は不要）を使える場合があります。令和8年分で2割特例を受けた方は、令和9年分から簡易課税にする届出を令和10年3月31日まで出せます。当てはまる方は、上の「インボイスの登録をきっかけに…」にチェックを入れてください。');
     $('notice').hidden = !notes.length;
     $('notice').innerHTML = '';
     notes.forEach(function (n) { var el = document.createElement('p'); el.textContent = n; $('notice').appendChild(el); });
@@ -3027,7 +3086,7 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
     var tk = cut.options.filter(function (o) { return o.key === 'tokurei' && o.allowed; })[0];
     if (tk) {
       html += '<h3>3割特例（令和9年分）</h3><table>';
-      html += row('売上の税 ' + yen(cut.salesTaxTotal) + ' × 30%', yen(tk.tax), 'total') + '</table>';
+      html += row('売上の税（1%の食料品の分は全額引けるので除く） ' + yen(cut.salesTaxTotal - cut.salesTax.food) + ' × 30%', yen(tk.tax), 'total') + '</table>';
     }
     html += '<h3>今（食料品8%）</h3><table>';
     html += row('本則課税', now.general < 0 ? '還付 ' + yen(-now.general) : yen(now.general));
@@ -3076,11 +3135,15 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
   if (saved && isExample(saved)) saved = null;
   var params = new URLSearchParams(location.search);
   var fromUrl = null;
-  if (FIELDS.some(function (f) { return params.has(f); })) {
+  if (FIELDS.some(function (f) { return params.has(f); }) || params.has('noInvoicePct')) {
     // 金額とチェックは空から組み立てる（URLに無い金額は空欄＝0。計算例の金額を混ぜない）
     fromUrl = Object.assign({}, EXAMPLE);
     MONEY.concat(CHECKS).forEach(function (f) { fromUrl[f] = ''; });
     FIELDS.forEach(function (f) { if (params.has(f)) fromUrl[f] = params.get(f); });
+    // 前の版のリンク（インボイスが無い割合が1つ）は、食材と経費の両方に入れる
+    if (params.has('noInvoicePct') && !params.has('noInvoiceFoodPct') && !params.has('noInvoiceOtherPct')) {
+      fromUrl.noInvoiceFoodPct = fromUrl.noInvoiceOtherPct = params.get('noInvoicePct');
+    }
     // 業種だけで区分の無いリンクは、その業種の区分で読む（業種のボタンを押した時と同じ。AI の窓口ともそろう）
     var pk = S.PRESETS[params.get('kind')];
     if (pk) {
@@ -3272,6 +3335,8 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
     out.current = v.current; out.who = state.who; out.endMonth = state.who === 'corporate' ? Number(v.endMonth) : 12;
     ['foodKubun', 'eatInKubun', 'otherKubun', 'deliveryKubun'].forEach(function (k) { out[k] = Number(v[k]); });
     out.specifiedOver = v.specifiedOver === '1';
+    out.noInvoiceFoodPct = Number(v.noInvoiceFoodPct) || 0; out.noInvoiceOtherPct = Number(v.noInvoiceOtherPct) || 0;
+    out.highAsset = v.highAsset === '1'; out.highAssetDate = v.highAssetDate || '';
     out.tokurei = state.who !== 'corporate' && (v.tokurei === '1' || v.current === 'tokurei');
     // 「インボイスの登録で課税になった」のチェックや2割特例は、インボイスの登録を受けている前提（単年の試算と同じ）。
     // 登録した方に免税をすすめないよう、見通しと1年の比べにもそのまま渡す
@@ -3424,7 +3489,7 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
       "name": "いつから1%になりますか？",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "令和9年4月1日から令和11年3月31日までの2年間です。法案は令和8年11月6日に衆議院で可決され、現在は参議院で審議中です。本ツールは法案の成立を前提としています。"
+        "text": "令和9年4月1日から令和11年3月31日までの2年間です。法律は令和8年12月14日に成立しました。細かい決まり（政令など）が出ましたら、計算を見直します。"
       }
     },
     {
@@ -3464,7 +3529,7 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
       "name": "2割特例や3割特例は入っていますか？",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "個人の方は比べられます。インボイスの登録をきっかけに免税事業者から課税事業者になり、2年前の課税売上高が1,000万円以下の個人の方は、令和8年分は2割特例、令和9年分・10年分は3割特例（売上の税の3割を納める）を使えます。届出は要りません。「現在の申告方式」で「2割特例」を選ぶか、「インボイスの登録をきっかけに…」にチェックを入れてください。法人は対象外です。条件は税理士または税務署にご確認ください。"
+        "text": "個人の方は比べられます。インボイスの登録をきっかけに免税事業者から課税事業者になり、2年前の課税売上高が1,000万円以下の個人の方は、令和8年分は2割特例、令和9年分・10年分は3割特例（売上の税の3割を納める。1%の食料品の売上の税は、全額引けるので納めずに済む）を使える場合があります（ほかにも使えない場合の条件があります）。届出は要りません。「現在の申告方式」で「2割特例」を選ぶか、「インボイスの登録をきっかけに…」にチェックを入れてください。3割特例は個人の方が対象です。法人も、対象となる課税期間に条件を満たせば2割特例を使えますが、この画面では法人の2割特例の税額は計算していません。条件は税理士または税務署にご確認ください。"
       }
     },
     {
