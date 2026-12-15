@@ -55,6 +55,7 @@
     var f = Y.forecast(base, {
       start: $('yoStart').value, method: $('yoMethod').value, pricePass: $('yoPrice').value, foodPass: $('yoFoodPass').value,
       custFood: cf, custEat: ce, kubun: kubun,
+      noInvoiceFoodPct: input ? input.noInvoiceFoodPct : 0, noInvoiceOtherPct: input ? input.noInvoiceOtherPct : 0,
     });
     last = f;
     var d = f.diff;

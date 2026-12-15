@@ -84,9 +84,15 @@
     return method === 'simple' ? r.simple : r.general;
   }
 
-  /* 1か月分の、売上（税込）・課税の仕入れと経費（税込）・消費税・残る額 */
-  function month(v, rate, kubun, method) {
-    var r = S.compute(Object.assign({}, v, kubun, { foodRate: rate }));
+  /* 1か月分の、売上（税込）・課税の仕入れと経費（税込）・消費税・残る額。
+     ym はその月（インボイスの無い仕入れの税を本則課税で引ける割合を、月から決める） */
+  function month(v, rate, kubun, method, noInv, ym) {
+    var extra = { foodRate: rate };
+    if (noInv && S.noInvoiceRateAt) {
+      extra.noInvoiceFoodPct = noInv.food; extra.noInvoiceOtherPct = noInv.other;
+      extra.noInvoiceRate = S.noInvoiceRateAt(Number(ym.slice(0, 4)) * 100 + Number(ym.slice(5, 7)));
+    }
+    var r = S.compute(Object.assign({}, v, kubun, extra));
     var sales = v.eatIn * (1 + S.RATE.std) + v.foodSales * (1 + rate) + v.otherSales * (1 + S.RATE.std) + v.deliveryFee * (1 + S.RATE.std);
     var costs = v.foodBuy * (1 + rate) + v.otherBuy * (1 + S.RATE.std) + v.appFee * (1 + S.RATE.std);
     var tax = taxOf(r, method);
@@ -95,7 +101,8 @@
 
   /*
    * base = fromBulk / fromAnnual の戻り値
-   * opt = { start: 'YYYY-MM', method, pricePass, foodPass, custFood, custEat, kubun: { foodKubun, eatInKubun, otherKubun, deliveryKubun } }
+   * opt = { start: 'YYYY-MM', method, pricePass, foodPass, custFood, custEat, kubun: { foodKubun, eatInKubun, otherKubun, deliveryKubun },
+   *         noInvoiceFoodPct, noInvoiceOtherPct（インボイスが無い相手からの仕入れの割合・%。試算の画面と同じ） }
    */
   function forecast(base, opt) {
     opt = opt || {};
@@ -107,6 +114,8 @@
     var kubun = {};
     ['foodKubun', 'eatInKubun', 'otherKubun', 'deliveryKubun'].forEach(function (k) { if (opt.kubun && opt.kubun[k]) kubun[k] = Number(opt.kubun[k]); });
     var start = /^\d{4}-\d{2}$/.test(opt.start || '') ? opt.start : '2027-01';
+    var nf = clamp(opt.noInvoiceFoodPct, 0, 100, 0), no = clamp(opt.noInvoiceOtherPct, 0, 100, 0);
+    var noInv = nf > 0 || no > 0 ? { food: nf, other: no } : null;
     var R = S.RATE;
     // 税抜きの値段の倍率（税込が 1.08 → 1.01 に動く分のうち、pass だけをお客様・お店に返す）
     var priceK = (1 + R.foodNow - (R.foodNow - R.foodCut) * pricePass) / (1 + R.foodCut);
@@ -130,8 +139,8 @@
         nextV.appFee = prevV.appFee * (1 + custFood);
         nextV.deliveryFee = prevV.deliveryFee * (1 + custFood);
       }
-      var a = month(prevV, R.foodNow, kubun, method);
-      var b = month(nextV, cut ? R.foodCut : R.foodNow, kubun, method);
+      var a = month(prevV, R.foodNow, kubun, method, noInv, ymAdd(ym, -12));
+      var b = month(nextV, cut ? R.foodCut : R.foodNow, kubun, method, noInv, ym);
       ['sales', 'costs', 'tax', 'keep', 'general', 'simple'].forEach(function (k) { tot.prev[k] += a[k]; tot.next[k] += b[k]; });
       rows.push({ ym: ym, month: m, cut: cut, noData: !base || !base.months || !base.months[m], prev: a, next: b, diff: { sales: b.sales - a.sales, tax: b.tax - a.tax, keep: b.keep - a.keep } });
     }

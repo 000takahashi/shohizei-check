@@ -105,3 +105,13 @@ test('CSV の行に合計と注意が入る', () => {
   assert.ok(rows[rows.length - 1][0].includes('対象外'));
   assert.strictEqual(rows.filter((r) => /^\d{4}年\d{2}月$/.test(r[0])).length, 12);
 });
+
+test('インボイスの無い仕入れの割合を入れても、compare と同じ（引ける割合は月ごと）', () => {
+  const opt = { noInvoiceFoodPct: 30, noInvoiceOtherPct: 20 };
+  const f = Y.forecast(Y.fromAnnual(YEAR), Object.assign({ start: '2027-01', method: 'general', kubun: KUBUN }, opt));
+  const c = S.compare(Object.assign({}, YEAR, KUBUN, opt, { share: 9 / 12, current: 'general' }));
+  near(f.total.next.tax, c.options.find((o) => o.key === 'general').tax, '見通しの納税');
+  near(f.total.prev.tax, c.nowTax, '前年の納税');
+  const g = Y.forecast(Y.fromAnnual(YEAR), { start: '2027-01', method: 'general', kubun: KUBUN });
+  assert.ok(f.total.next.tax > g.total.next.tax, '引けない分だけ納税が増える');
+});
