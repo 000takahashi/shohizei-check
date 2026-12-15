@@ -1738,6 +1738,12 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
           <div class="stack adv" id="exemptChecks">
             <label class="check"><input type="checkbox" id="invoice"><span><b>インボイス発行事業者の登録をしている</b><br><small class="muted">ご登録中は、免税事業者になることはできません。</small></span></label>
             <label class="check" id="tokureiRow"><input type="checkbox" id="tokurei"><span><b>インボイスの登録をきっかけに、免税事業者から課税事業者になった（個人）</b><br><small class="muted">2年前の課税売上高が1,000万円以下で、前年1〜6月の売上と給与がどちらも1,000万円を超えていなければ、令和9年分は3割特例（売上の税の3割を納める。1%の食料品の売上の税は、全額引けるので納めずに済む）も比べます。届出は要りません。3割特例は、法人は対象外です。</small></span></label>
+            <label class="check"><input type="checkbox" id="highAsset"><span><b>本則課税の時に、税抜1,000万円以上の設備や建物を買った・建てた（その後3年のうち）</b><br><small class="muted">買った課税期間の初日から3年を過ぎる日を含む課税期間までは、簡易課税・免税・2割/3割特例を選べません（高額特定資産の決まり。<a href="https://www.nta.go.jp/taxes/shiraberu/taxanswer/shohi/6502.htm" target="_blank" rel="noopener">国税庁 No.6502</a>）。対象は設備や建物のほか、1,000万円以上の商品（棚卸資産）も含みます。</small></span></label>
+            <div class="field" id="highAssetDateField">
+              <div class="field-head"><label for="highAssetDate">買った月（自分で建てた時は、完成した月）</label></div>
+              <input type="month" id="highAssetDate" min="2020-01" max="2035-12">
+              <span class="hint">入れると、制限が終わった後の年は他の方式とも比べます。空のままだと、どの年も本則課税だけで比べます。自分で建てる資産は、建てている途中で仕入れの合計が税抜1,000万円以上になると、完成前の年から制限を受けることがあります。建てている途中の年や、一定の調整対象固定資産の決まりは入れていないので、当てはまる方は税務署か税理士にお確かめください。</span>
+            </div>
             <label class="check"><input type="checkbox" id="specifiedOver"><span><b>前年の1〜6月の売上と給与が、どちらも1,000万円を超えた</b><br><small class="muted">法人の場合は、前事業年度の開始から6か月間が対象です。いずれも超えた場合は、免税事業者になることはできません。</small></span></label>
           </div>
         </div>
@@ -1835,6 +1841,22 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
             </div>
             <span class="hint">お酒・消耗品・店舗の家賃・光熱費・設備などが該当します。給与と保険料は含めないでください。カードやQR決済の手数料は、明細や請求書に10%の消費税があるものだけ入れます（消費税がかからない手数料もあります）。</span>
             <span class="hint yearly" data-for="otherBuy"></span>
+          </div>
+          <div class="field full-mobile">
+            <div class="field-head"><label for="noInvoiceFoodPct">食材の仕入れのうち、インボイスが無い相手からの割合</label></div>
+            <div class="input-wrap">
+              <input type="number" id="noInvoiceFoodPct" inputmode="decimal" step="1" min="0" max="100" placeholder="0">
+              <span class="input-unit">%</span>
+            </div>
+            <span class="hint">登録番号のある請求書や領収書が無い相手（免税の農家や個人の業者など）からの分です。本則課税では、その消費税の一部しか引けません（令和8年9月までは80%、令和10年9月までは70%、令和12年9月までは50%、令和13年9月までは30%）。1万円未満で全額を引ける特例（少額特例）の分は入れないでください。</span>
+          </div>
+          <div class="field full-mobile">
+            <div class="field-head"><label for="noInvoiceOtherPct">10%の仕入れ・経費のうち、インボイスが無い相手からの割合</label></div>
+            <div class="input-wrap">
+              <input type="number" id="noInvoiceOtherPct" inputmode="decimal" step="1" min="0" max="100" placeholder="0">
+              <span class="input-unit">%</span>
+            </div>
+            <span class="hint">食材と税率が違うので、別々に入れます。引ける割合は上と同じで、仕入れの時期で変わります。</span>
           </div>
         </div>
         <details class="fold adv" id="foldFee">
@@ -2143,6 +2165,7 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
           </select>
         </label>
       </div>
+      <p class="bk-hint pl-noprint">始めた時期は、簡易課税の方と、課税事業者選択届出書を出して課税事業者になった方だけに使います。本則課税で選択届を出していない方には、2年の決まりはかかりません。</p>
       <div class="bk-actions pl-noprint">
         <button type="button" class="bk-btn primary" id="plGo">通しの見通しを出す</button>
         <button type="button" class="bk-btn" id="plSample">見本で見る</button>
@@ -2542,6 +2565,7 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
       <p>国税庁のパンフレット「飲食料品に係る2年間の消費税率引下げについて」（令和8年9月）をもとに作成しています。法律は令和8年12月14日に成立しました。細かい決まり（政令など）や内容の変更がありましたら、速やかに計算を修正します。</p>
       <p>有料の機能（2年間の通しの見通し・持ち帰りの値付け）は、サーバーで計算します。入力の数字と結果は保存しません。お支払いは Stripe の画面で行っていただき、カード番号が当サイトに届くことはありません。パスは、お名前やメールアドレスを含まない有効期限つきの証票で、お使いの端末のブラウザにのみ保存されます。</p>
       <ul class="history">
+        <li>2026年12月15日：食材と10%の仕入れ・経費のそれぞれで、インボイスが無い相手からの割合を入れられるようにしました。本則課税で引ける割合は、仕入れの時期で80%・70%・50%・30%と変わるのに合わせて、課税期間ごとに計算します。あわせて、税抜1,000万円以上の資産を買った後の決まり（本則課税だけ）を、買った月から期間ごとに判定します。</li>
         <li>2026年12月11日：2027年3月31日まで、すべての機能を無料でお使いいただけます。</li>
         <li>2026年12月14日：食料品を1%にする法律が成立したため、文を直しました。あわせて、2割・3割特例で申告する場合に、1%の食品の売上にかかる税を差し引く特例（法律の第7条）を計算に入れました。</li>
         <li>2026年12月5日：2027年1月1日から、一部の機能を有料パス（7日間300円、30日間980円、税込）にする予定です。基本の計算は無料です。</li>
@@ -2628,14 +2652,14 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
   var LABEL = { general: '本則課税', simple: '簡易課税', exempt: '免税事業者', tokurei: '2割・3割特例' };
   var MONEY = ['baseSales', 'eatIn', 'foodSales', 'otherSales', 'foodBuy', 'otherBuy', 'appFee', 'deliveryFee'];
   var FLOWS = ['eatIn', 'foodSales', 'otherSales', 'foodBuy', 'otherBuy', 'appFee', 'deliveryFee']; // 1か月で入れられる金額
-  var CHECKS = ['invoice', 'specifiedOver', 'tokurei'];
-  var FIELDS = MONEY.concat(['kind', 'current', 'who', 'endMonth', 'per', 'tax', 'foodKubun', 'eatInKubun', 'otherKubun', 'deliveryKubun', 'foodPass']).concat(CHECKS);
+  var CHECKS = ['invoice', 'specifiedOver', 'tokurei', 'highAsset'];
+  var FIELDS = MONEY.concat(['kind', 'current', 'who', 'endMonth', 'per', 'tax', 'foodKubun', 'eatInKubun', 'otherKubun', 'deliveryKubun', 'foodPass', 'noInvoiceFoodPct', 'noInvoiceOtherPct', 'highAssetDate']).concat(CHECKS);
   // 税込で入れた時に割る数（食料品は今の8%で割る）
   var TAXR = { eatIn: 1.10, foodSales: 1.08, otherSales: 1.10, foodBuy: 1.08, otherBuy: 1.10, appFee: 1.10, deliveryFee: 1.10 };
   var EXAMPLE = {
     kind: 'restaurant', current: 'general', who: 'individual', endMonth: '3', per: 'year', tax: 'excl',
     baseSales: 38000000, eatIn: 36000000, foodSales: 4000000, otherSales: 0, foodBuy: 12000000, otherBuy: 9000000, appFee: 0, deliveryFee: 0,
-    foodKubun: '3', eatInKubun: '4', otherKubun: '4', deliveryKubun: '4', foodPass: '1'
+    foodKubun: '3', eatInKubun: '4', otherKubun: '4', deliveryKubun: '4', foodPass: '1', noInvoiceFoodPct: '', noInvoiceOtherPct: '', highAssetDate: ''
   };
 
   var man = function (n) {
@@ -2690,12 +2714,16 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
     return v;
   }
   function writeForm(v) {
+    // 前の版の保存やリンクは、インボイスが無い割合が1つ（noInvoicePct）。食材と経費の両方に入れる
+    if (v && v.noInvoicePct !== undefined && v.noInvoiceFoodPct === undefined && v.noInvoiceOtherPct === undefined) {
+      v = Object.assign({}, v, { noInvoiceFoodPct: v.noInvoicePct, noInvoiceOtherPct: v.noInvoicePct });
+    }
     FIELDS.forEach(function (f) {
       if (!$(f)) return;
       if (CHECKS.indexOf(f) >= 0) { $(f).checked = v[f] === '1' || v[f] === true; return; }
       if (v[f] !== undefined && v[f] !== null) $(f).value = v[f];
       // 手数料・配達料の欄より前の保存やリンクには、その欄が無い。前に表示していた数字を残さない
-      else if (f === 'appFee' || f === 'deliveryFee') $(f).value = '';
+      else if (f === 'appFee' || f === 'deliveryFee' || f === 'noInvoiceFoodPct' || f === 'noInvoiceOtherPct' || f === 'highAssetDate') $(f).value = '';
       else if (f === 'deliveryKubun') $(f).value = '4';
     });
     if (!S.PRESETS[$('kind').value]) $('kind').value = 'restaurant';
@@ -2886,6 +2914,7 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
     // 法人は3割特例を使えないので、本則課税を今として比べる（届出の期限の延長は残る）
     if (state.who === 'corporate' && current === 'tokurei') current = 'general';
     $('aiTokureiNote').hidden = !tokureiOn;
+    $('highAssetDateField').hidden = v.highAsset !== '1';
     var pr0 = S.period(state.who, Number(v.endMonth));
     var months = S.cutMonths(pr0.start, pr0.end);
     var share = months / 12;
@@ -2895,6 +2924,9 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
       baseSales: vals.baseSales, current: current,
       foodKubun: Number(v.foodKubun), eatInKubun: Number(v.eatInKubun), otherKubun: Number(v.otherKubun), deliveryKubun: Number(v.deliveryKubun),
       invoice: v.invoice === '1' || tokureiOn || usedTk, specifiedOver: v.specifiedOver === '1', share: share,
+      noInvoiceFoodPct: Number(v.noInvoiceFoodPct) || 0, noInvoiceOtherPct: Number(v.noInvoiceOtherPct) || 0,
+      highAsset: v.highAsset === '1', highAssetDate: v.highAssetDate || '',
+      start: pr0.start, end: pr0.end, who: state.who, endMonth: Number(v.endMonth),
       tokurei: tokureiOn, foodPass: passVal(v.foodPass)
     };
     var c = S.compare(cargs);
@@ -2981,7 +3013,7 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
     // 気づいたこと
     var notes = c.notes.slice();
     // 3割特例の対象になりうる個人には、一律に方式をすすめず、条件を確かめてもらう
-    if (state.who !== 'corporate' && !tokureiOn && v.invoice === '1' && (baseBlank || Number(vals.baseSales) <= S.LIMIT.exempt))
+    if (state.who !== 'corporate' && !tokureiOn && !c.highAsset && v.invoice === '1' && (baseBlank || Number(vals.baseSales) <= S.LIMIT.exempt))
       notes.unshift('インボイスの登録をきっかけに免税事業者から課税事業者になった個人の方は、令和9年分に3割特例（売上の税の3割を納める。1%の食料品の売上の税は納めずに済む。届出は不要）を使える場合があります。令和8年分で2割特例を受けた方は、令和9年分から簡易課税にする届出を令和10年3月31日まで出せます。当てはまる方は、上の「インボイスの登録をきっかけに…」にチェックを入れてください。');
     $('notice').hidden = !notes.length;
     $('notice').innerHTML = '';
@@ -3053,11 +3085,15 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
   if (saved && isExample(saved)) saved = null;
   var params = new URLSearchParams(location.search);
   var fromUrl = null;
-  if (FIELDS.some(function (f) { return params.has(f); })) {
+  if (FIELDS.some(function (f) { return params.has(f); }) || params.has('noInvoicePct')) {
     // 金額とチェックは空から組み立てる（URLに無い金額は空欄＝0。計算例の金額を混ぜない）
     fromUrl = Object.assign({}, EXAMPLE);
     MONEY.concat(CHECKS).forEach(function (f) { fromUrl[f] = ''; });
     FIELDS.forEach(function (f) { if (params.has(f)) fromUrl[f] = params.get(f); });
+    // 前の版のリンク（インボイスが無い割合が1つ）は、食材と経費の両方に入れる
+    if (params.has('noInvoicePct') && !params.has('noInvoiceFoodPct') && !params.has('noInvoiceOtherPct')) {
+      fromUrl.noInvoiceFoodPct = fromUrl.noInvoiceOtherPct = params.get('noInvoicePct');
+    }
     // 業種だけで区分の無いリンクは、その業種の区分で読む（業種のボタンを押した時と同じ。AI の窓口ともそろう）
     var pk = S.PRESETS[params.get('kind')];
     if (pk) {
@@ -3249,6 +3285,8 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
     out.current = v.current; out.who = state.who; out.endMonth = state.who === 'corporate' ? Number(v.endMonth) : 12;
     ['foodKubun', 'eatInKubun', 'otherKubun', 'deliveryKubun'].forEach(function (k) { out[k] = Number(v[k]); });
     out.specifiedOver = v.specifiedOver === '1';
+    out.noInvoiceFoodPct = Number(v.noInvoiceFoodPct) || 0; out.noInvoiceOtherPct = Number(v.noInvoiceOtherPct) || 0;
+    out.highAsset = v.highAsset === '1'; out.highAssetDate = v.highAssetDate || '';
     out.tokurei = state.who !== 'corporate' && (v.tokurei === '1' || v.current === 'tokurei');
     // 「インボイスの登録で課税になった」のチェックや2割特例は、インボイスの登録を受けている前提（単年の試算と同じ）。
     // 登録した方に免税をすすめないよう、見通しと1年の比べにもそのまま渡す

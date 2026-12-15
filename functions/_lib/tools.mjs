@@ -8,7 +8,7 @@ import { whatIfProps, runWhatIf } from './whatif.mjs';
 
 export const SITE = 'https://shohizei-check.com';
 export const DISCLAIMER =
-  'Estimates only, not individual tax advice. The 1% rate (April 1, 2027 to March 31, 2029) is a plan that assumes the bill passes the Diet. ' +
+  'Estimates only, not individual tax advice. The 1% rate (April 1, 2027 to March 31, 2029) is set by the law enacted on December 14, 2026. ' +
   'Confirm filings with a tax accountant or the tax office. ' +
   '結果は目安でございます（令和8年12月14日に成立した法律にもとづきます）。個別の税務相談ではございません。届出と申告につきましては、税理士または税務署にご確認ください。';
 const SOURCE = 'National Tax Agency pamphlet 「飲食料品に係る2年間の消費税率引下げについて」 (September 2026)';
@@ -39,6 +39,11 @@ const BUSINESS = {
   otherKubun: kubun('Type for other sales. Default from preset, else 2.'),
   amountsIncludeTax: { type: 'boolean', description: 'true if the sales and purchase amounts include tax (food at 8%, others at 10%), as on the site\'s 税込 input. Default false (excluding tax).' },
   invoice: { type: 'boolean', description: 'Registered as a qualified invoice issuer (then tax-exempt status is not allowed). Default false.' },
+  noInvoiceFoodPct: { type: 'number', minimum: 0, maximum: 100, description: 'Percent of foodBuy bought from sellers who give no qualified invoice (tax-exempt suppliers, many small farmers and individuals). Under standard taxation only part of their tax is deductible, by the month of purchase: 80% until September 2026, 70% October 2026 to September 2028, 50% to September 2030, 30% to September 2031, then 0% (National Tax Agency, 2026 tax reform). Exclude purchases under 10,000 yen covered by the small-amount rule. Ask the user; the standard-taxation figure is too low (too favorable) if you leave this out and such purchases exist. Default 0.' },
+  noInvoiceOtherPct: { type: 'number', minimum: 0, maximum: 100, description: 'Same as noInvoiceFoodPct, for otherBuy (10% purchases and expenses). Give the two separately: food and other costs have different tax rates, so one combined percent gives the wrong tax. Default 0.' },
+  noInvoicePct: { type: 'number', minimum: 0, maximum: 100, description: 'Older single field: used for both noInvoiceFoodPct and noInvoiceOtherPct when those are not given. Prefer the two separate fields.' },
+  highAsset: { type: 'boolean', description: 'The business bought or built an asset of 10 million yen or more excluding tax (高額特定資産: equipment, buildings, and also inventory) during a period under standard taxation. From the period of acquisition until the period that includes the day three years after that period started, simplified taxation, tax-exempt status and the 20%/30% rules are not allowed. Give highAssetDate too. Ask the user if they bought expensive equipment, a building or large stock recently. Default false.' },
+  highAssetDate: { type: 'string', pattern: '^\\d{4}-(0[1-9]|1[0-2])$', description: 'Month of acquisition (YYYY-MM); for a self-built asset, the month it was completed. With it, the restriction is checked period by period. Without it (highAsset true), every period is treated as restricted and the result says the end of the restriction is unknown.' },
   specifiedOver: { type: 'boolean', description: 'In the specified period (e.g. January-June of the previous year) both sales and salaries exceeded 10 million yen. Default false.' },
   usedTwentyPercentRuleLastPeriod: { type: 'boolean', description: 'compare_tax_methods (and the filing deadline of compare_normal_year and summarize_ledger_csv): the business actually used the 20% special rule (2割特例) in the taxable period just before the one that includes April 1, 2027 (individuals: 2026; corporations: the previous fiscal year). Using it requires invoice registration, so invoice is treated as true. It moves the deadline for switching to simplified taxation to the return deadline of the period that includes April 1, 2027 (individuals 2028-03-31; corporations two months after the period ends, moved to the next business day). The 30% rule for 2027 is not in methods or best; it is calculated separately in thirtyPercentRule2027. Default false. Set automatically when a screenLink has current=tokurei.' },
   becameTaxableByInvoice: { type: 'boolean', description: 'compare_tax_methods only: an individual who went from tax-exempt to taxable by registering for the invoice system (the site\'s 2割・3割特例 checkbox). invoice is then treated as true, and thirtyPercentRule2027 tells whether the 30% rule for 2027 is allowed and cheapest on the site (it is not added to methods). Default false. Set automatically when a screenLink has tokurei=1.' },
@@ -67,6 +72,10 @@ function toInput(a) {
     deliveryKubun: a.deliveryKubun || 4,
     // 2割特例を使ったなら、インボイスの登録を受けている（画面と同じ）
     invoice: !!a.invoice || !!a.usedTwentyPercentRuleLastPeriod || !!a.becameTaxableByInvoice, specifiedOver: !!a.specifiedOver,
+    noInvoiceFoodPct: a.noInvoiceFoodPct !== undefined ? a.noInvoiceFoodPct : a.noInvoicePct || 0,
+    noInvoiceOtherPct: a.noInvoiceOtherPct !== undefined ? a.noInvoiceOtherPct : a.noInvoicePct || 0,
+    highAsset: !!a.highAsset, highAssetDate: a.highAsset && a.highAssetDate ? String(a.highAssetDate) : '',
+    who: who(a), endMonth: endMonth(a),
     foodPass: a.foodPass === undefined ? 1 : Number(a.foodPass),
     usedTokurei: !!a.usedTwentyPercentRuleLastPeriod,
     byInvoice: !!a.becameTaxableByInvoice && who(a) !== 'corporate',
@@ -80,16 +89,18 @@ const method = (o) => ({ key: o.key, label: LABEL[o.key], labelEn: LABEL_EN[o.ke
 
 
 // 計算に使った条件の一覧（defaulted は、呼んだ側が渡さず、こちらが既定の値で埋めた項目）
-const DEFAULTS = { becameTaxableByInvoice: false, usedTwentyPercentRuleLastPeriod: false, foodPass: '1', current: 'general', who: 'individual', endMonth: 3, foodKubun: null, eatInKubun: 4, otherKubun: null, deliveryKubun: 4, amountsIncludeTax: false, invoice: false, specifiedOver: false };
+const DEFAULTS = { becameTaxableByInvoice: false, usedTwentyPercentRuleLastPeriod: false, foodPass: '1', current: 'general', who: 'individual', endMonth: 3, foodKubun: null, eatInKubun: 4, otherKubun: null, deliveryKubun: 4, amountsIncludeTax: false, invoice: false, specifiedOver: false, noInvoiceFoodPct: 0, noInvoiceOtherPct: 0, highAsset: false, highAssetDate: null };
 function inputsUsed(a, p) {
   const used = {
     eatIn: a.eatIn || 0, foodSales: a.foodSales || 0, otherSales: a.otherSales || 0, foodBuy: a.foodBuy || 0, otherBuy: a.otherBuy || 0,
     appFee: a.appFee || 0, deliveryFee: a.deliveryFee || 0,
     amountsIncludeTax: !!a.amountsIncludeTax, baseSales: a.baseSales === undefined ? null : a.baseSales,
     current: p.current, preset: a.preset || null, foodKubun: p.foodKubun, eatInKubun: p.eatInKubun, otherKubun: p.otherKubun, deliveryKubun: p.deliveryKubun,
-    invoice: p.invoice, specifiedOver: p.specifiedOver, foodPass: String(p.foodPass), usedTwentyPercentRuleLastPeriod: p.usedTokurei, becameTaxableByInvoice: p.byInvoice, who: who(a), endMonth: who(a) === 'corporate' ? endMonth(a) : null,
+    invoice: p.invoice, specifiedOver: p.specifiedOver, noInvoiceFoodPct: p.noInvoiceFoodPct, noInvoiceOtherPct: p.noInvoiceOtherPct, highAsset: p.highAsset, highAssetDate: p.highAssetDate || null, foodPass: String(p.foodPass), usedTwentyPercentRuleLastPeriod: p.usedTokurei, becameTaxableByInvoice: p.byInvoice, who: who(a), endMonth: who(a) === 'corporate' ? endMonth(a) : null,
   };
-  const defaulted = Object.keys(DEFAULTS).filter((k) => a[k] === undefined && !(k === 'endMonth' && who(a) !== 'corporate'));
+  // 古い noInvoicePct を渡した時は、食材・経費の2つはそこから引き継いだ値（既定の値ではない）
+  const fromOld = (k) => (k === 'noInvoiceFoodPct' || k === 'noInvoiceOtherPct') && a.noInvoicePct !== undefined;
+  const defaulted = Object.keys(DEFAULTS).filter((k) => a[k] === undefined && !fromOld(k) && !(k === 'endMonth' && who(a) !== 'corporate'));
   if (a.baseSales === undefined) defaulted.push('baseSales');
   return { ...used, defaulted };
 }
@@ -112,6 +123,10 @@ function screenLink(a, p, hash) {
   q.set('deliveryKubun', String(p.deliveryKubun));
   q.set('invoice', p.invoice ? '1' : '');
   q.set('specifiedOver', p.specifiedOver ? '1' : '');
+  q.set('noInvoiceFoodPct', p.noInvoiceFoodPct ? String(p.noInvoiceFoodPct) : '');
+  q.set('noInvoiceOtherPct', p.noInvoiceOtherPct ? String(p.noInvoiceOtherPct) : '');
+  q.set('highAsset', p.highAsset ? '1' : '');
+  q.set('highAssetDate', p.highAssetDate || '');
   q.set('tokurei', p.byInvoice ? '1' : '');
   q.set('foodPass', String(p.foodPass));
   return SITE + '/?' + q.toString() + (hash || '');
@@ -124,7 +139,7 @@ export const TOOLS = [
     title: 'Food consumption tax 1%: compare filing methods',
     description:
       'For a restaurant or food seller in Japan, compare the consumption tax payable under standard taxation (本則課税), simplified taxation (簡易課税) ' +
-      'and tax-exempt status (免税) for the taxable period that includes April 1, 2027, when the tax on food is planned to drop from 8% to 1% ' +
+      'and tax-exempt status (免税) for the taxable period that includes April 1, 2027, when the tax on food drops from 8% to 1% under the law enacted on December 14, 2026 ' +
       '(the period is prorated by month between 8% and 1%). Returns the cheapest allowed method, the change from today, and the notification to file with its deadline. ' +
       'Amounts are annual and exclude tax unless amountsIncludeTax is true. Negative tax means a refund. ' + HUMAN + DISCLAIMER,
     inputSchema: { type: 'object', properties: BUSINESS, additionalProperties: false },
@@ -133,7 +148,7 @@ export const TOOLS = [
       const p = toInput(a);
       const pr = S.period(who(a), endMonth(a));
       const months = S.cutMonths(pr.start, pr.end);
-      const c = S.compare({ ...p, share: months / 12 });
+      const c = S.compare({ ...p, share: months / 12, start: pr.start, end: pr.end });
       // 令和8年分に2割特例を使った個人は、画面と同じく「今は2割特例」として届出の要否と期限を決める（簡易課税へは令和10年3月31日まで）
       const st = p.usedTokurei
         ? S.steps(who(a) === 'corporate' ? c.current : 'tokurei', c.bestKey, who(a), endMonth(a), p.foodSales > 0, c.cut.canExempt, 'tokurei')
@@ -143,7 +158,7 @@ export const TOOLS = [
       let thirty = null;
       // 比べる条件は画面と同じ：2割特例を使った個人は「今は2割特例」、登録で課税になった個人（チェックだけ）は今の方式のまま3割特例も比べる
       if (who(a) !== 'corporate' && (p.usedTokurei || p.byInvoice)) {
-        const c3 = S.compare({ ...p, share: months / 12, tokurei: true, current: p.usedTokurei ? 'tokurei' : p.current });
+        const c3 = S.compare({ ...p, share: months / 12, start: pr.start, end: pr.end, tokurei: true, current: p.usedTokurei ? 'tokurei' : p.current });
         const o3 = c3.options.find((o) => o.key === 'tokurei');
         if (o3) thirty = {
           allowed: !!o3.allowed, taxYen: o3.allowed ? yen(o3.tax) : null, cheapestOnSite: c3.bestKey === 'tokurei',
@@ -185,12 +200,15 @@ export const TOOLS = [
         assumptions: [
           'Sales and purchases occur evenly through the year (the period is prorated by month).',
           'Rounding and the 75% rule of simplified taxation are not included.',
-          'Standard taxation assumes the full consumption tax on food purchases and other costs can be deducted. If some purchases have no qualified invoice (for example from tax-exempt suppliers), only part can be deducted and the real tax is higher.',
+          (p.noInvoiceFoodPct > 0 || p.noInvoiceOtherPct > 0)
+            ? `Standard taxation deducts only part of the tax on purchases with no qualified invoice (food ${p.noInvoiceFoodPct}%, other costs ${p.noInvoiceOtherPct}% of purchases): ${Math.round(c.noInvoiceRate.cut * 1000) / 10}% in the 1% months and ${Math.round(c.noInvoiceRate.mix * 1000) / 10}% in the 8% months of this period, by the month of purchase. The small-amount rule and the 100-million-yen cap per supplier are not included.`
+            : 'Standard taxation assumes the full consumption tax on food purchases and other costs can be deducted (noInvoiceFoodPct and noInvoiceOtherPct are 0). If some purchases have no qualified invoice (for example from tax-exempt suppliers), only part can be deducted and the real tax is higher; ask the user and pass those percents.',
+          p.highAsset && !p.highAssetDate ? 'highAsset is true without highAssetDate, so every period is treated as restricted to standard taxation. When the restriction ends is unknown.' : null,
           'foodPass changes only the food purchase prices. Takeout and other food sale prices are assumed to fall by the full tax cut (tax-excluded price unchanged).',
           who(a) === 'corporate'
             ? 'The 30% special rule is available only to eligible individual businesses. Eligible corporations may have used the 20% special rule in the previous fiscal year; this tool does not calculate a corporation\'s 20% special-rule tax, and that previous use is taken into account only when setting the deadline to switch to simplified taxation.'
             : 'The 20%/30% special rules are not included in methods or best (when they apply, the 30% rule for 2027 is calculated separately in thirtyPercentRule2027; under the enacted law, Article 7, the tax on 1% food sales is deducted in full, so only the remaining output tax is multiplied by 30%): individuals who became taxable by registering for the invoice system, with base-period sales of 10 million yen or less, may pay 30% of the output tax for 2027 and 2028 (no notification needed). Those who used the 20%/30% rule can file for simplified taxation until the tax return deadline of the next year (for 2027, by March 31, 2028).',
-        ],
+        ].filter(Boolean),
         inputsUsed: inputsUsed(a, p),
         openInBrowser: screenLink(a, p, ''),
         paidFeatures: 'A multi-year plan across all periods of the cut (POST /api/v1/plan) and takeout/eat-in pricing (POST /api/v1/pricing) are free until 2027-03-31; after that they may need a paid pass (Authorization: Bearer). See ' + SITE + '/llms.txt',
@@ -230,11 +248,14 @@ export const TOOLS = [
     run(a) {
       if (blank(a)) return BLANK_ERROR;
       const p = toInput(a);
-      const r = Y.normalYear(p);
       const today = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
       const np = Y.nextPeriod(who(a), endMonth(a), today);
+      // インボイスの無い仕入れの割合と高額特定資産の制限は、比べる期間（次の課税期間）で決める
+      const r = Y.normalYear({ ...p, start: np.start, end: np.end });
       const notes = [];
       if (!r.currentAllowed) notes.push('The current method is not allowed under these conditions; standard taxation is treated as the current method.');
+      if (r.highAsset) notes.push(p.highAssetDate ? 'Because of the 10-million-yen asset (高額特定資産) bought in ' + p.highAssetDate + ', only standard taxation is allowed in this period.' : 'highAsset is true without highAssetDate, so only standard taxation is shown; when the restriction ends is unknown.');
+      if (p.noInvoiceFoodPct > 0 || p.noInvoiceOtherPct > 0) notes.push('Purchases with no qualified invoice: under standard taxation ' + Math.round(r.noInvoiceRate * 1000) / 10 + '% of their tax is deductible on average in this period (by the month of purchase: 80% until 2026-09, 70% to 2028-09, 50% to 2030-09, 30% to 2031-09, then 0%).');
       if (np.cutMonths > 0) notes.push(`The next taxable period includes ${np.cutMonths} month(s) at 1%. Use compare_tax_methods for that period.`);
       if (r.shouldSwitch && r.bestKey === 'simple') notes.push('Simplified taxation must be kept for 2 years once chosen.');
       if (r.bestKey === 'exempt' && r.shouldSwitch) notes.push('How to return to tax-exempt status depends on why the business became taxable; invoice registration must also be cancelled.');
@@ -267,7 +288,7 @@ export const TOOLS = [
 
 // ---- 画面のリンクを、道具の入力に戻す（人が画面で直した条件を AI に返すため） ----
 // 画面の欄：金額6つ・kind・current・who・endMonth・per（year/month）・tax（excl/incl）・区分3つ・invoice/specifiedOver/tokurei（'1'）
-const SCREEN_KEYS = FLOWS.concat(['baseSales', 'kind', 'current', 'who', 'endMonth', 'per', 'tax', 'foodKubun', 'eatInKubun', 'otherKubun', 'deliveryKubun', 'foodPass', 'invoice', 'specifiedOver', 'tokurei']);
+const SCREEN_KEYS = FLOWS.concat(['baseSales', 'kind', 'current', 'who', 'endMonth', 'per', 'tax', 'foodKubun', 'eatInKubun', 'otherKubun', 'deliveryKubun', 'foodPass', 'invoice', 'specifiedOver', 'tokurei', 'noInvoicePct', 'noInvoiceFoodPct', 'noInvoiceOtherPct', 'highAsset', 'highAssetDate']);
 export function fromScreenLink(link) {
   let u;
   try { u = new URL(String(link)); } catch { return { error: 'invalid_input', code: 'invalid_link', details: ['screenLink is not a valid URL.'], problems: [{ field: 'screenLink', message: 'screenLink is not a valid URL.' }] }; }
@@ -298,6 +319,11 @@ export function fromScreenLink(link) {
   // 画面は、2割・3割特例を選んだ個人をインボイス登録済みとして計算する（特例の税額は外しても、登録は引き継ぐ）
   if (q.get('invoice') === '1' || tokureiOnScreen || q.get('current') === 'tokurei') args.invoice = true;
   if (q.get('specifiedOver') === '1') args.specifiedOver = true;
+  if (q.get('highAsset') === '1') args.highAsset = true;
+  { const x = n('noInvoicePct'); if (x !== undefined && x <= 100) args.noInvoicePct = x; }
+  { const x = n('noInvoiceFoodPct'); if (x !== undefined && x <= 100) args.noInvoiceFoodPct = x; }
+  { const x = n('noInvoiceOtherPct'); if (x !== undefined && x <= 100) args.noInvoiceOtherPct = x; }
+  if (args.highAsset && /^\d{4}-(0[1-9]|1[0-2])$/.test(q.get('highAssetDate') || '')) args.highAssetDate = q.get('highAssetDate');
   if (['1', '0.5', '0'].includes(q.get('foodPass'))) args.foodPass = q.get('foodPass');
   else if (q.get('foodPass') !== null && q.get('foodPass').trim() !== '') ignored.push('foodPass=' + q.get('foodPass') + ' (allowed values are 1, 0.5 and 0; the default 1 was used)');
   if (q.get('tokurei') === '1') {
@@ -400,7 +426,7 @@ TOOLS.push({
       amountsIncludeTax: { type: 'string', enum: ['auto', 'yes', 'no'], description: 'Whether amounts in the CSV include tax. Default auto (guessed from the tax categories, as on the site).' },
       tenPercentSalesAre: { type: 'string', enum: ['eatIn', 'otherSales'], description: 'Where to put 10% sales: eatIn (eat-in, default) or otherSales (alcohol, goods).' },
       annualize: { type: 'boolean', description: 'If the CSV covers fewer than 12 months, scale the totals to one year (default true).' },
-      preset: BUSINESS.preset, current: BUSINESS.current, baseSales: BUSINESS.baseSales, invoice: BUSINESS.invoice, specifiedOver: BUSINESS.specifiedOver,
+      preset: BUSINESS.preset, current: BUSINESS.current, baseSales: BUSINESS.baseSales, invoice: BUSINESS.invoice, specifiedOver: BUSINESS.specifiedOver, noInvoiceFoodPct: BUSINESS.noInvoiceFoodPct, noInvoiceOtherPct: BUSINESS.noInvoiceOtherPct, noInvoicePct: BUSINESS.noInvoicePct, highAsset: BUSINESS.highAsset, highAssetDate: BUSINESS.highAssetDate,
       foodKubun: BUSINESS.foodKubun, eatInKubun: BUSINESS.eatInKubun, otherKubun: BUSINESS.otherKubun, ...WHO,
       usedTwentyPercentRuleLastPeriod: BUSINESS.usedTwentyPercentRuleLastPeriod, becameTaxableByInvoice: BUSINESS.becameTaxableByInvoice,
     },
