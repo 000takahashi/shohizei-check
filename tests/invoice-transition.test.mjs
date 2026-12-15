@@ -1,0 +1,101 @@
+// インボイスの無い仕入れの割合の時期による変化（80%→70%→50%→30%）、食材と経費の割合の分離、
+// 高額特定資産の制限を期間ごとに判定すること（Codex 36回目の指摘・2026-12-15）
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { plan, cleanPlan } from '../functions/_lib/plan.mjs';
+import { TOOL } from '../functions/_lib/tools.mjs';
+const require = createRequire(import.meta.url);
+const S = require('../site/calc.js');
+
+// Codex の再現条件：店内飲食1,000万円・10%の経費120万円・インボイスなし100%・本則課税
+const CASE = { eatIn: 10000000, otherBuy: 1200000, noInvoiceOtherPct: 100, current: 'general' };
+const r0 = (n) => Math.round(n);
+
+test('経過措置の割合は仕入れの月で決まる（国税庁 令和8年度改正）', () => {
+  assert.equal(S.noInvoiceRateAt(202609), 0.8);
+  assert.equal(S.noInvoiceRateAt(202610), 0.7);
+  assert.equal(S.noInvoiceRateAt(202809), 0.7);
+  assert.equal(S.noInvoiceRateAt(202810), 0.5);
+  assert.equal(S.noInvoiceRateAt(203010), 0.3);
+  assert.equal(S.noInvoiceRateAt(203110), 0);
+  assert.ok(Math.abs(S.noInvoiceRateAvg('2026-01-01', '2026-12-31') - 0.775) < 1e-9);
+});
+
+test('個人：令和8年分（今の納税）は907,000円、令和9年分は916,000円', () => {
+  const c = S.compare({ ...CASE, who: 'individual', share: 9 / 12 });
+  assert.equal(r0(c.nowTax), 907000);
+  assert.equal(r0(c.stayTax), 916000);
+});
+
+test('法人・4月決算：令和9年4月期は80%の月を含み911,000円', () => {
+  const pr = S.period('corporate', 4);
+  const c = S.compare({ ...CASE, who: 'corporate', endMonth: 4, share: S.cutMonths(pr.start, pr.end) / 12 });
+  assert.equal(pr.start, '2026-05-01');
+  assert.equal(r0(c.stayTax), 911000);
+});
+
+test('通しの見通しは、期間ごとの割合で本則課税が変わる（2027〜2030年）', () => {
+  const { input } = cleanPlan({ ...CASE, who: 'individual' });
+  const r = plan(input, '2026-12-15');
+  assert.deepEqual(r.periods.map((p) => p.tax.general), [916000, 922000, 940000, 946000]);
+  assert.ok(r.notes.some((n) => n.includes('仕入れの時期の割合')));
+});
+
+test('食材と10%の経費で、インボイスの無い割合を別々に計算する', () => {
+  const base = { foodBuy: 1000000, otherBuy: 1000000, eatIn: 5000000, foodRate: S.RATE.foodCut, noInvoiceRate: 0.7 };
+  assert.equal(r0(S.compute({ ...base, noInvoiceFoodPct: 100, noInvoiceOtherPct: 0 }).noInvoiceLost), 3000);
+  // 古い1つの欄は、両方に同じ割合として使う（金額全体で50%でも、税額はずれる）
+  assert.equal(r0(S.compute({ ...base, noInvoicePct: 50 }).noInvoiceLost), 16500);
+});
+
+test('AI の窓口も同じ計算（今の納税・期間ごとの割合・画面のリンク）', () => {
+  const r = TOOL.compare_tax_methods.run({ eatIn: 10000000, otherBuy: 1200000, noInvoiceOtherPct: 100, baseSales: 10000000, invoice: true });
+  assert.equal(r.nowTaxYen, 907000);
+  assert.equal(r.stayTaxYen, 916000);
+  assert.equal(r.inputsUsed.noInvoiceOtherPct, 100);
+  assert.ok(r.assumptions.some((a) => a.includes('by the month of purchase')));
+  assert.ok(!r.assumptions.some((a) => a.includes('full consumption tax')));
+  assert.equal(new URL(r.openInBrowser).searchParams.get('noInvoiceOtherPct'), '100');
+});
+
+// 簡易課税の方がずっと少ない飲食店
+const SHOP = { eatIn: 30000000, otherBuy: 3000000, baseSales: 30000000, eatInKubun: 4, current: 'general', who: 'individual', highAsset: true };
+
+test('高額特定資産：2025年に買った個人は、2028年分から簡易課税も選べる', () => {
+  assert.equal(S.highAssetLimit('2025-06', 'individual'), '2027-12-31');
+  const { input } = cleanPlan({ ...SHOP, highAssetDate: '2025-06' });
+  const r = plan(input, '2026-12-15');
+  assert.deepEqual(r.periods.map((p) => p.highAssetBound), [true, false, false, false]);
+  assert.equal(r.best.path[0], 'general');
+  assert.equal(r.best.path[1], 'simple');
+  const f = r.best.filings.find((x) => x.to === 'simple');
+  assert.equal(f.deadline, '2027-12-31');
+  assert.equal(f.notBefore, '2027-01-01');
+});
+
+test('高額特定資産：買った月が無い時は、どの期間も本則だけで、言い切らない', () => {
+  const { input } = cleanPlan(SHOP);
+  const r = plan(input, '2026-12-15');
+  assert.ok(r.best.path.every((m) => m === 'general'));
+  assert.ok(r.notes.some((n) => n.includes('取得の月が分からない')));
+});
+
+test('高額特定資産：法人は事業年度の初日から数える', () => {
+  // 3月決算・2024年5月に取得 → 2024年4月期首から3年 → 2027-03-31 まで
+  assert.equal(S.highAssetLimit('2024-05', 'corporate', 3), '2027-03-31');
+  const pr = S.period('corporate', 3); // 2027-04-01〜2028-03-31
+  assert.equal(S.highAssetBound({ highAsset: true, highAssetDate: '2024-05', who: 'corporate', endMonth: 3 }, pr.start, pr.end), false);
+  assert.equal(S.highAssetBound({ highAsset: true, highAssetDate: '2024-04', who: 'corporate', endMonth: 3 }, pr.start, pr.end), false);
+  assert.equal(S.highAssetBound({ highAsset: true, highAssetDate: '2025-03', who: 'corporate', endMonth: 3 }, pr.start, pr.end), false); // 2025年3月は2024年4月期首の年度
+  assert.equal(S.highAssetBound({ highAsset: true, highAssetDate: '2025-04', who: 'corporate', endMonth: 3 }, pr.start, pr.end), true);
+});
+
+test('単年の比べ：制限が明けた期間は簡易課税も選べ、3割特例の案内の判定にも使う', () => {
+  const c = S.compare({ ...SHOP, highAssetDate: '2024-03', share: 9 / 12 });
+  assert.equal(c.highAsset, false);
+  assert.ok(c.options.find((o) => o.key === 'simple').allowed);
+  const c2 = S.compare({ ...SHOP, highAssetDate: '2026-03', share: 9 / 12 });
+  assert.equal(c2.highAsset, true);
+  assert.ok(!c2.options.find((o) => o.key === 'simple').allowed);
+});

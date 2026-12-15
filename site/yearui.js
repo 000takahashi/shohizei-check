@@ -21,7 +21,8 @@
     var box = $('yrOut'); box.textContent = '';
     var p = window.ShohizeiInput ? window.ShohizeiInput() : null;
     if (!p) { box.appendChild(el('p', 'お手数ですが、先に「申告方式の試算」で売上と仕入れをご入力ください。「計算例」を押していただくと、例の数字でお試しいただけます。', 'bk-msg')); return; }
-    var r = Y.normalYear(p), np = Y.nextPeriod(p.who, p.endMonth, today());
+    var np = Y.nextPeriod(p.who, p.endMonth, today());
+    var r = Y.normalYear(Object.assign({}, p, { start: np.start, end: np.end }));
 
     var v = el('div', null, 'pl-verdict ' + (r.shouldSwitch ? 'warn' : 'good'));
     if (r.shouldSwitch) {
@@ -33,6 +34,8 @@
     }
     box.appendChild(v);
     if (!r.currentAllowed) box.appendChild(el('p', 'お選びいただいた方式は、現在の条件では選択できません。本則課税を現在の方式とみなして比較しています。', 'bk-hint'));
+    // インボイスの無い仕入れ（引ける割合はこの期間の月で決まる）と、高額特定資産の制限の注意だけを出す
+    (r.notes || []).forEach(function (n) { if (/^(インボイスの無い|税抜1,000万円以上)/.test(n)) box.appendChild(el('p', n, 'bk-hint')); });
 
     var wrap = el('div', null, 'tablewrap'), t = el('table'), tb = el('tbody');
     var hr = el('tr'); ['方式', '1年の納税'].forEach(function (h) { hr.appendChild(el('th', h)); });

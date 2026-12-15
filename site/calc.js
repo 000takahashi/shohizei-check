@@ -38,10 +38,71 @@
   // 2割・3割特例を受けた次の課税期間から簡易課税にする時の届出の期限（その期間の申告期限まで。個人は翌年3月31日）
   const SIMPLE_AFTER_TOKUREI = { individual: "2028-03-31" }; // 令和9年分から簡易課税にする場合
 
-  // インボイスの無い相手からの仕入れの税を、本則課税で引ける割合（経過措置）。
-  // 令和8年10月1日〜令和10年9月30日は70%（令和8年度の改正。解説記事で確認、国税庁の原文はまだ確かめていない）。
-  // このチェッカーが比べる期間（令和9年4月1日を含む課税期間）は、すべてこの間に入る。
-  const NO_INVOICE_RATE = 0.7;
+  // インボイスの無い相手からの仕入れの税を、本則課税で引ける割合（経過措置）。仕入れをした月で決まる。
+  // 令和8年度の改正（国税庁「インボイス制度に関する令和8年度税制改正について」）:
+  //   〜令和8年9月 80%、令和8年10月〜令和10年9月 70%、令和10年10月〜令和12年9月 50%、
+  //   令和12年10月〜令和13年9月 30%、令和13年10月から 0%。
+  // 課税期間の途中で変わる時は、仕入れが1年を通して同じ割合で出ると仮定し、月の数で按分する。
+  const NO_INVOICE_STEPS = [
+    { from: 202310, rate: 0.8 }, { from: 202610, rate: 0.7 }, { from: 202810, rate: 0.5 },
+    { from: 203010, rate: 0.3 }, { from: 203110, rate: 0 },
+  ];
+  const NO_INVOICE_RATE = 0.7; // 期間を渡さない呼び出しの既定（令和8年10月〜令和10年9月の割合）
+  const NO_INVOICE_SOURCE = "https://www.nta.go.jp/taxes/shiraberu/zeimokubetsu/shohi/keigenzeiritsu/invoice-review/index.htm";
+  function noInvoiceRateAt(ym) {
+    let r = NO_INVOICE_STEPS[0].rate;
+    NO_INVOICE_STEPS.forEach((x) => { if (ym >= x.from) r = x.rate; });
+    return r;
+  }
+  function monthsOf(start, end) {
+    const out = [];
+    let y = Number(start.slice(0, 4)), m = Number(start.slice(5, 7));
+    const ey = Number(end.slice(0, 4)), em = Number(end.slice(5, 7));
+    while (y < ey || (y === ey && m <= em)) { out.push(y * 100 + m); m++; if (m > 12) { m = 1; y++; } }
+    return out;
+  }
+  const isCutMonth = (ym) => ym >= 202704 && ym <= 202903;
+  /**
+   * 課税期間のうち、1%の月（which='cut'）か8%の月（which='now'）か全部（省略）の、経過措置の割合の平均。
+   * 当てはまる月が無ければ null。
+   */
+  function noInvoiceRateAvg(start, end, which) {
+    const ms = monthsOf(start, end).filter((ym) => (which === "cut" ? isCutMonth(ym) : which === "now" ? !isCutMonth(ym) : true));
+    if (!ms.length) return null;
+    return ms.reduce((a, ym) => a + noInvoiceRateAt(ym), 0) / ms.length;
+  }
+
+  // 高額特定資産（税抜1,000万円以上の棚卸資産・調整対象固定資産）を本則課税の期間に取得した時の決まり（国税庁 No.6502）。
+  // 取得した課税期間の初日から3年を経過する日の属する課税期間までは、簡易課税・免税（・2割/3割特例）を選べない。
+  // 自分で建てた資産は、完成した課税期間の初日から数える（入力は「完成した月」）。
+  const HIGH_ASSET_SOURCE = "https://www.nta.go.jp/taxes/shiraberu/taxanswer/shohi/6502.htm";
+  /** ym（YYYY-MM）を含む課税期間の初日。個人は1月1日、法人は決算月の翌月1日。 */
+  function periodStartOf(ym, who, endMonth) {
+    const y = Number(ym.slice(0, 4)), m = Number(ym.slice(5, 7));
+    if (who !== "corporate") return y + "-01-01";
+    const e = Math.min(12, Math.max(1, Math.floor(Number(endMonth) || 3)));
+    const sm = (e % 12) + 1; // 期首の月
+    const sy = m >= sm ? y : y - 1;
+    return sy + "-" + String(sm).padStart(2, "0") + "-01";
+  }
+  /** 取得の月から、制限がかかる最後の日（3年を経過する日）。おかしな月は null。 */
+  function highAssetLimit(ym, who, endMonth) {
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(String(ym || ""))) return null;
+    const st = periodStartOf(ym, who, endMonth);
+    const d = new Date(Date.UTC(Number(st.slice(0, 4)) + 3, Number(st.slice(5, 7)) - 1, 1) - 86400000);
+    return d.toISOString().slice(0, 10);
+  }
+  /**
+   * その課税期間に、高額特定資産の制限がかかるか。
+   * highAsset が真で月（highAssetDate）が無い・読めない時は、どの期間も制限ありとして扱う（安全側。見通しは断定しない）。
+   */
+  function highAssetBound(p, start, end) {
+    if (!truthy(p.highAsset)) return false;
+    const lim = highAssetLimit(p.highAssetDate, p.who, p.endMonth);
+    if (!lim || !start) return true;
+    // 取得した課税期間（取得の月を含む期間）から、3年を経過する日を含む期間まで
+    return start <= lim && end >= periodStartOf(String(p.highAssetDate), p.who, p.endMonth);
+  }
 
   // 業種ごとの初期値（画面の「おすすめの区分」）
   const PRESETS = {
@@ -79,9 +140,11 @@
    *   foodRate    飲食料品の税率（省略時 1%）
    *   tokurei     インボイスの登録で免税から課税になった個人で、2割・3割特例の条件に当てはまる（本人が確かめた）
    *   tokureiRate 特例の割合（省略時 0.3）
-   *   noInvoicePct 食材と10%の仕入れ・経費のうち、インボイス（登録番号のある請求書）が無い相手からの割合（%）。
-   *               本則課税では、その分の税は経過措置の割合（NO_INVOICE_RATE）しか引けない（任意）
-   *   highAsset   本則課税の期間に、税抜1,000万円以上の資産（高額特定資産）を買った・建てた後の3年のうち（本人が確かめた）。
+   *   noInvoiceFoodPct  食材の仕入れのうち、インボイス（登録番号のある請求書）が無い相手からの割合（%・任意）
+   *   noInvoiceOtherPct 10%の仕入れ・経費のうち、インボイスが無い相手からの割合（%・任意）
+   *   noInvoicePct 古い呼び出し用。上の2つが無い時に、両方へ同じ割合として使う
+   *   noInvoiceRate その期間に、インボイスの無い仕入れの税を本則課税で引ける割合（省略時 0.7。compare・見通しが月から決めて渡す）
+   *   highAsset   この課税期間に、高額特定資産の制限がかかる（compare・見通しは highAssetDate と期間から決めて渡す）。
    *               この間は簡易課税・免税・2割/3割特例を選べない
    */
   function compute(p) {
@@ -105,8 +168,14 @@
     const salesTaxTotal = salesTax.eatIn + salesTax.food + salesTax.other + salesTax.delivery;
     const appFeeTax = s.appFee * RATE.std;
     // インボイスの無い相手からの仕入れは、本則課税でも経過措置の割合しか引けない（出前アプリは登録している前提）
-    const noInv = Math.min(num(p.noInvoicePct), 100) / 100;
-    const noInvoiceLost = (s.foodBuy * fr + s.otherBuy * RATE.std) * noInv * (1 - NO_INVOICE_RATE);
+    // 食材と10%の仕入れ・経費で、インボイスが無い割合を別々に持つ（税率が違うので、まとめた割合では税額がずれる）。
+    // 古い呼び出しの noInvoicePct は、両方に同じ割合として使う
+    const pct = (v) => Math.min(num(v), 100) / 100;
+    const has = (v) => v !== undefined && v !== null && v !== "";
+    const noInvFood = pct(has(p.noInvoiceFoodPct) ? p.noInvoiceFoodPct : p.noInvoicePct);
+    const noInvOther = pct(has(p.noInvoiceOtherPct) ? p.noInvoiceOtherPct : p.noInvoicePct);
+    const noInvRate = has(p.noInvoiceRate) ? Math.min(1, Math.max(0, Number(p.noInvoiceRate) || 0)) : NO_INVOICE_RATE;
+    const noInvoiceLost = (s.foodBuy * fr * noInvFood + s.otherBuy * RATE.std * noInvOther) * (1 - noInvRate);
     const buyTax = s.foodBuy * fr + s.otherBuy * RATE.std + appFeeTax - noInvoiceLost;
 
     // 本則（一般課税）: 売上の税 − 仕入れの税。マイナスは還付。
@@ -149,7 +218,8 @@
     return {
       salesTax, salesTaxTotal, buyTax, appFeeTax, noInvoiceLost, highAsset: bound, deduct, general, simple,
       options, best, canExempt, canSimple, foodRate: fr,
-      notes: notesFor({ s, general, simple, canExempt, best, noInvoiceLost, bound }),
+      noInvoiceRate: noInvRate,
+      notes: notesFor({ s, general, simple, canExempt, best, noInvoiceLost, bound, noInvRate }),
     };
   }
 
@@ -160,15 +230,25 @@
    * （売上と仕入れが1年を通して同じ割合で出ると仮定した目安）
    */
   function compare(p) {
+    // 比べる課税期間（令和9年4月1日を含む期間）と、その1つ前の期間（「今の納税」）。
+    // インボイスの無い仕入れの割合（80%→70%）と高額特定資産の制限は、期間ごと・月ごとに決める
+    const pr = p.start && p.end ? { start: String(p.start), end: String(p.end) } : period(p.who, p.endMonth);
+    const prev = { start: shiftYear(pr.start, -1), end: dayBefore(pr.start) };
+    const rateOr = (r) => (r === null ? NO_INVOICE_RATE : r);
+    const nowRate = rateOr(noInvoiceRateAvg(prev.start, prev.end));
+    const mixRate = rateOr(noInvoiceRateAvg(pr.start, pr.end, "now"));
+    const cutRate = rateOr(noInvoiceRateAvg(pr.start, pr.end, "cut"));
+    const boundNow = highAssetBound(p, prev.start, prev.end);
+    const boundCut = highAssetBound(p, pr.start, pr.end);
     // 今（8%）の1年は2割特例、比べる課税期間（令和9年分）は8%の月も1%の月も3割特例
-    const now = compute(Object.assign({}, p, { foodRate: RATE.foodNow, tokureiRate: TOKUREI.now }));
-    const nowMix = compute(Object.assign({}, p, { foodRate: RATE.foodNow, tokureiRate: TOKUREI.cut }));
+    const now = compute(Object.assign({}, p, { foodRate: RATE.foodNow, tokureiRate: TOKUREI.now, noInvoiceRate: nowRate, highAsset: boundNow }));
+    const nowMix = compute(Object.assign({}, p, { foodRate: RATE.foodNow, tokureiRate: TOKUREI.cut, noInvoiceRate: mixRate, highAsset: boundCut }));
     // 1%になった時、仕入れ先が食材の値段をどれだけ下げるか（p.foodPass、0〜1、省略時 1）。
     // 1 ＝ 税抜の値段はそのまま（税込は 1.08 → 1.01 に下がる）。0 ＝ 税込の値段が今と同じ（税抜は上がる）。
     const pass = p.foodPass === undefined || p.foodPass === "" ? 1 : Math.min(1, Math.max(0, Number(p.foodPass)));
     const foodBuyNow = num(p.foodBuy);
     const foodBuyCut = foodBuyNow * (1 + RATE.foodNow - (RATE.foodNow - RATE.foodCut) * pass) / (1 + RATE.foodCut);
-    const cut = compute(Object.assign({}, p, { foodBuy: foodBuyCut, foodRate: RATE.foodCut, tokureiRate: TOKUREI.cut }));
+    const cut = compute(Object.assign({}, p, { foodBuy: foodBuyCut, foodRate: RATE.foodCut, tokureiRate: TOKUREI.cut, noInvoiceRate: cutRate, highAsset: boundCut }));
     const share = p.share === undefined ? 1 : Math.min(1, Math.max(0, Number(p.share) || 0));
     // 食材に払うお金（税込）の増減。この期間のうち1%の月の分だけ（マイナスは安くなる）
     const foodCostChange = share * (foodBuyCut * (1 + RATE.foodCut) - foodBuyNow * (1 + RATE.foodNow));
@@ -193,6 +273,8 @@
     const stayTax = options.find((o) => o.key === current).tax;
     return {
       now, cut, current, currentInput: input, currentAllowed, share, options, best,
+      period: pr, prevPeriod: prev, highAsset: boundCut,
+      noInvoiceRate: { now: nowRate, cut: cutRate, mix: mixRate },
       nowKey,                     // 令和8年分の方式（本人が選んだ今の方式）
       nowTax,                     // 今の方式で、今の税率（1年）
       stayTax,                    // 今の方式のまま、比べる課税期間
@@ -213,7 +295,8 @@
         : input === "tokurei"
           ? "このツールで比べる2割・3割特例は、インボイスの登録をきっかけに免税事業者から課税事業者になった個人で、2年前の課税売上高が1,000万円以下の方の分だけです（法人の2割特例の税額は計算していません）。本則課税を現在の方式とみなして比較しています。"
           : "2年前の課税売上高が5,000万円を超えているため、簡易課税はご利用になれません。本則課税を現在の方式とみなして比較しています。"]).concat(notesFor({ s: { food: num(p.foodSales), eatIn: num(p.eatIn), appFee: num(p.appFee) },
-        general: options.find((o) => o.key === "general").tax, canExempt: cut.canExempt, best })),
+        general: options.find((o) => o.key === "general").tax, canExempt: cut.canExempt, best,
+        noInvoiceLost: share * cut.noInvoiceLost + (1 - share) * nowMix.noInvoiceLost, bound: boundCut, noInvRate: share * cutRate + (1 - share) * mixRate })),
       full: { bestKey: cut.best.key, bestTax: cut.best.tax, stayTax: pick(cut, current).tax }, // 丸1年が1%の時
     };
   }
@@ -231,11 +314,12 @@
     return n;
   }
 
-  function notesFor({ s, general, simple, canExempt, best, noInvoiceLost, bound }) {
+  function notesFor({ s, general, simple, canExempt, best, noInvoiceLost, bound, noInvRate }) {
     const n = [];
-    if (bound) n.push("税抜1,000万円以上の資産を本則課税の期間に買った後の3年は、簡易課税・免税・2割/3割特例を選べないため、本則課税だけで比べています。");
-    if (noInvoiceLost > 0) n.push("インボイスの無い相手からの仕入れの税は、本則課税でも" + Math.round(NO_INVOICE_RATE * 100) + "%しか引けません（1年で約"
-      + Math.round(noInvoiceLost).toLocaleString("ja-JP") + "円が引けない分）。この割合は令和8年10月から令和10年9月までの経過措置です（解説記事で確認、国税庁の原文はまだ確かめていません）。");
+    if (bound) n.push("税抜1,000万円以上の資産（高額特定資産）を本則課税の期間に取得した後の決まりにより、この期間は簡易課税・免税・2割/3割特例を選べないため、本則課税だけで比べています（国税庁 No.6502）。");
+    if (noInvoiceLost > 0) n.push("インボイスの無い相手からの仕入れの税は、本則課税でもこの期間は" + Math.round((noInvRate === undefined ? NO_INVOICE_RATE : noInvRate) * 1000) / 10 + "%しか引けません（1年で約"
+      + Math.round(noInvoiceLost).toLocaleString("ja-JP") + "円が引けない分）。割合は仕入れの時期で、令和8年9月まで80%、令和10年9月まで70%、令和12年9月まで50%、令和13年9月まで30%です（国税庁）。"
+      + "相手から受け取った請求書などの保存と、帳簿への記載が要ります。1万円未満の仕入れで全額を引ける特例（少額特例）の分は、割合に入れないでください。1つの相手からの仕入れが年1億円（税込）を超える分は、この割合も引けませんが、この計算には入れていません。");
     if (s.appFee > 0) n.push("出前アプリの手数料にかかった消費税（1年で約" + Math.round(s.appFee * RATE.std).toLocaleString("ja-JP")
       + "円）は、本則課税なら差し引けます。簡易課税では、手数料がいくら多くても差し引く額は変わりません。");
     if (general < 0) n.push("本則課税であれば還付（納めた税金が戻ること）となります。還付を受けるには、本則課税で申告していただく必要があります。");
@@ -353,9 +437,16 @@
       text: "免税事業者に戻る届出は、課税事業者になった理由で異なります。「課税事業者選択届出書」を出している場合は、課税事業者選択不適用届出書を戻りたい課税期間が始まる前日までに（選んでから2年間は出せません）。売上が1,000万円を超えていたために課税事業者になっている場合は、基準期間の売上が1,000万円以下になり、特定期間の判定（売上に代えて給与等の支払額でも可）でも要件を満たせば届出なしで免税となり、「消費税の納税義務者でなくなった旨の届出書」を速やかに提出します。インボイスの登録を受けている場合は、登録の取消しも必要です。" };
   }
 
+  function dayBefore(d) {
+    return new Date(Date.parse(d + "T00:00:00Z") - 86400000).toISOString().slice(0, 10);
+  }
+  function shiftYear(d, n) {
+    return (Number(d.slice(0, 4)) + n) + d.slice(4);
+  }
+
   function lastDay(y, m) {
     return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
   }
 
-  return { RATE, KUBUN, LIMIT, TOKUREI, SIMPLE_AFTER_TOKUREI, simpleDeadlineAfterTokurei, corporateReturnDeadline, PRESETS, CUT_START, CUT_END, PRICE_DISPLAY, NO_INVOICE_RATE, compute, compare, period, steps, cutMonths };
+  return { NO_INVOICE_STEPS, NO_INVOICE_SOURCE, HIGH_ASSET_SOURCE, noInvoiceRateAt, noInvoiceRateAvg, highAssetLimit, highAssetBound, periodStartOf, RATE, KUBUN, LIMIT, TOKUREI, SIMPLE_AFTER_TOKUREI, simpleDeadlineAfterTokurei, corporateReturnDeadline, PRESETS, CUT_START, CUT_END, PRICE_DISPLAY, NO_INVOICE_RATE, compute, compare, period, steps, cutMonths };
 });
