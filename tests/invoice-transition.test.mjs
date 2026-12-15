@@ -99,3 +99,50 @@ test('単年の比べ：制限が明けた期間は簡易課税も選べ、3割�
   assert.equal(c2.highAsset, true);
   assert.ok(!c2.options.find((o) => o.key === 'simple').allowed);
 });
+
+// Codex 37回目：制限が明けた後の、課税事業者の選択と届出（国税庁 No.6502・No.6501・No.6629）
+const SMALL = { eatIn: 8000000, baseSales: 5000000, current: 'general', who: 'individual', highAsset: true, highAssetDate: '2025-07', invoice: false };
+
+test('制限が明けて免税になる人（選択届なし）には、選択不適用届ではなく「なくなった旨の届出書」を出す', () => {
+  const { input } = cleanPlan({ ...SMALL, elected: 'no' });
+  const r = plan(input, '2026-12-15');
+  assert.deepEqual(r.best.path, ['general', 'exempt', 'exempt', 'exempt']);
+  assert.ok(!r.best.filings.some((f) => f.form === '課税事業者選択不適用届出書'));
+  const f = r.best.filings.find((x) => x.index === 1);
+  assert.equal(f.form, '消費税の納税義務者でなくなった旨の届出書');
+  assert.equal(f.info, true);
+  assert.equal(r.ifElected, null);
+});
+
+test('制限が明けても還付のため本則を続ける人には、課税事業者選択届出書を案内する', () => {
+  const { input } = cleanPlan({ ...SMALL, eatIn: 1000000, otherBuy: 2000000, elected: 'no' });
+  const r = plan(input, '2026-12-15');
+  assert.ok(r.best.path.every((m) => m === 'general'));
+  const f = r.best.filings.find((x) => x.form === '課税事業者選択届出書');
+  assert.ok(f, '選択届の案内がある');
+  assert.equal(f.index, 1);
+  assert.equal(f.deadline, '2027-12-31');
+  assert.ok(r.notes.some((n) => n.includes('課税事業者選択届出書を出していなければ')));
+});
+
+test('選択届を出したか分からない人には、両方の場合を出す', () => {
+  const { input } = cleanPlan({ ...SMALL, elected: 'unknown' });
+  const r = plan(input, '2026-12-15');
+  assert.equal(r.best.filings.find((x) => x.index === 1).form, '消費税の納税義務者でなくなった旨の届出書');
+  assert.ok(r.ifElected);
+  assert.equal(r.ifElected.filings.find((x) => x.index === 1).form, '課税事業者選択不適用届出書');
+});
+
+test('選択届を出している人は、これまでどおり選択不適用届', () => {
+  const { input } = cleanPlan({ ...SMALL, elected: 'yes' });
+  const r = plan(input, '2026-12-15');
+  assert.equal(r.best.filings.find((x) => x.index === 1).form, '課税事業者選択不適用届出書');
+});
+
+test('古い noInvoicePct から引き継いだ2つの欄は、既定の値の一覧に入れない', () => {
+  const r = TOOL.compare_tax_methods.run({ eatIn: 10000000, otherBuy: 1200000, noInvoicePct: 55 });
+  assert.equal(r.inputsUsed.noInvoiceFoodPct, 55);
+  assert.equal(r.inputsUsed.noInvoiceOtherPct, 55);
+  assert.ok(!r.inputsUsed.defaulted.includes('noInvoiceFoodPct'));
+  assert.ok(!r.inputsUsed.defaulted.includes('noInvoiceOtherPct'));
+});

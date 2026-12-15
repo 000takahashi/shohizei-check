@@ -98,7 +98,9 @@ function inputsUsed(a, p) {
     current: p.current, preset: a.preset || null, foodKubun: p.foodKubun, eatInKubun: p.eatInKubun, otherKubun: p.otherKubun, deliveryKubun: p.deliveryKubun,
     invoice: p.invoice, specifiedOver: p.specifiedOver, noInvoiceFoodPct: p.noInvoiceFoodPct, noInvoiceOtherPct: p.noInvoiceOtherPct, highAsset: p.highAsset, highAssetDate: p.highAssetDate || null, foodPass: String(p.foodPass), usedTwentyPercentRuleLastPeriod: p.usedTokurei, becameTaxableByInvoice: p.byInvoice, who: who(a), endMonth: who(a) === 'corporate' ? endMonth(a) : null,
   };
-  const defaulted = Object.keys(DEFAULTS).filter((k) => a[k] === undefined && !(k === 'endMonth' && who(a) !== 'corporate'));
+  // 古い noInvoicePct を渡した時は、食材・経費の2つはそこから引き継いだ値（既定の値ではない）
+  const fromOld = (k) => (k === 'noInvoiceFoodPct' || k === 'noInvoiceOtherPct') && a.noInvoicePct !== undefined;
+  const defaulted = Object.keys(DEFAULTS).filter((k) => a[k] === undefined && !fromOld(k) && !(k === 'endMonth' && who(a) !== 'corporate'));
   if (a.baseSales === undefined) defaulted.push('baseSales');
   return { ...used, defaulted };
 }
