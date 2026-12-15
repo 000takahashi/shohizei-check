@@ -392,7 +392,9 @@ test('画面から見通しと1年の比べへ渡す入力も、チェックや2
   const fs = await import('node:fs');
   const html = fs.readFileSync(new URL('../site/index.html', import.meta.url), 'utf8');
   const i = html.indexOf('window.ShohizeiInput = function');
-  const body = html.slice(i, html.indexOf('};', i));
+  // 設定の部分は settingsOf にまとめた（見通しの画面からも金額なしで呼べるように）。ShohizeiInput はそれを使う
+  const body = html.slice(i, html.indexOf('window.ShohizeiSettings', i));
+  assert.match(body, /return Object\.assign\(out, settingsOf\(v\)\);/);
   assert.match(body, /out\.invoice = v\.invoice === '1' \|\| out\.tokurei \|\| v\.current === 'tokurei';/);
 });
 

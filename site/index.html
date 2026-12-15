@@ -2149,7 +2149,8 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
   </section>
   <section class="view doc" id="v-yoy" data-view="yoy" hidden>
     <div class="page-head"><div class="page-head-text"><p class="kicker">前年とくらべる見通し</p><h2 class="page-title">前年の数字で、1%の年を月ごとに見通す</h2><p class="lead">前年の帳簿の数字をもとに、<span class="nw">食料品の消費税が1%になった場合の1年を、</span><span class="nw">月ごとに前年と並べます。</span><span class="nw">値段の決め方とお客様の増減は、</span>お店で動かしてお試しください。</p></div></div>
-    <p class="bk-hint">食料品を1%にする法案は、まだ成立していません（参議院で審議中）。この画面は、成立した場合の目安です。</p>
+    <p class="bk-hint">食料品の消費税率を2年間1%に引き下げる法律は、令和8年12月14日に成立しました。この画面では、前年の帳簿をもとに、売上や消費税、手元に残る額の変化を試算できます。</p>
+    <p class="bk-hint">この見通しでは、本則課税・簡易課税・免税事業者の3つを試算できます。2割・3割特例や、高額な設備を購入した場合の制限は反映していません。申告方式を選べる条件や届出期限は、<a href="#calc" data-view="calc">申告方式の試算</a>でご確認ください。</p>
     <section class="doc-card">
       <h3>1. もとにする前年の数字</h3>
       <p class="yo-src" id="yoSrc" role="status"></p>
@@ -2169,7 +2170,7 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
         <label>1%の月の、持ち帰り・出前の売れる量<span class="yo-range"><input type="range" id="yoCustFood" min="-30" max="30" step="1" value="0" aria-describedby="yoCustNote"><output id="yoCustFoodV" for="yoCustFood">±0%</output></span></label>
         <label>1%の月の、店内飲食の売れる量<span class="yo-range"><input type="range" id="yoCustEat" min="-30" max="30" step="1" value="0" aria-describedby="yoCustNote"><output id="yoCustEatV" for="yoCustEat">±0%</output></span></label>
       </div>
-      <p class="bk-hint" id="yoCustNote">売れる量の増減は、計算では当てられません。お店の見込みで動かしてください。たとえば、持ち帰りが安くなって店内のお客様が持ち帰りへ移る、といった場合を試せます。量の増減は1%の月だけにかけ、食材の仕入れも売れる量に合わせて増減するものとして計算します。</p>
+      <p class="bk-hint" id="yoCustNote">売れる量の増減は、計算では当てられません。お店の見込みで動かしてください。たとえば、持ち帰りが安くなって店内のお客様が持ち帰りへ移る、といった場合を試せます。量の増減と値段の変化は、前年が8%で比べる月が1%の月にかけます。前年の月がすでに1%だった時は、前年の帳簿に入っているので重ねてかけません。1%から8%に戻る月は、値段と量が1%になる前に戻るものとして計算します。食材の仕入れも売れる量に合わせて増減するものとして計算します。</p>
       <p class="bk-hint" id="yoMethodNote" hidden></p>
     </section>
     <section class="doc-card" id="yoResCard" hidden>
@@ -2190,7 +2191,7 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
       <div class="bk-actions">
         <button type="button" class="bk-btn" id="yoCsv">表をCSVでダウンロード</button>
       </div>
-      <p class="bk-hint"><b>残る額</b>は、売上（税込）から、帳簿の課税の仕入れ・経費（税込）と消費税を引いた額です。給料・税金・保険など、帳簿で対象外の支出は入っていません。そのため、額そのものより前年との差をご覧ください。店内飲食の値段は変えず、10%の経費とその他の売上は前年と同じとしています。届出の期限や、選べる申告方式の条件は「申告方式の試算」でお確かめください。結果は目安です。</p>
+      <p class="bk-hint"><b>残る額</b>は、売上（税込）から、帳簿の課税の仕入れ・経費（税込）と消費税を引いた額です。給料・税金・保険など、帳簿で対象外の支出は入っていません。そのため、額そのものより前年との差をご覧ください。月ごとの消費税は、各月の取引に対応する税額を示しています。実際の納付・還付の時期とは異なります。「残る額」は、実際の預金残高や最終的な利益を示すものではありません。店内飲食の値段は変えず、10%の経費とその他の売上は前年と同じとしています。届出の期限や、選べる申告方式の条件は「申告方式の試算」でお確かめください。結果は目安です。</p>
     </section>
   </section>
   <section class="view doc" id="v-plan" data-view="plan" hidden>
@@ -3332,6 +3333,11 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
       out[id] = flowVal(id, x);
     });
     if (bad || FLOWS.every(function (id) { return !(out[id] > 0); })) return null;
+    return Object.assign(out, settingsOf(v));
+  };
+  // 金額以外の設定（事業者の種類・決算月・区分・インボイスの割合など）。金額が空でも取れる
+  function settingsOf(v) {
+    var out = {};
     out.current = v.current; out.who = state.who; out.endMonth = state.who === 'corporate' ? Number(v.endMonth) : 12;
     ['foodKubun', 'eatInKubun', 'otherKubun', 'deliveryKubun'].forEach(function (k) { out[k] = Number(v[k]); });
     out.specifiedOver = v.specifiedOver === '1';
@@ -3342,7 +3348,9 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
     // 登録した方に免税をすすめないよう、見通しと1年の比べにもそのまま渡す
     out.invoice = v.invoice === '1' || out.tokurei || v.current === 'tokurei';
     return out;
-  };
+  }
+  // 前年とくらべる見通し（yoyui.js）から使う：金額が空でも設定だけは渡す
+  window.ShohizeiSettings = function () { return settingsOf(readForm()); };
   // 帳簿から読み込む（CSV）の画面から使う：集めた金額を試算の欄に入れて開く
   window.ShohizeiApply = function (vals) {
     var v = readForm();
@@ -3415,7 +3423,7 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
     var m = scale(res), w = $('bk10').value;
     var form = B.toForm(res, w, m);
     var period = res.from ? res.from.replace(/-/g, '/') + '〜' + res.to.replace(/-/g, '/') + '（' + res.months + 'か月分）' : '日付が読めません';
-    $('bkSum').innerHTML = '<span>期間 <b>' + U.esc(period) + '</b></span><span>集めた取引 <b>' + res.used + '件</b></span><span>金額は <b>' + (res.included ? '税込み' : '税抜き') + '</b> として読み込みました</span>' + (m !== 1 ? '<span>×' + (Math.round(m * 100) / 100) + ' で1年分に換算しています</span>' : '') + (res.undated ? '<span>日付が読めない ' + res.undated + '行も合計に入っています。このため「1年分に直す」は使えません</span>' : '');
+    $('bkSum').innerHTML = '<span>期間 <b>' + U.esc(period) + '</b></span><span>集めた取引 <b>' + res.used + '件</b></span><span>金額は <b>' + (res.included ? '税込み' : '税抜き') + '</b> として読み込みました</span>' + (m !== 1 ? '<span>×' + (Math.round(m * 100) / 100) + ' で1年分に換算しています</span>' : '') + (res.undated ? '<span>日付が読めない ' + res.undated + '行も合計に入っています。このため「1年分に直す」は使えません</span>' : '') + (res.cut ? '<span>食料品1%の行 <b>' + res.cut + '件</b>（1%で税抜きに戻し、食料品に入れました）</span>' : '');
     var rows = [
       ['食料品の販売（8%→1%）', 'saleR', 'foodSales'],
       [w === 'eatIn' ? '店内飲食・ケータリング（10%）' : 'その他の売上（10%）', 'saleS', w],

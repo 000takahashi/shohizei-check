@@ -115,3 +115,111 @@ test('インボイスの無い仕入れの割合を入れても、compare と同
   const g = Y.forecast(Y.fromAnnual(YEAR), { start: '2027-01', method: 'general', kubun: KUBUN });
   assert.ok(f.total.next.tax > g.total.next.tax, '引けない分だけ納税が増える');
 });
+
+// ---- Codex 依頼文56 の指摘（A-1〜A-5）----
+const SIMPLE3 = { foodKubun: 3, eatInKubun: 3, otherKubun: 3, deliveryKubun: 3 };
+const FOOD12 = { eatIn: 0, foodSales: 12_000_000, otherSales: 0, foodBuy: 0, otherBuy: 0 };
+
+test('前年の側も、その月が1%の期間なら1%で計算する（令和10年・11年。Codex の再現表と同じ）', () => {
+  const base = Y.fromAnnual(FOOD12);
+  const want = {
+    '2027-01': { prev: 288_000, next: 72_000, keep: -414_000 },
+    '2028-01': { prev: 72_000, next: 0, keep: -138_000 },
+    '2029-01': { prev: 0, next: 216_000, keep: 414_000 },
+  };
+  for (const start of Object.keys(want)) {
+    const f = Y.forecast(base, { start, method: 'simple', pricePass: 1, foodPass: 1, kubun: SIMPLE3 });
+    near(f.total.prev.tax, want[start].prev, start + ' 前年の納税');
+    near(f.total.next.tax, want[start].next, start + ' 見通しの納税');
+    near(f.diff.keep, want[start].keep, start + ' 残る額の差');
+  }
+});
+
+test('前年も1%の月には、値段と量の変化を重ねてかけない', () => {
+  const base = Y.fromAnnual(FOOD12);
+  const f = Y.forecast(base, { start: '2028-01', method: 'general', pricePass: 0, foodPass: 1, custFood: 10, custEat: 0, kubun: KUBUN });
+  for (const r of f.rows) {
+    if (r.prevCut && r.cut) {
+      near(r.next.sales, r.prev.sales, r.ym + ' 両方1%なら売上は同じ');
+      near(r.diff.keep, 0, r.ym + ' 両方1%なら残る額も同じ');
+    }
+  }
+  // 2028年1〜3月は前年8%→1%なので変化がある
+  assert.ok(f.rows[0].diff.sales > 0);
+  // 2029年4月以降（1%→8%）は、2028年（1%）から1%になる前の売上に戻る
+  const g = Y.forecast(base, { start: '2029-01', method: 'general', pricePass: 0, foodPass: 1, custFood: 10, kubun: KUBUN });
+  const apr = g.rows.find((r) => r.ym === '2029-04');
+  assert.ok(apr.prevCut && !apr.cut);
+  near(apr.next.salesEx, 1_000_000, '8%に戻った月の税抜き売上');
+});
+
+test('帳簿が1%の時期の物なら、1%の月に重ねてかけず、8%の月は戻す', () => {
+  const byMonth = {};
+  for (let m = 1; m <= 12; m++) byMonth['2028-' + String(m).padStart(2, '0')] = { saleR: 1_100_000, saleS: 0, buyR: 0, buyS: 0 };
+  const base = Y.fromBulk({ byMonth }, 'eatIn');
+  const f = Y.forecast(base, { start: '2028-01', method: 'general', pricePass: 1, foodPass: 1, custFood: 10, kubun: KUBUN });
+  // 前年1%・比べる月1%の月は、帳簿の数字そのまま
+  near(f.rows[5].prev.salesEx, 1_100_000, '6月の前年');
+  near(f.rows[5].next.salesEx, 1_100_000, '6月の見通し');
+  // 前年8%（2027年1月）は、帳簿の1%の数字から量を戻す
+  near(f.rows[0].prev.salesEx, 1_000_000, '1月の前年');
+});
+
+test('返品が上回った月のマイナスを消さない（帳簿から見通しへ）', () => {
+  const csv = '日付,借方勘定科目,借方税区分,借方金額,貸方勘定科目,貸方税区分,貸方金額\n' +
+    '2026/05/10,現金,,108000,売上高,課税売上8%（軽）,108000\n' +
+    '2026/06/10,売上高,課税売上8%（軽）,10800,現金,,10800\n';
+  const r = B.run(csv, {});
+  assert.strictEqual(r.byMonth['2026-06'].saleR, -10000);
+  const base = Y.fromBulk(r, 'eatIn');
+  assert.deepStrictEqual(base.neg, ['2026-06']);
+  const f = Y.forecast(base, { start: '2027-01', method: 'general', kubun: KUBUN });
+  near(f.total.prev.sales, 97_200, '売上（税込）');
+  near(f.total.prev.tax, 7_200, '消費税');
+  near(f.total.prev.keep, 90_000, '残る額');
+  const jun = f.rows.find((x) => x.month === 6);
+  near(jun.prev.tax, -800, '6月の消費税');
+});
+
+test('仕入れの返品が上回った月も、マイナスのまま', () => {
+  const base = Y.fromBulk({ byMonth: { '2026-03': { saleR: 0, saleS: 0, buyR: -100_000, buyS: 0 } } }, 'eatIn');
+  const f = Y.forecast(base, { start: '2027-01', method: 'general', kubun: KUBUN });
+  const mar = f.rows.find((x) => x.month === 3);
+  near(mar.prev.tax, 8_000, '仕入れが戻った分だけ納税が増える');
+  near(mar.prev.costs, -108_000, '経費はマイナス');
+});
+
+test('欠けた月があっても、古い年の数字を混ぜない（新しい月から12か月だけ）', () => {
+  const byMonth = { '2024-02': { saleR: 900_000, saleS: 0, buyR: 0, buyS: 0 } };
+  for (let i = 0; i < 11; i++) {
+    const ym = Y.ymAdd('2025-03', i);
+    byMonth[ym] = { saleR: 100_000, saleS: 0, buyR: 0, buyS: 0 };
+  }
+  const base = Y.fromBulk({ byMonth }, 'eatIn');
+  assert.strictEqual(base.from, '2025-02');
+  assert.strictEqual(base.to, '2026-01');
+  assert.deepStrictEqual(base.lack, ['2025-02']);
+  assert.strictEqual(base.old, 1);
+  assert.ok(!base.months[2], '2月は無い月として扱う');
+  const f = Y.forecast(base, { start: '2027-01', method: 'general', kubun: KUBUN });
+  assert.deepStrictEqual(f.missing, [2]);
+});
+
+test('1%の食料品の行を、1%で税抜きに戻す（「軽」が無くても読む）', () => {
+  const r = B.run('日付,収支区分,勘定科目,税区分,金額\n2027/04/01,収入,売上高,課税売上1%（軽）,101000\n2027/04/02,収入,売上高,課税売上1%,101000\n2027/04/03,支出,仕入高,課対仕入1%（軽）,50500\n2027/04/04,収入,売上高,課税売上10%,110000\n', {});
+  assert.strictEqual(r.totals.saleR, 200000);
+  assert.strictEqual(r.totals.buyR, 50000);
+  assert.strictEqual(r.totals.saleS, 100000);
+  assert.strictEqual(r.cut, 3);
+  assert.deepStrictEqual(r.skipped, {});
+  assert.strictEqual(B.classify('課税売上10%', '', '').rate, 's');
+  assert.strictEqual(B.classify('課税売上8%（軽）', '', '').rate, 'r');
+  assert.strictEqual(B.classify('課税売上10% 1種', '', '').rate, 's');
+});
+
+test('CSV の見出しは「試算・目安」で、成立前の言い方をしない', () => {
+  const f = Y.forecast(Y.fromAnnual(YEAR), { start: '2027-01', kubun: KUBUN });
+  const rows = Y.csvRows(f, '2026-12-16');
+  assert.strictEqual(rows[0][0], '消費税1%チェッカー 前年とくらべる見通し（試算・目安）');
+  assert.ok(!JSON.stringify(rows).includes('法案'));
+});
