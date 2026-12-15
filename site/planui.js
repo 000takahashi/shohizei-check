@@ -116,8 +116,11 @@
       box.appendChild(el('p', '選んでから2年を過ぎていない場合は、上の「まだ出していない場合」と同じく、2年間は課税事業者のままとなります。インボイスの登録を受けている場合は、免税事業者になるには登録の取消しを求める届出書（取り消したい課税期間の初日から起算して15日前の日まで）も必要です。', 'bk-hint'));
     }
     // 期限をカレンダーに入れる（ファイルはこの端末で作る。どこにも送らない）
-    var evMain = calEvents(r, r.best.filings, r.twoStarts ? '（選択届をまだ出していない場合）' : '');
-    var evElect = e && !e.same ? calEvents(r, e.filings, '（選択届を出している場合）') : [];
+    var both = !!e;
+    var evMain = calEvents(r, r.best.filings, both || r.twoStarts ? '（選択届をまだ出していない場合）' : '');
+    // 道が同じでも、要る届出と期限が違えば、選択届を出している場合の予定も作る
+    var key = function (fs) { return fs.filter(function (f) { return !f.info; }).map(function (f) { return f.form + '|' + f.deadline; }).join(','); };
+    var evElect = e && key(e.filings) !== key(r.best.filings) ? calEvents(r, e.filings, '（選択届を出している場合）') : [];
     if (window.IcsKit && (evMain.length || evElect.length)) {
       var cal = el('div', null, 'bk-actions pl-noprint');
       var addCal = function (label, ev) {
@@ -146,11 +149,11 @@
     // 方式を変えない場合の比べ
     box.appendChild(el('h3', 'ずっと同じ方式にした場合の合計'));
     box.appendChild(table(['方式', '合計'], r.constant.map(function (c) {
-      return { cells: [LABEL[c.key] + (c.key === r.current ? '（今）' : ''), taxText(c.total) + (c.reachable ? '' : '（届出の期限を過ぎているため、最初の期間からは選択できません）')] };
+      return { cells: [LABEL[c.key] + (c.key === r.current ? '（今）' : ''), taxText(c.total) + (c.reachable ? '' : '（今の条件や届出の期限により、最初の期間から続けては選べません）')] };
     })));
 
     if (r.notes.length) { var ul = el('ul', null, 'pl-notes'); r.notes.forEach(function (t) { ul.appendChild(el('li', t)); }); box.appendChild(ul); }
-    box.appendChild(el('p', '前提：売上と仕入れは毎年同じとし、1%の月と8%の月を月数で按分しています。1%が終わる時の届出の特例はまだ公表されていないため、通常の期限で計算しています。高額な設備を購入した場合の3年間の継続義務、インボイスの2割・3割特例、75%ルール、端数処理は含めていません。結果は目安です。届出と申告につきましては、税理士または税務署にご確認ください。', 'bk-hint'));
+    box.appendChild(el('p', '前提：売上と仕入れは毎年同じとし、1%の月と8%の月を月数で按分しています。1%が終わる時の届出の特例はまだ公表されていないため、通常の期限で計算しています。高額特定資産の決まりは、買った月を入れた時だけ期間ごとに判定しています（建てている途中の年は入れていません）。インボイスの2割・3割特例、75%ルール、端数処理は含めていません。結果は目安です。届出と申告につきましては、税理士または税務署にご確認ください。', 'bk-hint'));
 
     var act = el('div', null, 'bk-actions pl-noprint');
     var pb = el('button', '印刷する（税理士の先生へのご相談用）', 'bk-btn'); pb.type = 'button';

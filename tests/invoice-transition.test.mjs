@@ -146,3 +146,37 @@ test('古い noInvoicePct から引き継いだ2つの欄は、既定の値の�
   assert.ok(!r.inputsUsed.defaulted.includes('noInvoiceFoodPct'));
   assert.ok(!r.inputsUsed.defaulted.includes('noInvoiceOtherPct'));
 });
+
+// Codex 38回目：選択届を出していない人には、始めた時期による2年の決まりを掛けない
+test('選択届なし・本則：始めた時期を変えても見通しは変わらない（80万円のまま）', () => {
+  const totals = ['old', 'last', 'this'].map((since) => {
+    const { input } = cleanPlan({ ...SMALL, elected: 'no', since });
+    const r = plan(input, '2026-12-15');
+    assert.deepEqual(r.best.path, ['general', 'exempt', 'exempt', 'exempt']);
+    return r.best.total;
+  });
+  assert.deepEqual(totals, [800000, 800000, 800000]);
+});
+
+test('選択届を出している人は、始めた時期の2年の決まりが残る', () => {
+  const { input } = cleanPlan({ ...SMALL, elected: 'yes', since: 'this' });
+  const r = plan(input, '2026-12-15');
+  assert.notEqual(r.best.path[1], 'exempt');
+});
+
+test('これから買う（見通しの中の期間に買う）時、その期間を本則にしない道には制限がかからない', () => {
+  const { input } = cleanPlan({ eatIn: 30000000, otherBuy: 3000000, baseSales: 30000000, eatInKubun: 4, current: 'simple', since: 'this', highAsset: true, highAssetDate: '2028-06' });
+  const r = plan(input, '2026-12-15'); // 以前は道が1つも無く止まっていた
+  assert.deepEqual(r.best.path.slice(0, 2), ['simple', 'simple']);
+  assert.ok(r.best.bound.every((b) => !b));
+});
+
+test('CSV に「提出できる最初の日」が出る', async () => {
+  const { createRequire } = await import('node:module');
+  const PC = createRequire(import.meta.url)('../site/plancsv.js');
+  const { input } = cleanPlan({ ...SHOP, highAssetDate: '2025-06' });
+  const rows = PC.rows(plan(input, '2026-12-15'), '2026-12-15');
+  const head = rows.find((x) => x[0] && String(x[0]).startsWith('要る届出'));
+  assert.equal(head[6], '提出できる最初の日');
+  assert.ok(rows.some((x) => x[0] === '簡易課税制度選択届出書' && x[6] === '2027-01-01'));
+});

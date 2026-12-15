@@ -100,8 +100,9 @@
     if (!truthy(p.highAsset)) return false;
     const lim = highAssetLimit(p.highAssetDate, p.who, p.endMonth);
     if (!lim || !start) return true;
-    // 取得した課税期間（取得の月を含む期間）から、3年を経過する日を含む期間まで
-    return start <= lim && end >= periodStartOf(String(p.highAssetDate), p.who, p.endMonth);
+    // 取得した課税期間の次の期間から、3年を経過する日を含む期間まで。
+    // 取得した期間そのものは、本則課税で買った時だけ決まりがかかる（その期間はすでに本則課税）ので、ここでは制限にしない
+    return start <= lim && start > periodStartOf(String(p.highAssetDate), p.who, p.endMonth);
   }
 
   // 業種ごとの初期値（画面の「おすすめの区分」）

@@ -132,19 +132,31 @@ export function plan(input, today) {
   const pick = (r, k) => r.options.find((o) => o.key === k);
   const rateOr = (r) => (r === null ? S.NO_INVOICE_RATE : r);
   // 期間ごとに、インボイスの無い仕入れの割合（1%の月と8%の月）と、高額特定資産の制限を決めて計算する
-  const table = pers.map((p) => {
-    const bound = S.highAssetBound(input, p.start, p.end);
-    const now = S.compute({ ...input, foodRate: S.RATE.foodNow, highAsset: bound, noInvoiceRate: rateOr(S.noInvoiceRateAvg(p.start, p.end, 'now')) });
-    const cut = S.compute({ ...input, foodRate: S.RATE.foodCut, highAsset: bound, noInvoiceRate: rateOr(S.noInvoiceRateAvg(p.start, p.end, 'cut')) });
-    const tax = {}, ok = {};
+  // 高額特定資産を買う期間が見通しの中にある時（これから買う）は、その期間は制限なし。
+  // 決まりは本則課税の期間に買った時だけなので、その期間を本則課税にした道だけ、後の期間に制限をかける（check の中）
+  const acqDay = input.highAsset && input.highAssetDate ? input.highAssetDate + '-01' : null;
+  const acqIdx = acqDay ? pers.findIndex((p) => p.start <= acqDay && acqDay <= p.end) : -1;
+  const table = pers.map((p, i) => {
+    const bound = S.highAssetBound(input, p.start, p.end) && i !== acqIdx;
+    const calc = (b) => {
+      const now = S.compute({ ...input, foodRate: S.RATE.foodNow, highAsset: b, noInvoiceRate: rateOr(S.noInvoiceRateAvg(p.start, p.end, 'now')) });
+      const cut = S.compute({ ...input, foodRate: S.RATE.foodCut, highAsset: b, noInvoiceRate: rateOr(S.noInvoiceRateAvg(p.start, p.end, 'cut')) });
+      return { now, cut };
+    };
+    const { now, cut } = calc(bound);
+    const free = bound ? calc(false).cut : cut;
+    const tax = {}, ok = {}, okFree = {};
     KEYS.forEach((k) => {
       tax[k] = Math.round(p.share * pick(cut, k).tax + (1 - p.share) * pick(now, k).tax);
       ok[k] = pick(cut, k).allowed;
+      okFree[k] = pick(free, k).allowed;
     });
-    return { ...p, tax, ok, bound };
+    return { ...p, tax, ok, okFree, bound };
   });
+  // その道での高額特定資産の制限（買う期間を本則課税にしなかった道には、後の期間にも制限がかからない）
+  const boundsFor = (seq) => table.map((t, i) => t.bound && !(acqIdx >= 0 && seq[acqIdx] !== 'general'));
   // 方式ごとに「どこかの期間で選べるか」。今の方式は、最初の期間で選べるか
-  const allowed = {}; KEYS.forEach((k) => { allowed[k] = table.some((t) => t.ok[k]); });
+  const allowed = {}; KEYS.forEach((k) => { allowed[k] = table.some((t) => t.okFree[k]); });
   const current = table[0].ok[input.current] ? input.current : 'general';
 
   // すべての道（方式の並び）を作り、決まりに合う物だけ残す
@@ -166,30 +178,37 @@ export function plan(input, today) {
   //  選択届を「出している」人は今の方式から、「出していない」人は免税から。わからない人は始めた時期で決め、両方の道を見せる
   // 高額特定資産の制限が明けた期間。制限で課税事業者になっていた人は、選択届を出していなければ、ここから免税に戻る
   //（国税庁 No.6502・No.6501）。売上で課税事業者になる人（免税を選べない人）には関係しない
-  const resetAt = (i) => i > 0 && table[i - 1].bound && !table[i].bound && table[i].ok.exempt;
-  const hasReset = table.some((t, i) => resetAt(i));
+  const resetAt = (i, bnd) => i > 0 && (bnd || table.map((t) => t.bound))[i - 1] && !(bnd || table.map((t) => t.bound))[i] && table[i].okFree.exempt;
+  // 最初の期間に制限がかかっている（制限のために課税事業者になっている）人だけ、明けた後に選択届の有無で道が分かれる。
+  // 最初の期間に制限が無く免税も選べるのに課税事業者の人は、選択届を出している（twoStarts の考え方と同じ）
+  const hasReset = table[0].bound && table.some((t, i) => resetAt(i));
   const canExempt = current !== 'exempt' && table[0].ok.exempt;
   const twoStarts = canExempt && (input.elected === 'no' || (input.elected === 'unknown' && input.since === 'old'));
   const showElected = (twoStarts || hasReset) && input.elected === 'unknown';
+  // 主の結果を「選択届を出していない人」として作るか。わからない人は、出していない方を主にして、出している方を ifElected に出す
+  const mainNotElected = input.elected === 'no' || (input.elected === 'unknown' && (twoStarts || hasReset));
   // notElected: 課税事業者選択届出書を出していない人として道を作る（制限が明けた期間に、免税に戻るか選択届を出すかを分ける）
   function check(seq, start, notElected) {
     const filings = [];
-    let prev = start, lockSimple = 0, lockTaxable = 0;
+    const bnd = boundsFor(seq);
+    const okAt = (i, m) => (bnd[i] ? table[i].ok[m] : table[i].okFree[m]);
+    let prev = start, lockSimple = 0, lockTaxable = 0, electedInPath = false;
     // 今の方式から出発する道では、始めた時期による2年の決まりの残りを引き継ぐ（新たに選ぶ人の出発点＝免税には無い）
     if (start === current && input.since !== 'old') {
       const left = input.since === 'this' ? 2 : 1;
       if (current === 'simple') lockSimple = left;
       // 簡易課税を始めた時に課税事業者も選んでいたかもしれない人（出していない、と答えた人以外）は、課税事業者の2年も残す。
       // 選んだのがもっと前なら抜けられる道を1つ隠すだけで、出せない届出を示すことはない
-      if (current === 'simple' && input.elected !== 'no' && allowed.exempt) lockTaxable = left;
-      if (current === 'general') lockTaxable = left;
+      // 課税事業者を選んだ2年の決まりは、選択届を出した人だけ（国税庁 No.6501）。出していない人の道には掛けない
+      if (current === 'simple' && !notElected && allowed.exempt) lockTaxable = left;
+      if (current === 'general' && !notElected) lockTaxable = left;
     }
     if (start === 'exempt' && current !== 'exempt' && seq[0] === 'exempt') {
       filings.push({ index: 0, from: current, to: 'exempt', form: '消費税の納税義務者でなくなった旨の届出書', deadline: null, when: '速やかに', special: false, info: true });
     }
     for (let i = 0; i < n; i++) {
       const m = seq[i];
-      if (!table[i].ok[m]) return null;                        // その期間に選べない方式（高額特定資産の制限など）
+      if (!okAt(i, m)) return null;                            // その期間に選べない方式（高額特定資産の制限など）
       // 令和9年4月1日を含む期間の特例で簡易→本則へ移る時は、2年続ける決まりがかからない
       const specialOut = i === 0 && prev === 'simple' && m === 'general' && sellsFood;
       if (specialOut) lockSimple = 0;
@@ -197,7 +216,7 @@ export function plan(input, today) {
       if (lockTaxable > 0 && m === 'exempt') return null;      // 課税事業者を選んだら2期間は続ける
       if (lockSimple > 0) lockSimple--;
       if (lockTaxable > 0) lockTaxable--;
-      if (notElected && resetAt(i) && prev !== 'exempt') {
+      if (notElected && !electedInPath && resetAt(i, bnd) && prev !== 'exempt') {
         if (m === 'exempt') {
           // 届出をしなくても免税になる。「消費税の納税義務者でなくなった旨の届出書」を速やかに（期限ではない）
           filings.push({ index: i, from: prev, to: 'exempt', form: '消費税の納税義務者でなくなった旨の届出書', deadline: null, when: '速やかに', special: false, info: true, highAssetEnd: true });
@@ -209,21 +228,22 @@ export function plan(input, today) {
         if (before < today) return null;
         filings.push({ index: i, from: 'exempt', to: m, form: '課税事業者選択届出書', deadline: before, special: false, elect: true, highAssetEnd: true });
         lockTaxable = 1;
+        electedInPath = true;
       }
       if (m !== prev) {
         const f = filing(prev, m, i, table[i], sellsFood, input.tokureiDeadline);
         if (!f) return null;
         if (f.deadline < today) return null;                   // 期限が過ぎた届出は出せない
         // 高額特定資産の制限が明けた期間から簡易課税にする届出は、制限の最後の期間の初日より前には出せない（国税庁 No.6502）
-        if (m === 'simple' && i > 0 && table[i - 1].bound) f.notBefore = table[i - 1].start;
+        if (m === 'simple' && i > 0 && bnd[i - 1]) f.notBefore = table[i - 1].start;
         filings.push({ index: i, from: prev, to: m, ...f, ...(prev === 'exempt' && current !== 'exempt' ? { elect: true } : {}) });
         if (m === 'simple') lockSimple = 1;                    // この期間と次の期間
-        if (prev === 'exempt') lockTaxable = 1;
+        if (prev === 'exempt') { lockTaxable = 1; electedInPath = true; }
       }
       prev = m;
     }
     const taxes = seq.map((m, i) => table[i].tax[m]);
-    return { path: seq, taxes, total: taxes.reduce((a, b) => a + b, 0), filings };
+    return { path: seq, taxes, total: taxes.reduce((a, b) => a + b, 0), filings, bound: bnd };
   }
 
   // 一番少ない道。同じ額なら、届出の少ない道（今のままを優先）
@@ -231,15 +251,15 @@ export function plan(input, today) {
     const keep = list.find((v) => v.path.every((m) => m === current));
     return list.reduce((a, b) => (!a || b.total < a.total - 0.5 || (Math.abs(b.total - a.total) <= 0.5 && b.filings.length < a.filings.length) ? b : a), keep || null);
   };
-  const valid = paths.map((q) => check(q, twoStarts ? 'exempt' : current, input.elected !== 'yes')).filter(Boolean);
+  const valid = paths.map((q) => check(q, twoStarts ? 'exempt' : current, mainNotElected)).filter(Boolean);
   const best = pickBest(valid);
   // 今のまま（比べる相手）: 方式を変えなかった時の合計。届出の有無は問わない
   const stayTaxes = table.map((t) => t.tax[current]);
   const stay = { taxes: stayTaxes, total: stayTaxes.reduce((a, b) => a + b, 0) };
   let ifElected = null;
   if (showElected) {
-    const e = pickBest(paths.map((q) => check(q, current)).filter(Boolean));
-    if (e) ifElected = { path: e.path, taxes: e.taxes, total: e.total, filings: e.filings, saving: Math.round(stay.total - e.total), same: e.path.join() === best.path.join() };
+    const e = pickBest(paths.map((q) => check(q, current, false)).filter(Boolean));
+    if (e) ifElected = { path: e.path, taxes: e.taxes, total: e.total, filings: e.filings, bound: e.bound, saving: Math.round(stay.total - e.total), same: e.path.join() === best.path.join() };
   }
 
   // 1年目だけで選んだ時（無料の試算と同じ見方）: 1年目に一番少ない方式を選び、あとは決まりの中で一番少ない道
@@ -254,9 +274,10 @@ export function plan(input, today) {
   const notes = [];
   if (!table[0].ok[input.current]) notes.push(`${LABEL[input.current]}は現在の条件では選択できないため、本則課税を現在の方式とみなして計算しております。`);
   if (current === 'simple' && input.since === 'old') notes.push('簡易課税を始めてから2年が経過していない場合、通常の届出では本則課税に戻れません。始めた時期を選び直すと、その決まりを入れて計算いたします。令和9年4月1日を含む期間の特例でご提出いただく場合は、この決まりは適用されません。');
-  if (current === 'simple' && input.since !== 'old' && input.elected !== 'no' && allowed.exempt) notes.push('課税事業者選択届出書も簡易課税と同じ時期に出したものとして、その2年間は免税事業者に戻らない道で計算しております。選択届をもっと前に出している場合は、免税に戻れる時期が早まることがございます。');
+  if (current === 'simple' && input.since !== 'old' && !mainNotElected && allowed.exempt) notes.push('課税事業者選択届出書も簡易課税と同じ時期に出したものとして、その2年間は免税事業者に戻らない道で計算しております。選択届をもっと前に出している場合は、免税に戻れる時期が早まることがございます。');
   if (current === 'simple' && input.since !== 'old') notes.push('簡易課税を始めてから2年間は、通常の届出では本則課税に戻れないため、その決まりを入れて計算しております。令和9年4月1日を含む期間の特例でご提出いただく場合は、この決まりは適用されません。');
-  if (current === 'general' && input.since !== 'old' && input.current === 'general' && input.elected !== 'no') notes.push('届出で課税事業者を選んでから2年間は、免税事業者に戻れないため、その決まりを入れて計算しております（売上が1,000万円を超えて課税事業者になった方には関係ございません）。');
+  if (current === 'general' && input.since !== 'old' && input.current === 'general' && input.elected === 'no') notes.push('課税事業者選択届出書を出していない方は、本則課税を始めた時期による2年の決まりはかからないため、始めた時期の欄は計算に使っておりません。');
+  if (current === 'general' && input.since !== 'old' && input.current === 'general' && !mainNotElected) notes.push('届出で課税事業者を選んでから2年間は、免税事業者に戻れないため、その決まりを入れて計算しております（売上が1,000万円を超えて課税事業者になった方には関係ございません）。');
   if (twoStarts && !showElected) notes.push('この見通しは、課税事業者選択届出書を出していない方の結果です。基準期間の売上が1,000万円以下のため、届出をしなければ免税事業者になります。課税事業者として申告する期間には選択届が必要で、選んだら2年間は課税事業者のままとなります。');
   if (showElected && twoStarts) notes.push('この見通しは、課税事業者選択届出書をまだ出していない方の結果です。基準期間の売上が1,000万円以下のため、届出をしなければ免税事業者になります。課税事業者として申告する期間には選択届が必要で、選んだら2年間は課税事業者のままとなります。選択届をすでに出していて2年を過ぎている方は、「すでに課税事業者選択届出書を出している場合」をご覧ください。');
   if (best.path.includes('exempt') && current !== 'exempt') notes.push('免税事業者になるには、その期間の基準期間（個人は2年前、法人は2期前）の課税売上高が1,000万円以下で、特定期間（前年の1〜6月など）の判定でも免税の要件を満たし（売上に代えて給与等の支払額で判定することもできます）、インボイスの登録を受けていないことが必要です。取引先が事業者の場合は、取引先が仕入れの税を控除できなくなります。');
@@ -266,7 +287,7 @@ export function plan(input, today) {
     : '令和8年分で2割特例を受けた方として、令和9年分から簡易課税にする届出の期限を、令和9年分の申告期限（令和10年3月31日）にしております。2割・3割特例そのものの税額は、この見通しには入れておりません。');
   else if (input.who !== 'corporate' && input.invoice) notes.push('インボイスの登録をきっかけに免税事業者から課税事業者になった個人の方は、この見通しに含めていない2割・3割特例（令和9年分・10年分は売上の税の3割を納める。1%の食料品の売上の税は全額引ける。届出は不要）を使える場合があります。2割・3割特例を受けた次の年から簡易課税にする届出は、その年の申告期限まで出せます。申告方式の試算の画面でお確かめください。');
   if (input.highAsset) {
-    const bn = table.filter((t) => t.bound).length;
+    const bn = best.bound.filter(Boolean).length;
     notes.push(input.highAssetDate
       ? '税抜1,000万円以上の資産（高額特定資産）を' + input.highAssetDate.replace('-', '年').replace(/^(\d+年)0?/, '$1') + '月に取得した決まりにより、' + (bn ? 'はじめの' + bn + 'つの期間は本則課税だけで比べ、その後の期間はほかの方式とも比べております' : '見通しの期間には制限がかかりません') + '（国税庁 No.6502）。'
       : '税抜1,000万円以上の資産（高額特定資産）の取得の月が分からないため、どの期間も本則課税だけで計算しております。制限が終わった後に選べる方式は入っていないため、通しの一番少ない道とは言い切れません。取得の月を入れると、期間ごとに判定いたします。');
@@ -282,12 +303,12 @@ export function plan(input, today) {
 
   return {
     today, current, currentInput: input.current, sellsFood,
-    periods: table.map((t) => ({ start: t.start, end: t.end, cutMonths: t.cutMonths, tax: t.tax, allowed: t.ok, highAssetBound: t.bound })),
+    periods: table.map((t, i) => ({ start: t.start, end: t.end, cutMonths: t.cutMonths, tax: t.tax, allowed: best.bound[i] ? t.ok : t.okFree, highAssetBound: best.bound[i] })),
     allowed,
     stay: { method: current, taxes: stay.taxes, total: stay.total },
-    twoStarts,
+    twoStarts, mainNotElected,
     best: {
-      path: best.path, taxes: best.taxes, total: best.total, filings: best.filings,
+      path: best.path, taxes: best.taxes, total: best.total, filings: best.filings, bound: best.bound,
       monthly: best.taxes.map((t) => (t > 0 ? Math.ceil(t / 12 / 100) * 100 : 0)), // 毎月の取り置き（100円単位に切り上げ）
     },
     ifElected,
