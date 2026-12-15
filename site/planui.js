@@ -106,14 +106,14 @@
       r.best.filings.forEach(function (f) { ol.appendChild(filingItem(f, r)); });
       box.appendChild(ol);
     }
-    // 選択届をすでに出していて、2年の継続期間を終えた人の道（出発点が違う）
+    // 選択届をすでに出している人の道（出発点が違う。2年の継続期間は始めた時期のお答えで入れる）
     var e = r.ifElected;
     if (e) {
-      box.appendChild(el('h3', 'すでに課税事業者選択届出書を出している場合'));
-      if (e.same) box.appendChild(el('p', '選択届を出してから2年を過ぎている場合も、最も少ない道は同じです。' + (e.filings.length ? '要る届出は次のとおりです（目安）' + (r.best.filings.some(f => f.elect || f.info) ? '（上の一覧の' + r.best.filings.filter(f => f.elect || f.info).map(f => f.form).join('と') + 'は不要です）' : '') + '。' : '届出は不要です。')));
-      else box.appendChild(el('p', '選択届を出してから2年を過ぎている場合の最も少ない道は「' + pathText(e.path) + '」で、通算 ' + taxText(e.total) + '（今のままより約' + man(e.saving) + '少ない）です。' + (e.filings.length ? 'ご提出いただく届出は次のとおりです。' : '届出は不要です。')));
+      box.appendChild(el('h3', 'すでに課税事業者選択届出書を提出している場合'));
+      if (e.same) box.appendChild(el('p', 'すでに課税事業者選択届出書を提出している場合も、最も少ない道は同じです。' + (e.filings.length ? '要る届出は次のとおりです（目安）' + (r.best.filings.some(f => f.elect || f.info) ? '（上の一覧の' + r.best.filings.filter(f => f.elect || f.info).map(f => f.form).join('と') + 'は不要です）' : '') + '。' : '届出は不要です。')));
+      else box.appendChild(el('p', 'すでに課税事業者選択届出書を提出している場合の最も少ない道は「' + pathText(e.path) + '」で、通算 ' + taxText(e.total) + '（今のままより約' + man(e.saving) + '少ない）です。' + (e.filings.length ? 'ご提出いただく届出は次のとおりです。' : '届出は不要です。')));
       if (e.filings.length) { var ol2 = el('ol', null, 'pl-steps'); e.filings.forEach(function (f) { ol2.appendChild(filingItem(f, r)); }); box.appendChild(ol2); }
-      box.appendChild(el('p', '選んでから2年を過ぎていない場合は、上の「まだ出していない場合」と同じく、2年間は課税事業者のままとなります。インボイスの登録を受けている場合は、免税事業者になるには登録の取消しを求める届出書（取り消したい課税期間の初日から起算して15日前の日まで）も必要です。', 'bk-hint'));
+      box.appendChild(el('p', 'この欄は、選択届を出してから2年を過ぎていない場合は、その間は課税事業者のままとして計算しております（今の方式を始めた時期のお答えで見ています）。インボイスの登録を受けている場合は、免税事業者になるには登録の取消しを求める届出書（取り消したい課税期間の初日から起算して15日前の日まで）も必要です。', 'bk-hint'));
     }
     // 期限をカレンダーに入れる（ファイルはこの端末で作る。どこにも送らない）
     var both = !!e;

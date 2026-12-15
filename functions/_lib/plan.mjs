@@ -127,6 +127,25 @@ function filing(from, to, i, per, sellsFood, tokureiDeadline) {
  * @param today きょう（YYYY-MM-DD）。期限が過ぎた届出の道は選ばない。
  */
 export function plan(input, today) {
+  // 選択届を出したか「わからない」人には、出していない場合（主）と出している場合（ifElected）を、
+  // それぞれ「出していない」「出している」と答えた時と同じ計算で出す（Codex 39回目）
+  if (input.elected === 'unknown') {
+    const no = planOne({ ...input, elected: 'no' }, today);
+    const yes = planOne({ ...input, elected: 'yes' }, today);
+    const sig = (r) => r.best.path.join() + '|' + Math.round(r.best.total) + '|' + r.best.filings.map((f) => f.form + ':' + (f.deadline || f.when) + ':' + f.index).join(',');
+    if (sig(no) === sig(yes)) return { ...yes, currentInput: input.current, electedSame: true, notes: yes.notes.concat(['課税事業者選択届出書を出していても出していなくても、最も少ない道と要る届出は同じです。']) };
+    return {
+      ...no,
+      mainNotElected: true,
+      ifElected: { path: yes.best.path, taxes: yes.best.taxes, total: yes.best.total, filings: yes.best.filings, bound: yes.best.bound, saving: yes.saving, same: yes.best.path.join() === no.best.path.join() },
+      // 「始めた時期の欄は計算に使っておりません」は出していない場合だけの話。下の欄では使うので外す
+      notes: no.notes.filter((n) => !n.includes('始めた時期の欄は計算に使っておりません')).concat(['課税事業者選択届出書をすでに出している方は、下の「すでに課税事業者選択届出書を提出している場合」をご覧ください（出してから2年を過ぎていない場合は、その間は課税事業者のままとして計算しております）。']),
+    };
+  }
+  return planOne(input, today);
+}
+
+function planOne(input, today) {
   const pers = periods(input.who, input.endMonth);
   const sellsFood = input.foodSales > 0;
   const pick = (r, k) => r.options.find((o) => o.key === k);
@@ -279,7 +298,7 @@ export function plan(input, today) {
   if (current === 'general' && input.since !== 'old' && input.current === 'general' && input.elected === 'no') notes.push('課税事業者選択届出書を出していない方は、本則課税を始めた時期による2年の決まりはかからないため、始めた時期の欄は計算に使っておりません。');
   if (current === 'general' && input.since !== 'old' && input.current === 'general' && !mainNotElected) notes.push('届出で課税事業者を選んでから2年間は、免税事業者に戻れないため、その決まりを入れて計算しております（売上が1,000万円を超えて課税事業者になった方には関係ございません）。');
   if (twoStarts && !showElected) notes.push('この見通しは、課税事業者選択届出書を出していない方の結果です。基準期間の売上が1,000万円以下のため、届出をしなければ免税事業者になります。課税事業者として申告する期間には選択届が必要で、選んだら2年間は課税事業者のままとなります。');
-  if (showElected && twoStarts) notes.push('この見通しは、課税事業者選択届出書をまだ出していない方の結果です。基準期間の売上が1,000万円以下のため、届出をしなければ免税事業者になります。課税事業者として申告する期間には選択届が必要で、選んだら2年間は課税事業者のままとなります。選択届をすでに出していて2年を過ぎている方は、「すでに課税事業者選択届出書を出している場合」をご覧ください。');
+  if (showElected && twoStarts) notes.push('この見通しは、課税事業者選択届出書をまだ出していない方の結果です。基準期間の売上が1,000万円以下のため、届出をしなければ免税事業者になります。課税事業者として申告する期間には選択届が必要で、選んだら2年間は課税事業者のままとなります。課税事業者選択届出書をすでに出している方は、「すでに課税事業者選択届出書を提出している場合」をご覧ください。');
   if (best.path.includes('exempt') && current !== 'exempt') notes.push('免税事業者になるには、その期間の基準期間（個人は2年前、法人は2期前）の課税売上高が1,000万円以下で、特定期間（前年の1〜6月など）の判定でも免税の要件を満たし（売上に代えて給与等の支払額で判定することもできます）、インボイスの登録を受けていないことが必要です。取引先が事業者の場合は、取引先が仕入れの税を控除できなくなります。');
   if (best.path.includes('exempt') && current === 'exempt') notes.push('免税のままであれば納税はございません。取引先が事業者の場合は、値下げを求められることがございます。');
   if (input.tokurei) notes.push(input.who === 'corporate'
@@ -287,16 +306,26 @@ export function plan(input, today) {
     : '令和8年分で2割特例を受けた方として、令和9年分から簡易課税にする届出の期限を、令和9年分の申告期限（令和10年3月31日）にしております。2割・3割特例そのものの税額は、この見通しには入れておりません。');
   else if (input.who !== 'corporate' && input.invoice) notes.push('インボイスの登録をきっかけに免税事業者から課税事業者になった個人の方は、この見通しに含めていない2割・3割特例（令和9年分・10年分は売上の税の3割を納める。1%の食料品の売上の税は全額引ける。届出は不要）を使える場合があります。2割・3割特例を受けた次の年から簡易課税にする届出は、その年の申告期限まで出せます。申告方式の試算の画面でお確かめください。');
   if (input.highAsset) {
-    const bn = best.bound.filter(Boolean).length;
+    // 制限のかかる期間を、実際の日付で書く（はじめの○つ、とは限らない。これから買う時は後の期間になる）
+    const ymText = (d) => Number(d.slice(0, 4)) + '年' + Number(d.slice(5, 7)) + '月';
+    const idx = best.bound.map((b, i) => (b ? i : -1)).filter((i) => i >= 0);
+    const acqText = input.highAssetDate ? ymText(input.highAssetDate + '-01') : '';
+    const future = acqIdx >= 0;
     notes.push(input.highAssetDate
-      ? '税抜1,000万円以上の資産（高額特定資産）を' + input.highAssetDate.replace('-', '年').replace(/^(\d+年)0?/, '$1') + '月に取得した決まりにより、' + (bn ? 'はじめの' + bn + 'つの期間は本則課税だけで比べ、その後の期間はほかの方式とも比べております' : '見通しの期間には制限がかかりません') + '（国税庁 No.6502）。'
+      ? '税抜1,000万円以上の資産（高額特定資産）を' + acqText + 'に本則課税で取得' + (future ? 'する' : 'した') + '場合、取得した課税期間の次の期間から制限がかかります。'
+        + (idx.length
+          ? ymText(table[idx[0]].start) + 'から' + ymText(table[idx[idx.length - 1]].end) + 'までの期間は、本則課税だけで比べております' + (idx[idx.length - 1] < n - 1 ? '（その後の期間は、ほかの方式とも比べております）' : '') + '。'
+          : future && best.path[acqIdx] !== 'general'
+            ? 'この道では、取得する期間を本則課税にしないため、制限はかかりません。'
+            : 'この見通しの期間には、制限はかかりません。')
+        + '（国税庁 No.6502）'
       : '税抜1,000万円以上の資産（高額特定資産）の取得の月が分からないため、どの期間も本則課税だけで計算しております。制限が終わった後に選べる方式は入っていないため、通しの一番少ない道とは言い切れません。取得の月を入れると、期間ごとに判定いたします。');
   }
   if (hasReset && input.elected !== 'yes') {
     const j = table.findIndex((t, i) => resetAt(i));
     notes.push('高額特定資産の決まりで課税事業者になっていた期間が終わる' + table[j].start.slice(0, 4) + '年' + Number(table[j].start.slice(5, 7)) + '月からは、課税事業者選択届出書を出していなければ、届出をしなくても免税事業者になります（基準期間の売上が1,000万円以下などの場合）。'
       + 'その期間も課税事業者（本則課税・簡易課税）で申告して還付などを受けるには、その期間が始まる前日までに課税事業者選択届出書が要り、選んだら2年間は課税事業者のままとなります。この見通しは、選択届を出していない方として計算しております。'
-      + (input.elected === 'unknown' ? '選択届をすでに出している方は、「すでに課税事業者選択届出書を出している場合」をご覧ください（免税に戻るには課税事業者選択不適用届出書が要ります）。' : ''));
+      + (input.elected === 'unknown' ? '選択届をすでに出している方は、「すでに課税事業者選択届出書を提出している場合」をご覧ください（免税に戻るには課税事業者選択不適用届出書が要ります）。' : ''));
   }
   if (input.noInvoiceFoodPct > 0 || input.noInvoiceOtherPct > 0) notes.push('インボイスの無い相手からの仕入れの税は、本則課税では仕入れの時期の割合（令和8年9月まで80%、令和10年9月まで70%、令和12年9月まで50%、令和13年9月まで30%）しか引けないため、期間ごとにその割合で計算しております。1万円未満の少額特例の分と、1つの相手からの年1億円を超える分は入れておりません。');
   if (best.taxes.some((t) => t < 0)) notes.push('マイナスの期間は還付（納めた税金が戻ること）となります。還付金は申告の後に振り込まれます。');

@@ -180,3 +180,36 @@ test('CSV に「提出できる最初の日」が出る', async () => {
   assert.equal(head[6], '提出できる最初の日');
   assert.ok(rows.some((x) => x[0] === '簡易課税制度選択届出書' && x[6] === '2027-01-01'));
 });
+
+test('Codex 39回目: これから買う資産の制限の期間を、実際の年月で書く', () => {
+  const { input } = cleanPlan({ otherSales: 1000000, otherBuy: 2000000, baseSales: 5000000, otherKubun: 4, highAsset: true, highAssetDate: '2028-06', current: 'general', who: 'individual', endMonth: 12, elected: 'no' });
+  const r = plan(input, '2026-12-15');
+  const n = r.notes.find((x) => x.includes('高額特定資産'));
+  assert.ok(n.includes('2028年6月に本則課税で取得する場合'));
+  assert.ok(n.includes('2029年1月から2030年12月までの期間は、本則課税だけ'));
+  assert.ok(!n.includes('はじめの'));
+});
+
+test('Codex 39回目: 選択届が「わからない」時は、出していない場合と出している場合を、それぞれの答えと同じ計算で出す', () => {
+  const base = { eatIn: 0, foodSales: 9000000, foodBuy: 2000000, otherBuy: 1000000, baseSales: 9000000, current: 'general', foodKubun: 2, who: 'individual', endMonth: 12, since: 'this' };
+  const get = (el) => plan(cleanPlan({ ...base, elected: el }).input, '2026-12-15');
+  const un = get('unknown'); const no = get('no'); const yes = get('yes');
+  assert.deepEqual(un.best.path, no.best.path);
+  assert.equal(Math.round(un.best.total), Math.round(no.best.total));
+  assert.deepEqual(un.ifElected.path, yes.best.path);
+  assert.equal(Math.round(un.ifElected.total), Math.round(yes.best.total));
+  assert.deepEqual(un.ifElected.filings.map((f) => f.form), yes.best.filings.map((f) => f.form));
+  assert.ok(!un.notes.some((x) => x.includes('始めた時期の欄は計算に使っておりません')));
+});
+
+test('Codex 39回目: 2つ目の欄の見出しは「すでに課税事業者選択届出書を提出している場合」（2年を過ぎている、と限らない）', () => {
+  const fs = require('node:fs');
+  for (const f of ['site/planui.js', 'site/plancsv.js', 'functions/_lib/plan.mjs']) {
+    const src = fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
+    assert.ok(!src.includes('2年を過ぎている場合'), f);
+  }
+  const PC = require('../site/plancsv.js');
+  const { input } = cleanPlan({ eatIn: 0, foodSales: 9000000, foodBuy: 2000000, otherBuy: 1000000, baseSales: 9000000, current: 'general', foodKubun: 2, since: 'this' });
+  const rows = PC.rows(plan(input, '2026-12-15'), '2026-12-15');
+  assert.ok(rows.some((x) => x[0] === 'すでに課税事業者選択届出書を提出している場合'));
+});

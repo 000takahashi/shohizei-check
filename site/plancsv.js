@@ -32,7 +32,7 @@
     r.best.filings.forEach(function (f) { out.push(row(f)); });
     if (r.ifElected) {
       out.push([]);
-      out.push(['すでに課税事業者選択届出書を出していて、2年を過ぎている場合', r.ifElected.same ? '最も少ない道は同じ' : '道 ' + r.ifElected.path.map(function (m) { return LABEL[m]; }).join(' → ') + '・合計 ' + yen(r.ifElected.total)]);
+      out.push(['すでに課税事業者選択届出書を提出している場合', r.ifElected.same ? '最も少ない道は同じ' : '道 ' + r.ifElected.path.map(function (m) { return LABEL[m]; }).join(' → ') + '・合計 ' + yen(r.ifElected.total)]);
       if (!r.ifElected.filings.length) out.push(['届出は不要です']);
       r.ifElected.filings.forEach(function (f) { out.push(row(f)); });
     }
