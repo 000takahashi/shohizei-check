@@ -1,59 +1,71 @@
 // ご意見箱（src/voice.mjs）の決まりを固定する
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
 import { onFeedback, cleanText, cleanPage, parseVoice, SITE, SITE_KEY, DAY_MAX, MAX_TEXT } from '../src/voice.mjs';
 
-// D1 のまね：ck_voice の行を配列に持つ
+// D1 のまね：node:sqlite に同じ SQL を流す（表は最初は無い）
 function fakeDb({ fail = false } = {}) {
-  const rows = [];
-  let made = false;
+  const s = new DatabaseSync(':memory:');
+  const conv = sql => sql.replace(/\?(\d+)/g, ':p$1');
+  const named = args => Object.fromEntries(args.map((v, i) => ['p' + (i + 1), v]));
+  const stmt = (sql, args = []) => ({
+    sql, args,
+    bind: (...a) => stmt(sql, a),
+    async run() { if (fail) throw new Error('D1 down'); return { meta: { changes: Number(s.prepare(conv(sql)).run(named(args)).changes) } }; },
+    async first() { if (fail) throw new Error('D1 down'); return s.prepare(conv(sql)).get(named(args)) ?? null; },
+  });
   const db = {
-    rows,
-    prepare(sql) {
-      return {
-        sql, args: [],
-        bind(...a) { this.args = a; return this; },
-        async run() { if (/CREATE/.test(sql)) made = true; return {}; },
-        async first() {
-          if (fail) throw new Error('D1 down');
-          if (!made) throw new Error('no such table: ck_voice');
-          const [site, since] = this.args;
-          return { n: rows.filter(r => r.site === site && r.at >= since).length };
-        },
-      };
-    },
-    async batch(stmts) {
-      for (const s of stmts) {
-        if (/^INSERT/.test(s.sql)) { const [at, site, page, mood, text, src, lang] = s.args; rows.push({ at, site, page, mood, text, src, lang }); }
-        if (/^DELETE/.test(s.sql)) { const [site, old] = s.args; for (let i = rows.length - 1; i >= 0; i--) if (rows[i].site === site && rows[i].at < old) rows.splice(i, 1); }
-      }
-      return [];
+    s,
+    get rows() { try { return s.prepare('SELECT * FROM ck_voice ORDER BY id').all(); } catch { return []; } },
+    prepare: sql => stmt(sql),
+    async batch(list) {
+      if (fail) throw new Error('D1 down');
+      await Promise.resolve(); // 本物と同じく、ほかの呼び出しが割り込める間を作る
+      s.exec('BEGIN');
+      try { const out = list.map(x => x.run()); s.exec('COMMIT'); return Promise.all(out); } // 1つの batch は割り込まれない（D1 と同じ）
+      catch (e) { s.exec('ROLLBACK'); throw e; }
     },
   };
   return db;
 }
 const post = (body, h = { origin: SITE }) => new Request(SITE + '/api/v1/feedback', { method: 'POST', headers: { 'content-type': 'application/json', ...h }, body: JSON.stringify(body) });
 
-test('メールアドレスと電話番号らしい数字は伏せる。値段などの短い数字は残す', () => {
+test('メールアドレスと電話番号らしい数字は伏せる。値段などの数字は残す', () => {
   assert.equal(cleanText('連絡は taro.y@example.co.jp まで'), '連絡は 〔メール〕 まで');
   assert.equal(cleanText('電話 090-1234-5678 です'), '電話 〔番号〕 です');
   assert.equal(cleanText('売上 1,200,000円で 8% のとき'), '売上 1,200,000円で 8% のとき');
   assert.equal(cleanText('a\u0000b'), 'ab');
+  // 全角・長音・かっこ（Codex 2026-12-16 の例。架空の番号）
+  assert.equal(cleanText('０９０－００００－００００'), '〔番号〕');
+  assert.equal(cleanText('090ー0000ー0000'), '〔番号〕');
+  assert.equal(cleanText('（０３）１２３４－５６７８'), '〔番号〕');
+  assert.equal(cleanText('test＠example.com'), '〔メール〕');
+  assert.equal(cleanText('+81 90 0000 0000'), '〔番号〕');
+  assert.equal(cleanText('番号 1234 5678 9012'), '番号 〔番号〕');
+  // 伏せすぎない：値段・日付
+  assert.equal(cleanText('売上1000000000円'), '売上1000000000円');
+  assert.equal(cleanText('2026-12-16 10:00 に使いました'), '2026-12-16 10:00 に使いました');
   assert.equal(cleanText('あ'.repeat(1000)).length, MAX_TEXT);
 });
 
 test('ページの住所は決まった形だけ', () => {
   assert.equal(cleanPage('/guide/faq'), '/guide/faq');
-  assert.equal(cleanPage('/#pass'), '/#pass');
+  assert.equal(cleanPage('/'), '/');
+  assert.equal(cleanPage('/guide/faq/'), '/guide/faq/');
+  assert.equal(cleanPage('/kakei/index.html'), '/kakei/');
+  assert.equal(cleanPage('/#pass'), '');
+  assert.equal(cleanPage('/09000000000'), '');
+  assert.equal(cleanPage('/a/b/c/d'), '');
   assert.equal(cleanPage('javascript:alert(1)'), '');
   assert.equal(cleanPage('/<x>'), '');
 });
 
-test('ボタンかひとことの、どちらかが要る。ブラウザでない呼び出しは ai の印', () => {
+test('ボタンかひとことの、どちらかが要る。ブラウザでない呼び出しは api の印', () => {
   assert.equal(parseVoice({}, true), null);
   assert.equal(parseVoice({ text: 'a' }, true), null);
   assert.deepEqual(parseVoice({ mood: 'good' }, true), { mood: 'good', text: '', page: '', lang: 'ja', src: 'web' });
-  assert.equal(parseVoice({ mood: 'evil', text: 'とても使いやすい' }, false).src, 'ai');
+  assert.equal(parseVoice({ mood: 'evil', text: 'とても使いやすい' }, false).src, 'api');
   assert.equal(parseVoice({ mood: 'evil', text: 'とても使いやすい' }, false).mood, '');
 });
 
@@ -82,11 +94,11 @@ test('よそのサイトからは断る。空も断る', async () => {
   assert.equal(db.rows.length, 0);
 });
 
-test('AI やプログラムから（Origin なし）は ai の印でしまう。GET は使い方を返す', async () => {
+test('AI やプログラムから（Origin なし）は api の印でしまう。GET は使い方を返す', async () => {
   const db = fakeDb();
   const res = await onFeedback({ request: post({ text: 'The API worked well' }, {}), env: { COUNTS: db } });
   assert.equal(res.status, 200);
-  assert.equal(db.rows[0].src, 'ai');
+  assert.equal(db.rows[0].src, 'api');
   const g = await onFeedback({ request: new Request(SITE + '/api/v1/feedback'), env: {} });
   assert.match((await g.json()).how, /api\/v1\/feedback/);
 });
@@ -112,4 +124,28 @@ test('1年より古いものは消す', async () => {
   await onFeedback({ request: post({ mood: 'good' }), env: { COUNTS: db } }, now - 400 * 86400000);
   await onFeedback({ request: post({ mood: 'bad' }), env: { COUNTS: db } }, now);
   assert.deepEqual(db.rows.map(r => r.mood), ['bad']);
+});
+
+test('99件ある所へ2件が同時に来ても、100件で止まる（片方は 429）', async () => {
+  const db = fakeDb();
+  const now = Date.parse('2027-01-10T05:00:00Z');
+  for (let i = 0; i < DAY_MAX - 1; i++) await onFeedback({ request: post({ mood: 'good' }), env: { COUNTS: db } }, now);
+  const res = await Promise.all([1, 2].map(() => onFeedback({ request: post({ mood: 'bad' }), env: { COUNTS: db } }, now)));
+  assert.deepEqual(res.map(r => r.status).sort(), [200, 429]);
+  assert.equal(db.rows.length, DAY_MAX);
+});
+
+test('4KB を超える本文は、大きさの知らせが無くても読みながら断る', async () => {
+  const big = new TextEncoder().encode(JSON.stringify({ text: 'あ'.repeat(3000) }));
+  const body = new ReadableStream({ start(c) { for (let i = 0; i < big.length; i += 512) c.enqueue(big.slice(i, i + 512)); c.close(); } });
+  const req = new Request(SITE + '/api/v1/feedback', { method: 'POST', headers: { origin: SITE }, body, duplex: 'half' });
+  const db = fakeDb();
+  assert.equal((await onFeedback({ request: req, env: { COUNTS: db } })).status, 413);
+  assert.equal(db.rows.length, 0);
+});
+
+test('しまう時に、全角の電話番号も伏せてある', async () => {
+  const db = fakeDb();
+  await onFeedback({ request: post({ text: '電話は０９０－００００－００００です' }), env: { COUNTS: db } });
+  assert.equal(db.rows[0].text, '電話は〔番号〕です');
 });

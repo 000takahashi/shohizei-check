@@ -47,7 +47,7 @@
   foot.parentNode.insertBefore(box, foot);
 
   var mood = '';
-  function page() { return (location.pathname + (location.hash || '')).toLowerCase().slice(0, 80); }
+  function page() { return location.pathname.toLowerCase().slice(0, 80); } // ページの住所だけ（# の後ろは送らない）
   function post(data) {
     data.page = page(); data.lang = en ? 'en' : 'ja'; data.website = hp.value;
     return fetch('/api/v1/feedback', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data), credentials: 'same-origin' })

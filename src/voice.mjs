@@ -1,21 +1,39 @@
-// ご意見箱（2026-12-12）：使った人の「役に立った・いまひとつ」と、ひとことを受け取って D1 にしまう。
+// ご意見箱（2026-12-12、2026-12-16 に Codex の指摘で直した）：使った人の「役に立った・いまひとつ」と、ひとことを受け取って D1 にしまう。
 // 3サイトで同じファイル（src/voice.mjs。直す時はそろえる。違うのは下の SITE と SITE_KEY だけ）。
-// ・名前・メールアドレス・IPアドレスは受け取らない、しまわない。本文の中のメールアドレスと電話番号らしい数字は、しまう前に伏せる。
+// ・名前・メールアドレスの欄は無い。本文の中のメールアドレスと電話番号らしい数字は、しまう前に「できる範囲で」伏せる
+//   （全角の数字や記号も半角にそろえてから見る。氏名などは見分けられないので、箱に「書かないでください」と書く）。
+// ・IP は、同じ所からの連続投稿を止めるために Cloudflare の回数の制限（VOICE_RL）へ渡す。ご意見の記録には IP をしまわない。
 // ・返事はしない（個別の税の相談の窓口に見えないように。税理士法の調べ 2026-12-04）。
-// ・読むのは運営者だけ（ChronoDrawer の運営ページ /kanri/ と、夜9時のまとめのメール。chronodrawer の worker/kanri.js）。
-// ・いたずらの大量投稿の備え：人には見えない欄（website）に何か入っていたら黙って捨てる／同じ所から1分に3回まで
-//   （Cloudflare の回数の制限 VOICE_RL。IP はしまわない）／1つのサイトで1日 DAY_MAX 件まで／本文は MAX_TEXT 字まで。
-// ・AI やプログラムからも送れる（ブラウザでない呼び出しは src='ai' の印つき）。GET で使い方を返す。
-// しまう場所：D1「chronodrawer-reports」の ck_voice（wrangler.jsonc の COUNTS）。表はこのコードが初回に作る。1年より古いものは消す。
+// ・読むのは運営者だけ（ChronoDrawer の運営ページ /kanri/。夜9時のメールは件数だけ。chronodrawer の worker/voices.js）。
+// ・いたずらの大量投稿の備え：人には見えない欄（website）に何か入っていたら黙って捨てる／同じ所から1分に3回まで（VOICE_RL）
+//   ／1つのサイトで1日 DAY_MAX 件まで（数えるのとしまうのを1つの SQL で行い、同時に来ても超えない）／本文は MAX_TEXT 字・全体 4KB まで。
+// ・AI やプログラムからも送れる。ブラウザの印（Origin）が無い呼び出しは src='api'（送り手は確かめていない）。GET で使い方を返す。
+// しまう場所：D1「chronodrawer-reports」の ck_voice（wrangler.jsonc の COUNTS）。表はこのコードが初回に作る。
+// 1年より古いものは、ここで書く時と、ChronoDrawer の毎晩の見回り（3サイトまとめて）で消す。
 export const SITE = 'https://shohizei-check.com';
 const HEADERS = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
 const json = (data, status = 200, extra = {}) => new Response(JSON.stringify(data), { status, headers: { ...HEADERS, ...extra } });
+// 本文を読む。大きさが先に分からない時も、読みながら max を超えた所でやめる
 async function readJson(request, max) {
   if (Number(request.headers.get('content-length') || 0) > max) return { error: 'too_large', status: 413 };
-  let text;
-  try { text = await request.text(); } catch { return { error: 'bad_body', status: 400 }; }
-  if (new TextEncoder().encode(text).length > max) return { error: 'too_large', status: 413 };
-  try { return { body: JSON.parse(text) }; } catch { return { error: 'bad_json', status: 400 }; }
+  const parts = [];
+  let size = 0;
+  try {
+    if (request.body) {
+      const reader = request.body.getReader();
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        size += value.byteLength;
+        if (size > max) { try { await reader.cancel(); } catch {} return { error: 'too_large', status: 413 }; }
+        parts.push(value);
+      }
+    }
+  } catch { return { error: 'bad_body', status: 400 }; }
+  const buf = new Uint8Array(size);
+  let o = 0;
+  for (const p of parts) { buf.set(p, o); o += p.byteLength; }
+  try { return { body: JSON.parse(new TextDecoder().decode(buf)) }; } catch { return { error: 'bad_json', status: 400 }; }
 }
 
 export const SITE_KEY = 'shohizei';
@@ -25,22 +43,36 @@ export const KEEP_DAYS = 365;
 export const VOICE_SQL = [
   "CREATE TABLE IF NOT EXISTS ck_voice (id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, site TEXT NOT NULL, page TEXT NOT NULL DEFAULT '', mood TEXT NOT NULL DEFAULT '', text TEXT NOT NULL DEFAULT '', src TEXT NOT NULL DEFAULT 'web', lang TEXT NOT NULL DEFAULT 'ja', mailed INTEGER NOT NULL DEFAULT 0)",
   'CREATE INDEX IF NOT EXISTS ck_voice_at ON ck_voice (site, at)',
+  'CREATE INDEX IF NOT EXISTS ck_voice_time ON ck_voice (at)',             // 運営ページ（この30日）と、古いものを消す時
+  'CREATE INDEX IF NOT EXISTS ck_voice_mailed ON ck_voice (mailed, at)',   // 夜9時のまだ知らせていない分
 ];
 
-/** 本文を整える：制御文字を消し、メールアドレスと電話番号らしい数字を伏せ、長さを切る */
+// 電話番号の区切りに使われがちな記号（ハイフン・長音・ダッシュ・マイナスの仲間）
+const DASHES = /[\u2010-\u2015\u2212\u30fc\uff70\ufe63\uff0d]/g;
+/** 数字の並びが、電話番号やカード・マイナンバーらしいか。値段などは残したい */
+function looksPrivate(m) {
+  const d = m.replace(/\D/g, '');
+  if (/^\s*\+/.test(m)) return d.length >= 9;              // +81 などで始まる
+  if (d.length >= 12) return true;                         // カード・マイナンバーなど、長い番号
+  return d[0] === '0' && d.length >= 10 && d.length <= 11; // 日本の電話番号（0から始まる10〜11けた）
+}
+/** 本文を整える：全角を半角にそろえ、制御文字を消し、メールアドレスと電話番号らしい数字を伏せ、長さを切る */
 export function cleanText(s) {
   return String(s ?? '')
+    .normalize('NFKC')
+    .replace(DASHES, '-')
     .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '')
-    .replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, '〔メール〕')
-    .replace(/(?:\+?\d[\d\-‐－ ()]{8,}\d)/g, m => (m.replace(/\D/g, '').length >= 10 ? '〔番号〕' : m))
+    .replace(/[\w.+-]+\s*@\s*[\w-]+(\s*\.\s*[\w-]+)+/g, '〔メール〕')
+    .replace(/\+?[\d(][\d\- ()]{7,}\d/g, m => (looksPrivate(m) ? '〔番号〕' : m))
     .trim()
     .slice(0, MAX_TEXT);
 }
 
-/** どのページからか（決まった形の住所だけ。それ以外は空） */
+/** どのページからか（英小文字・数字・ハイフンの、3段までの住所だけ。長い数字の並びや、それ以外の形は空） */
 export function cleanPage(p) {
-  const s = String(p ?? '').toLowerCase().slice(0, 80);
-  return /^\/[a-z0-9._\/#-]*$/.test(s) ? s : '';
+  const s = String(p ?? '').toLowerCase().replace(/index\.html$/, '').slice(0, 80);
+  if (!/^\/(?:[a-z0-9-]{1,30}\/?){0,3}$/.test(s)) return '';
+  return /\d{5,}/.test(s) ? '' : s;
 }
 
 /** 受け取った中身を確かめる。だめなら null */
@@ -53,7 +85,7 @@ export function parseVoice(body, fromBrowser) {
     mood, text,
     page: cleanPage(body.page),
     lang: body.lang === 'en' ? 'en' : 'ja',
-    src: fromBrowser ? 'web' : 'ai',
+    src: fromBrowser ? 'web' : 'api',
   };
 }
 
@@ -91,14 +123,16 @@ export async function onFeedback({ request, env }, now = Date.now()) {
   }
   const at = new Date(now).toISOString();
   const dayStart = at.slice(0, 10) + 'T00:00:00.000Z';
+  const old = new Date(now - KEEP_DAYS * 86400000).toISOString();
   try {
-    const row = await withTable(db, () => db.prepare('SELECT COUNT(*) AS n FROM ck_voice WHERE site = ?1 AND at >= ?2').bind(SITE_KEY, dayStart).first());
-    if (row && row.n >= DAY_MAX) return json({ ok: false, error: 'too_many' }, 429);
-    const old = new Date(now - KEEP_DAYS * 86400000).toISOString();
-    await db.batch([
-      db.prepare('INSERT INTO ck_voice (at, site, page, mood, text, src, lang) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)').bind(at, SITE_KEY, v.page, v.mood, v.text, v.src, v.lang),
+    // 数えるのと、しまうのを1つの文で（同時に来ても、1日の上限を超えない）
+    const res = await withTable(db, () => db.batch([
+      db.prepare('INSERT INTO ck_voice (at, site, page, mood, text, src, lang) SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7 '
+        + 'WHERE (SELECT COUNT(*) FROM ck_voice WHERE site = ?2 AND at >= ?8) < ?9')
+        .bind(at, SITE_KEY, v.page, v.mood, v.text, v.src, v.lang, dayStart, DAY_MAX),
       db.prepare('DELETE FROM ck_voice WHERE site = ?1 AND at < ?2').bind(SITE_KEY, old),
-    ]);
+    ]));
+    if (!(res && res[0] && res[0].meta && res[0].meta.changes > 0)) return json({ ok: false, error: 'too_many' }, 429);
   } catch {
     return json({ ok: false, error: 'unavailable' }, 503); // しまえなかった時は「届いた」と言わない
   }
