@@ -19,6 +19,10 @@
     { "pattern": "www.shohizei-check.com", "custom_domain": true }
   ],
   // 見られた数・使われた数（日ごとの合計だけ・src/count.mjs）。Traveln・ChronoDrawer と同じ D1 の ck_count に書く
+  // ご意見箱（src/voice.mjs）の回数の制限：同じ所から1分に3回まで（IP はしまわない）
+  "ratelimits": [
+    { "name": "VOICE_RL", "namespace_id": "2101", "simple": { "limit": 3, "period": 60 } }
+  ],
   "d1_databases": [
     { "binding": "COUNTS", "database_name": "chronodrawer-reports", "database_id": "65392442-29b6-4eef-a354-b8d9024d3442" }
   ],

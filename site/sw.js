@@ -28,6 +28,7 @@ const PRECACHE = [
   "/yoy.css",
   "/adsui.js",
   "/sens.js",
+  "/voice.js",
   "/print.js",
   "/plancsv.js",
   "/icskit.js",

@@ -52,3 +52,7 @@ Free tools, no key. Same calculation as the free part of the site. Nothing is st
 
 - [輸入利益チェッカー](https://yunyu-rieki.com/): import duty, import consumption tax and profit for goods imported into Japan. MCP: `https://yunyu-rieki.com/mcp`
 - [免税チェッカー](https://menzei-check.com/): tax-free sales for shops under the refund method from November 2026. MCP: `https://menzei-check.com/mcp`
+
+## Feedback
+
+- Feedback box: `POST https://shohizei-check.com/api/v1/feedback` with JSON `{"mood":"good"|"bad","text":"..."}` (GET shows how). For comments about this site only. No reply is given, individual tax questions are not answered, and please do not send personal data.
