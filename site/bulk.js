@@ -28,16 +28,19 @@
   function nk(s) { s = String(s || ''); return s.normalize ? s.normalize('NFKC') : s; }
 
   /*
-   * 税区分などの文字から、売上か仕入れか・8%か10%かを読む。
-   * 戻り値: { side: 'sale'|'buy'|null, rate: 'r'|'s'|null, skip: 理由|null, back: 返品・値引きか }
+   * 税区分などの文字から、売上か仕入れか・1%か8%か10%かを読む。
+   * 戻り値: { side: 'sale'|'buy'|null, rate: 'c'|'r'|'s'|null, skip: 理由|null, back: 返品・値引きか }
+   *   c = 食料品の1%（令和9年4月〜令和11年3月）、r = 軽減税率8%、s = 標準税率10%。
+   *   1%と8%はどちらも食料品として同じ欄（saleR・buyR）に集め、税込みから戻す時だけ税率を分ける。
    */
   function classify(cat, dir, account) {
     var t = nk(cat), d = nk(dir), a = nk(account);
     if (/非課税|不課税|対象外|免税|輸出|不明|対象外/.test(t)) return { skip: '税のかからない取引（非課税・不課税・免税など）' };
     if (/輸入/.test(t)) return { skip: '輸入の消費税（税関で払う分）' };
     if (/旧|3%|5%/.test(t) && !/10%/.test(t)) return { skip: '古い税率の取引' };
-    // 「軽」があれば軽減税率。無ければ 10 を先に見る（「10% 区分80%」を8%と読まない）
-    var rate = /軽/.test(t) ? 'r' : (/(^|\D)10(\D|$)/.test(t) ? 's' : (/(^|\D)8(\D|$)/.test(t) ? 'r' : null));
+    // 「1%」があれば食料品の1%（「軽」が付いていてもいなくても）。
+    // 次に「軽」があれば軽減税率8%。無ければ 10 を先に見る（「10% 区分80%」を8%と読まない）
+    var rate = /(^|[^\d.])1(\.0+)?\s*%/.test(t) ? 'c' : /軽/.test(t) ? 'r' : (/(^|\D)10(\D|$)/.test(t) ? 's' : (/(^|\D)8(\D|$)/.test(t) ? 'r' : null));
     var side = null;
     if (/売|課売/.test(t)) side = 'sale';
     else if (/仕入|課仕|課対|経費|購入/.test(t)) side = 'buy';
@@ -59,11 +62,12 @@
 
   function get(raw, map, key) { return map[key] === undefined ? '' : (raw[map[key]] === undefined ? '' : raw[map[key]]); }
   function has(v) { return typeof v === 'number' && isFinite(v); }
-  var RATE = { r: 0.08, s: 0.10 };
+  var RATE = { c: 0.01, r: 0.08, s: 0.10 };
 
   /*
    * opt = { included: true|false|'auto' }
-   * 戻り値: { totals: { saleR, saleS, buyR, buyS }（税抜き）, used, skipped: {理由: 件数}, from, to, months, map, ... }
+   * 戻り値: { totals: { saleR, saleS, buyR, buyS }（税抜き）, byMonth: { 'YYYY-MM': 同じ形 }（日付の読めた行だけ）,
+   *          used, skipped: {理由: 件数}, from, to, months, map, ... }
    */
   function run(text, opt, mapOverride) {
     opt = opt || {};
@@ -75,14 +79,26 @@
 
     var totals = { saleR: 0, saleS: 0, buyR: 0, buyS: 0 };
     var counts = { saleR: 0, saleS: 0, buyR: 0, buyS: 0 };
+    var byMonth = {}, rowYm = '', cut = 0, rateOdd = {};
     var skipped = {}, used = 0, from = '', to = '', dateIssues = {}, undated = 0, undatedLines = [];
     function skip(reason) { skipped[reason] = (skipped[reason] || 0) + 1; }
     function add(c, amount, taxV, sign) {
       if (!has(amount)) { skip('金額が読めない'); return false; }
       var ex = included ? (has(taxV) ? amount - taxV : amount / (1 + RATE[c.rate])) : amount;
-      var k = c.side + (c.rate === 'r' ? 'R' : 'S');
+      var k = c.side + (c.rate === 's' ? 'S' : 'R');
       totals[k] += ex * sign;
       counts[k]++;
+      if (c.rate === 'c') cut++;
+      // 食料品の行の税率が、その月のふつうの税率（令和9年4月〜令和11年3月は1%、ほかは8%）と違う月を覚える
+      if (rowYm && c.rate !== 's') {
+        var yv = Number(rowYm.slice(0, 4)) * 100 + Number(rowYm.slice(5, 7));
+        if ((c.rate === 'c') !== (yv >= 202704 && yv <= 202903)) rateOdd[rowYm] = (rateOdd[rowYm] || 0) + 1;
+      }
+      // 月ごと（前年とくらべる見通しに使う）。日付の読めない行は入れない
+      if (rowYm) {
+        var b = byMonth[rowYm] || (byMonth[rowYm] = { saleR: 0, saleS: 0, buyR: 0, buyS: 0 });
+        b[k] += ex * sign;
+      }
       return true;
     }
 
@@ -90,6 +106,8 @@
       // 列の数が見出しと合わず、どの数字がどの列か決まらない行（確認待ち）は集めない
       if (raw.held) { skip('確認待ち（列の数が見出しと合わない）'); return; }
       var ok = false;
+      var d0 = K.date(get(raw, map, 'date'));
+      rowYm = d0 ? d0.slice(0, 7) : '';
       if (journal) {
         var dc = classify(get(raw, map, 'debitCat'), '', get(raw, map, 'debitAccount'));
         var cc = classify(get(raw, map, 'creditCat'), '', get(raw, map, 'creditAccount'));
@@ -116,7 +134,8 @@
     var months = 0;
     if (from && to) months = (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 + Number(to.slice(5, 7)) - Number(from.slice(5, 7)) + 1;
     Object.keys(totals).forEach(function (k) { totals[k] = Math.round(totals[k]); });
-    return { headers: t.headers, map: map, journal: journal, included: included, totals: totals, counts: counts, used: used, rows: t.rows.length, skipped: skipped, from: from, to: to, months: months, truncated: t.truncated, read: t.read, dateIssues: dateIssues, undated: undated, undatedLines: undatedLines };
+    Object.keys(byMonth).forEach(function (ym) { Object.keys(byMonth[ym]).forEach(function (k) { byMonth[ym][k] = Math.round(byMonth[ym][k]); }); });
+    return { headers: t.headers, map: map, journal: journal, included: included, totals: totals, byMonth: byMonth, counts: counts, used: used, rows: t.rows.length, skipped: skipped, from: from, to: to, months: months, truncated: t.truncated, read: t.read, dateIssues: dateIssues, undated: undated, undatedLines: undatedLines, cut: cut, rateOdd: rateOdd };
   }
 
   /*
@@ -148,6 +167,7 @@
     '・収支区分は「収入」か「支出」。\n' +
     '・税区分は「課税売上10%」「課税売上8%（軽）」「課対仕入10%」「課対仕入8%（軽）」「対象外」のどれか。\n' +
     '　食料品（お酒を除く）の売り買いは8%（軽）、店内での飲食・お酒・家賃などは10%、給料・税金・保険は対象外。\n' +
+    '　令和9年4月から令和11年3月までの食料品で、明細に1%と書かれている物は「課税売上1%（軽）」「課対仕入1%（軽）」。\n' +
     '・金額は税込みの円（数字だけ）。\n' +
     '・名前・口座番号などの個人情報は入れないでください。説明の文章は付けず、CSVだけを出してください。';
 

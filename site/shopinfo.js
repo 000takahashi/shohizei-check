@@ -29,11 +29,21 @@
   function freeOpen(nowMs) {
     if (ALL_FREE) return true;
     if (!FREE_UNTIL) return false;
-    var today = new Date((nowMs || Date.now()) + 9 * 3600 * 1000).toISOString().slice(0, 10);
-    return today <= FREE_UNTIL;
+    // 販売開始日をまだ知らせていない間（SALE_DATE_SHOWN=false）は、FREE_UNTIL を過ぎても無料のまま。
+    // 予告なしに有料へ切り替わらないため（2026-12-11 別の目の確かめ P2-2）。売り始める時は SALE_DATE_SHOWN を true にする。
+    if (!SALE_DATE_SHOWN) return true;
+    return jstToday(nowMs) <= FREE_UNTIL;
   }
-  function freeText() { var m = /^(\d+)-(\d+)-(\d+)$/.exec(FREE_UNTIL); return m ? Number(m[2]) + '月' + Number(m[3]) + '日' : ''; }
+  function jstToday(nowMs) { return new Date((nowMs || Date.now()) + 9 * 3600 * 1000).toISOString().slice(0, 10); }
+  // テスト用：販売開始日を知らせた後の動き（4月1日からの 402・販売）を確かめるために、一時的に切り替える
+  function _setSaleDateShown(v) { SALE_DATE_SHOWN = !!v; }
+  // 無料の期限。年もつけて「2027年3月31日」の形にする。期限を過ぎても販売開始日を知らせていない間は「お知らせする日」
+  function freeText(nowMs) { var m = /^(\d+)-(\d+)-(\d+)$/.exec(FREE_UNTIL); if (!m) return ''; if (!SALE_DATE_SHOWN && jstToday(nowMs) > FREE_UNTIL) return 'お知らせする日'; return Number(m[1]) + '年' + Number(m[2]) + '月' + Number(m[3]) + '日'; }
   // 無料の期間が終わった次の日（パスを買えるようになる日）。年もつけて「2027年4月1日」の形にする。SALE_DATE_SHOWN が false の間は空
+  // 無料の期限を文の頭に置く言い回し（「…まで、」「…までは、」と続ける）。期限を過ぎても販売開始日を知らせていない間は、決まるまで無料と書く
+  function freeUntilPhrase(nowMs) { if (!SALE_DATE_SHOWN && jstToday(nowMs) > FREE_UNTIL) return 'パスの販売を始める日が決まるまで'; var t = freeText(nowMs); return t ? t + 'まで' : ''; }
+  // メニューの小さな札の文。スマホの細い枠に収まるよう、年を省く（2026-12-14 Codex P2）。期限後・未告知は「いまは無料」
+  function freeShort(nowMs) { if (!SALE_DATE_SHOWN && jstToday(nowMs) > FREE_UNTIL) return 'いまは無料'; var m = /^(\d+)-(\d+)-(\d+)$/.exec(FREE_UNTIL); return m ? Number(m[2]) + '月' + Number(m[3]) + '日まで無料' : ''; }
   function paidStartText() { if (!SALE_DATE_SHOWN) return ''; var m = /^(\d+)-(\d+)-(\d+)$/.exec(FREE_UNTIL); if (!m) return ''; var d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3] + 1)); return d.getUTCFullYear() + '年' + (d.getUTCMonth() + 1) + '月' + d.getUTCDate() + '日'; }
   function planById(id) { for (var i = 0; i < PLANS.length; i++) if (PLANS[i].id === id) return PLANS[i]; return null; }
   // 短いパスから長いパスへの切り替え。払うのは差額だけ。期限は、最初のお支払いから数えた長いパスの日数になる
@@ -86,7 +96,7 @@
       ['メールアドレス', String(op.contact).trim()],
       ['販売価格', '有料パス ' + PLANS.map(planText).join('、') + (upgradeText() ? '。' + upgradeText() : '')],
       ['商品代金以外の必要料金', 'インターネットの通信料は、お客様のご負担となります。'],
-      ['内容', FEATURES.join(' ') + ' 計算の結果は目安であり、実際の税額は申告によって確定します。法案の成立を前提としています。'],
+      ['内容', FEATURES.join(' ') + ' 計算の結果は目安であり、実際の税額は申告によって確定します。令和8年12月14日に成立した法律にもとづきます。'],
       ['支払方法', 'クレジットカード・デビットカード（Stripe のお支払い画面にて承ります）'],
       ['支払時期', 'ご購入時（その場で確定します）'],
       ['提供時期', 'お支払いが完了次第、すぐにご利用いただけます。ご利用期間は、お支払いの時点から、ご購入いただいたパスの日数（' + PLANS.map(function (p) { return p.days + '日間'; }).join('か') + '）です。自動で更新されません。'],
@@ -100,5 +110,5 @@
       ? '販売事業者の所在地と電話番号は、ご請求をいただければ、これらを記載したメールを遅滞なくお送りします。ご請求は、下記のメールアドレスまでお送りください。'
       : '販売事業者の氏名、所在地、電話番号は、ご請求をいただければ、これらを記載したメールを遅滞なくお送りします。ご請求は、下記のメールアドレスまでお送りください。';
   }
-  return { allFree: allFree, _setAllFree: _setAllFree, PRODUCT: PRODUCT, PLANS: PLANS, planById: planById, planText: planText, FREE_UNTIL: FREE_UNTIL, freeOpen: freeOpen, freeText: freeText, paidStartText: paidStartText, upgradeFrom: upgradeFrom, planOfToken: planOfToken, upgradeText: upgradeText, OPERATOR: OPERATOR, FEATURES: FEATURES, FREE_FEATURES: FREE_FEATURES, PLAN_FIT: PLAN_FIT, hasOperator: hasOperator, legalRows: legalRows, legalNote: legalNote };
+  return { allFree: allFree, _setAllFree: _setAllFree, _setSaleDateShown: _setSaleDateShown, PRODUCT: PRODUCT, PLANS: PLANS, planById: planById, planText: planText, FREE_UNTIL: FREE_UNTIL, freeOpen: freeOpen, freeText: freeText, freeUntilPhrase: freeUntilPhrase, freeShort: freeShort, paidStartText: paidStartText, upgradeFrom: upgradeFrom, planOfToken: planOfToken, upgradeText: upgradeText, OPERATOR: OPERATOR, FEATURES: FEATURES, FREE_FEATURES: FREE_FEATURES, PLAN_FIT: PLAN_FIT, hasOperator: hasOperator, legalRows: legalRows, legalNote: legalNote };
 });

@@ -6,6 +6,8 @@ import { onCheck, onClaim } from '../functions/api/pass.mjs';
 import { signPass, verifyLivePass, paymentStopped, piOfPass, LIVE_OK_SEC } from '../functions/_lib/pass.mjs';
 import { onPlan } from '../functions/api/paid.mjs';
 import { SAMPLE as PLAN_SAMPLE } from '../functions/_lib/plan.mjs';
+// 販売開始日を知らせた後の動き（4月1日からの 402・販売）を試す。知らせる前は日付を過ぎても無料のまま（pass.test の★のテスト）
+createRequire(import.meta.url)('../site/shopinfo.js')._setSaleDateShown(true);
 const Shop = createRequire(import.meta.url)('../site/shopinfo.js');
 
 const env = { STRIPE_SECRET_KEY: 'sk_test_x', PASS_SIGNING_SECRET: 'test-secret-for-pass-signing' };
