@@ -42,6 +42,10 @@ test('メールアドレスと電話番号らしい数字は伏せる。値段�
   assert.equal(cleanText('（０３）１２３４－５６７８'), '〔番号〕');
   assert.equal(cleanText('test＠example.com'), '〔メール〕');
   assert.equal(cleanText('090・0000・0000'), '〔番号〕');
+  // 箇条書きの番号や前の行の数字とつながっても、電話番号の所は伏せる
+  assert.equal(cleanText('1. 03-0000-0000'), '1. 〔番号〕');
+  assert.equal(cleanText('1. 03-0000-0000\n2. 06-0000-0000'), '〔番号〕'); // 合わせて12けた以上は、まとめて伏せる（伏せすぎの側）
+  assert.equal(cleanText('連絡先1\n03-0000-0000'), '連絡先1\n〔番号〕');
   assert.equal(cleanText('090.0000.0000'), '〔番号〕');
   assert.equal(cleanText('電話\n090\n0000\n0000'), '電話\n〔番号〕');
   // 文章の長音はそのまま（Codex 2026-12-16 の再確認）

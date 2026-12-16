@@ -58,13 +58,32 @@ function looksPrivate(m) {
   if (d.length >= 12) return true;                         // カード・マイナンバーなど、長い番号
   return d[0] === '0' && d.length >= 10 && d.length <= 11; // 日本の電話番号（0から始まる10〜11けた）
 }
+/** 並び全体は番号らしくない時（「1. 03-…」など前の数字とつながった時）も、中の電話番号の形の所だけ伏せる。
+ *  数字の切れ目の後の 0（または「(0」）から、数字の区切りで終わる10〜11けたの所を探す（Codex 2026-12-16 の再々確認） */
+function maskInside(m) {
+  for (let i = 0; i < m.length; i++) {
+    const c = m[i];
+    if (!(c === '0' || (c === '(' && m[i + 1] === '0'))) continue;
+    if (i > 0 && /\d/.test(m[i - 1])) continue; // 数字の途中からは始めない
+    let digits = 0, end = -1;
+    for (let j = i; j < m.length; j++) {
+      if (/\d/.test(m[j])) {
+        digits++;
+        if (digits > 11) break;
+        if ((digits === 10 || digits === 11) && !/\d/.test(m[j + 1] || '')) end = j + 1;
+      }
+    }
+    if (end > 0) return m.slice(0, i) + '〔番号〕' + maskInside(m.slice(end));
+  }
+  return m;
+}
 /** 本文を整える：全角の英数字と記号を半角にそろえ（NFKC）、制御文字を消し、メールアドレスと電話番号らしい数字を伏せ、長さを切る */
 export function cleanText(s) {
   return String(s ?? '')
     .normalize('NFKC')
     .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '')
     .replace(/[\w.+-]+\s*@\s*[\w-]+(\s*\.\s*[\w-]+)+/g, '〔メール〕')
-    .replace(NUMBERISH, m => (looksPrivate(m) ? '〔番号〕' : m))
+    .replace(NUMBERISH, m => (looksPrivate(m) ? '〔番号〕' : maskInside(m)))
     .trim()
     .slice(0, MAX_TEXT);
 }
