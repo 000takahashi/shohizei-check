@@ -41,6 +41,12 @@ test('メールアドレスと電話番号らしい数字は伏せる。値段�
   assert.equal(cleanText('090ー0000ー0000'), '〔番号〕');
   assert.equal(cleanText('（０３）１２３４－５６７８'), '〔番号〕');
   assert.equal(cleanText('test＠example.com'), '〔メール〕');
+  assert.equal(cleanText('090・0000・0000'), '〔番号〕');
+  assert.equal(cleanText('090.0000.0000'), '〔番号〕');
+  assert.equal(cleanText('電話\n090\n0000\n0000'), '電話\n〔番号〕');
+  // 文章の長音はそのまま（Codex 2026-12-16 の再確認）
+  assert.equal(cleanText('データのコピー・エラー・カードの手数料・パスワード'), 'データのコピー・エラー・カードの手数料・パスワード');
+  assert.equal(cleanText('税率は1.5%から8%へ'), '税率は1.5%から8%へ');
   assert.equal(cleanText('+81 90 0000 0000'), '〔番号〕');
   assert.equal(cleanText('番号 1234 5678 9012'), '番号 〔番号〕');
   // 伏せすぎない：値段・日付
@@ -56,6 +62,9 @@ test('ページの住所は決まった形だけ', () => {
   assert.equal(cleanPage('/kakei/index.html'), '/kakei/');
   assert.equal(cleanPage('/#pass'), '');
   assert.equal(cleanPage('/09000000000'), '');
+  assert.equal(cleanPage('/090-0000-0000'), '');
+  assert.equal(cleanPage('/03/0000/0000'), '');
+  assert.equal(cleanPage('/guide/2027/'), '/guide/2027/');
   assert.equal(cleanPage('/a/b/c/d'), '');
   assert.equal(cleanPage('javascript:alert(1)'), '');
   assert.equal(cleanPage('/<x>'), '');

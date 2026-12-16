@@ -47,8 +47,10 @@ export const VOICE_SQL = [
   'CREATE INDEX IF NOT EXISTS ck_voice_mailed ON ck_voice (mailed, at)',   // 夜9時のまだ知らせていない分
 ];
 
-// 電話番号の区切りに使われがちな記号（ハイフン・長音・ダッシュ・マイナスの仲間）
-const DASHES = /[\u2010-\u2015\u2212\u30fc\uff70\ufe63\uff0d]/g;
+// 電話番号の区切りに使われがちな記号（ハイフン・長音・ダッシュ・マイナスの仲間・中点・ピリオド・空白と改行・かっこ）。
+// 文章の「ー」は書き換えない（番号らしい並びの中で区切りとして見るだけ。Codex 2026-12-16）
+const SEP = '\\-\\s().\u30fb\u2010-\u2015\u2212\u30fc\uff70\ufe63';
+const NUMBERISH = new RegExp(`\\+?[\\d(][\\d${SEP}]{7,}\\d`, 'g');
 /** 数字の並びが、電話番号やカード・マイナンバーらしいか。値段などは残したい */
 function looksPrivate(m) {
   const d = m.replace(/\D/g, '');
@@ -56,23 +58,22 @@ function looksPrivate(m) {
   if (d.length >= 12) return true;                         // カード・マイナンバーなど、長い番号
   return d[0] === '0' && d.length >= 10 && d.length <= 11; // 日本の電話番号（0から始まる10〜11けた）
 }
-/** 本文を整える：全角を半角にそろえ、制御文字を消し、メールアドレスと電話番号らしい数字を伏せ、長さを切る */
+/** 本文を整える：全角の英数字と記号を半角にそろえ（NFKC）、制御文字を消し、メールアドレスと電話番号らしい数字を伏せ、長さを切る */
 export function cleanText(s) {
   return String(s ?? '')
     .normalize('NFKC')
-    .replace(DASHES, '-')
     .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '')
     .replace(/[\w.+-]+\s*@\s*[\w-]+(\s*\.\s*[\w-]+)+/g, '〔メール〕')
-    .replace(/\+?[\d(][\d\- ()]{7,}\d/g, m => (looksPrivate(m) ? '〔番号〕' : m))
+    .replace(NUMBERISH, m => (looksPrivate(m) ? '〔番号〕' : m))
     .trim()
     .slice(0, MAX_TEXT);
 }
 
-/** どのページからか（英小文字・数字・ハイフンの、3段までの住所だけ。長い数字の並びや、それ以外の形は空） */
+/** どのページからか（英小文字・数字・ハイフンの、3段までの住所だけ。数字が合わせて5つ以上ある住所や、それ以外の形は空） */
 export function cleanPage(p) {
   const s = String(p ?? '').toLowerCase().replace(/index\.html$/, '').slice(0, 80);
   if (!/^\/(?:[a-z0-9-]{1,30}\/?){0,3}$/.test(s)) return '';
-  return /\d{5,}/.test(s) ? '' : s;
+  return s.replace(/\D/g, '').length >= 5 ? '' : s; // 区切りの入った電話番号なども残さない
 }
 
 /** 受け取った中身を確かめる。だめなら null */
