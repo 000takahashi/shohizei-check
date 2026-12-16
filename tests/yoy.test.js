@@ -229,7 +229,8 @@ const allFinite = (f) => {
   const nums = [];
   for (const r of f.rows) for (const side of ['prev', 'next']) for (const k of Object.keys(r[side])) nums.push(r[side][k]);
   for (const k of ['sales', 'tax', 'keep']) nums.push(f.diff[k]);
-  JSON.stringify(Y.csvRows(f, 'x')).replace(/-?\d+(\.\d+)?|Infinity|NaN/g, (m) => { nums.push(Number(m)); return m; });
+  // CSV の行は、文字にする前の配列をそのまま見る（JSON にすると Infinity・NaN が null になり見逃すため）
+  for (const row of Y.csvRows(f, 'x')) for (const cell of row) if (typeof cell === 'number') nums.push(cell);
   return nums.every(Number.isFinite);
 };
 
@@ -252,6 +253,13 @@ test('返品が上回った月と量の変化を重ねても、仕入れがマ�
       }
     }
   }
+});
+
+test('allFinite は CSV の中の無限大も見つける', () => {
+  const f = Y.forecast(Y.fromAnnual(YEAR), { start: '2027-01', kubun: KUBUN });
+  assert.ok(allFinite(f));
+  const bad = Object.assign({}, f, { total: Object.assign({}, f.total, { prev: Object.assign({}, f.total.prev, { sales: Infinity }) }) });
+  assert.ok(!allFinite(bad));
 });
 
 test('Codex の再現例：8%→1%で店内飲食の返品が上回っても、仕入れは持ち帰りの量で動く', () => {
