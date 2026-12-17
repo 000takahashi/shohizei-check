@@ -54,10 +54,31 @@
   }
 
   // 金額が税込みか税抜きか。税区分に「込」「内税」があれば込み、「抜」「外税」があれば抜き。どちらも無ければ込み
+  // 弥生会計の税区分は「課税売上込10%」（内税）・「課税売上外軽減8%」（外税）・「課対仕入別10%」（別記）の形
   function guessIncluded(cats) {
     var inc = 0, exc = 0;
-    cats.forEach(function (c) { c = nk(c); if (/込|内税/.test(c)) inc++; if (/抜|外税|別/.test(c)) exc++; });
+    cats.forEach(function (c) { c = nk(c); if (/込|内税/.test(c)) inc++; if (/抜|外税|別|(売上|仕入)外/.test(c)) exc++; });
     return exc > inc ? false : true;
+  }
+
+  /*
+   * 弥生会計の「インポート形式」の仕訳（見出しの行が無い25列）。
+   * freee の仕訳帳を「弥生会計」の形式で書き出した表も同じ並び（freee ヘルプ「仕訳帳を出力して弥生会計に取り込む」）。
+   * 1列目＝識別フラグ（ふつうは2000、複数行の仕訳は2110・2100・2101）、4列目＝取引日付、
+   * 5・8・9列目＝借方の勘定科目・税区分・金額、11・14・15列目＝貸方の勘定科目・税区分・金額。
+   */
+  var YAYOI_HEADERS = ['識別フラグ', '伝票No', '決算', '取引日付', '借方勘定科目', '借方補助科目', '借方部門', '借方税区分', '借方金額', '借方税金額',
+    '貸方勘定科目', '貸方補助科目', '貸方部門', '貸方税区分', '貸方金額', '貸方税金額', '摘要', '番号', '期日', 'タイプ', '生成元', '仕訳メモ', '付箋1', '付箋2', '調整'];
+  var YAYOI_MAP = { date: 3, debitAccount: 4, debitCat: 7, debitAmount: 8, creditAccount: 10, creditCat: 13, creditAmount: 14 };
+  // 見出しの無い表のうち、はじめの50行がすべて「識別フラグ・日付」の並びなら弥生の形式とみなす
+  function isYayoi(rows) {
+    var n = 0, ok = 0;
+    rows.slice(0, 50).forEach(function (r) {
+      if (!r.some(function (v) { return String(v || '').trim(); })) return;
+      n++;
+      if (r.length >= 15 && /^2(000|1[01][01])$/.test(String(r[0]).trim()) && K.date(r[3])) ok++;
+    });
+    return n > 0 && ok === n;
   }
 
   function get(raw, map, key) { return map[key] === undefined ? '' : (raw[map[key]] === undefined ? '' : raw[map[key]]); }
@@ -72,6 +93,13 @@
   function run(text, opt, mapOverride) {
     opt = opt || {};
     var t = K.table(text, FIELDS);
+    if (t.read.noHeader && isYayoi(t.rows)) {
+      // 列の名前は弥生の項目名にし、「見出しが見つからない」の知らせは出さない（read.yayoi で弥生の形式と知らせる）
+      t.headers = t.headers.map(function (h, i) { return YAYOI_HEADERS[i] || h; });
+      t.map = {};
+      Object.keys(YAYOI_MAP).forEach(function (k) { t.map[k] = YAYOI_MAP[k]; });
+      t.read = Object.assign({}, t.read, { noHeader: false, yayoi: true });
+    }
     var map = mapOverride || t.map;
     var journal = map.debitCat !== undefined || map.creditCat !== undefined;
     var cats = t.rows.map(function (r) { return journal ? get(r, map, 'debitCat') + ' ' + get(r, map, 'creditCat') : get(r, map, 'taxCat'); });

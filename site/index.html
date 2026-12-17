@@ -2118,7 +2118,7 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
       <label class="bk-drop" id="bkZone">
         <input type="file" id="bkFile" accept=".csv,.tsv,.txt,text/csv,text/plain">
         <b>CSVファイルを選ぶ</b>
-        <span>こちらへドラッグしていただいても読み込めます。freee の「取引」、マネーフォワードや弥生の「仕訳帳」の書き出しに対応しています。Shift_JIS の文字コードも読み込めます。</span>
+        <span>こちらへドラッグしていただいても読み込めます。freee の「取引」、マネーフォワードや弥生の「仕訳帳」の書き出しに対応しています。弥生会計の取り込み用の形式（見出しの行が無い表）も、列を自動で当てはめます。Shift_JIS の文字コードも読み込めます。</span>
         <span class="bk-limit" id="bkLimit">1回に読み込めるのは、10万行・30MBまでです。</span>
       </label>
       <div class="bk-actions">
@@ -3486,7 +3486,7 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
     state.res = res;
     if (!res.rows) { msg('表の中身（2行目以降）が見つかりませんでした。ファイルを確認してください。', true); $('bkMapCard').hidden = $('bkResCard').hidden = true; return; }
     state.map = res.map;
-    msg((state.info.name ? state.info.name + (state.info.encoding ? '（' + state.info.encoding + '）' : '') + 'を' : '') + res.rows + '行読み込みました。' + (res.truncated ? '行数が多いため、最初の' + window.CsvKit.MAX_ROWS.toLocaleString('ja-JP') + '行のみ読み込んでいます。読んだ期間を「1年分に直す」でお使いください。' : '') + U.readNote(res.read) + U.dateNote(res.dateIssues) + undatedNote(res));
+    msg((state.info.name ? state.info.name + (state.info.encoding ? '（' + state.info.encoding + '）' : '') + 'を' : '') + res.rows + '行読み込みました。' + (res.truncated ? '行数が多いため、最初の' + window.CsvKit.MAX_ROWS.toLocaleString('ja-JP') + '行のみ読み込んでいます。読んだ期間を「1年分に直す」でお使いください。' : '') + (res.read && res.read.yayoi ? '見出しの行が無い、弥生会計の取り込み用の形式と判断し、列を当てはめました（freee の「弥生会計」形式の書き出しも同じ形です）。違う場合は、下の「列の当てはめ」で選び直してください。' : '') + U.readNote(res.read) + U.dateNote(res.dateIssues) + undatedNote(res));
     $('bkMapCard').hidden = false;
     U.renderMapping($('bkMap'), B.FIELDS, res.headers, res.map, function (m) { state.map = m; run(); });
     render(res);

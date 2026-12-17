@@ -417,12 +417,12 @@ TOOLS.push({
   description:
     'Read transactions or journal entries exported from accounting software (freee, Money Forward, Yayoi, etc.) as CSV text, total sales and purchases by tax rate ' +
     '(the same reader as the site\'s 「帳簿のCSVから入れる」), scale them to one year, and run compare_tax_methods on the totals. ' +
-    'Columns are found from their headers (date, tax category, amount, income/expense, account; or debit/credit columns for journals). Rows without tax (salaries, taxes, non-taxable) are skipped and counted by reason. ' +
+    'Columns are found from their headers (date, tax category, amount, income/expense, account; or debit/credit columns for journals). Yayoi\'s import format (25 columns with no header row, first column 2000/2110/2100/2101; also freee\'s "弥生会計" journal export) is recognized without headers. Rows without tax (salaries, taxes, non-taxable) are skipped and counted by reason. ' +
     'Returns the totals, what was skipped, the comparison, and openInBrowser to check the totals on the site. Do not include names or account numbers in the CSV. ' + DISCLAIMER,
   inputSchema: {
     type: 'object',
     properties: {
-      csv: { type: 'string', maxLength: CSV_MAX, description: 'The CSV text, first line = headers. Example header: 日付,収支区分,勘定科目,税区分,金額' },
+      csv: { type: 'string', maxLength: CSV_MAX, description: 'The CSV text, first line = headers (or Yayoi\'s import format with no header row). Example header: 日付,収支区分,勘定科目,税区分,金額' },
       amountsIncludeTax: { type: 'string', enum: ['auto', 'yes', 'no'], description: 'Whether amounts in the CSV include tax. Default auto (guessed from the tax categories, as on the site).' },
       tenPercentSalesAre: { type: 'string', enum: ['eatIn', 'otherSales'], description: 'Where to put 10% sales: eatIn (eat-in, default) or otherSales (alcohol, goods).' },
       annualize: { type: 'boolean', description: 'If the CSV covers fewer than 12 months, scale the totals to one year (default true).' },

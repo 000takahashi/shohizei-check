@@ -379,3 +379,42 @@ test("パスの確かめ（Codex 12/3・4回目）：読む大きさと計算の
   }
 });
 
+
+// 弥生会計の「インポート形式」（見出しの行が無い25列）。freee の「弥生会計」形式の書き出しも同じ並び
+const YAYOI = [
+  '2000,,,2026/04/01,現金,,,対象外,1100000,0,売上高,,,課税売上込10%,1100000,100000,店内,,,0,,,0,0,no',
+  '2000,,,2026/04/01,現金,,,対象外,216000,0,売上高,,,課税売上込軽減8%,216000,16000,持ち帰り,,,0,,,0,0,no',
+  '2110,,,2026/04/03,仕入高,,,課対仕入込軽減8%,432000,32000,買掛金,,,対象外,432000,0,食材,,,3,,,0,0,no',
+  '2101,,,2026/04/03,消耗品費,,,課対仕入込10%,55000,5000,買掛金,,,対象外,55000,0,洗剤,,,3,,,0,0,no',
+  '2000,,,2026/04/25,給料手当,,,対象外,600000,0,現金,,,対象外,600000,0,,,,0,,,0,0,no',
+].join('\r\n') + '\r\n';
+
+test("弥生の取り込み用の形式（見出しなし）は、列を自動で当てはめて読む", () => {
+  const r = B.run(YAYOI, {});
+  assert.equal(r.read.yayoi, true);
+  assert.equal(r.read.noHeader, false);
+  assert.equal(r.journal, true);
+  assert.equal(r.headers[7], "借方税区分");
+  assert.equal(r.included, true);
+  assert.deepEqual(r.totals, { saleR: 200000, saleS: 1000000, buyR: 400000, buyS: 50000 });
+  assert.equal(r.used, 4);
+  assert.equal(r.from, "2026-04-01");
+  // freee の書き出し（税区分に「軽」が無く、税金額が空）も読める
+  const f = '2000,,,2026/05/02,仕入高,,,課対仕入8%,10800,,現金,,,対象外,10800,,,,,0,,,0,0,no\r\n';
+  assert.deepEqual(B.run(f, {}).totals, { saleR: 0, saleS: 0, buyR: 10000, buyS: 0 });
+  // 外税（課税売上外軽減8%）の金額は税抜きとして読む
+  const out = '2000,,,2026/04/01,現金,,,対象外,200000,16000,売上高,,,課税売上外軽減8%,200000,16000,,,,0,,,0,0,no\r\n';
+  const o = B.run(out, {});
+  assert.equal(o.included, false);
+  assert.equal(o.totals.saleR, 200000);
+});
+
+test("識別フラグや日付が並ばない見出しなしの表は、弥生の形式とみなさない", () => {
+  const r = B.run('2000,,,2026/04/01,現金,,,対象外,100,0,売上高,,,課税売上込10%,100,9\r\n1,2,3\r\n', {});
+  assert.equal(r.read.yayoi, undefined);
+  assert.equal(r.read.noHeader, true);
+  assert.deepEqual(r.map, {});
+  // 列を選び直した時は、選んだ列を使う
+  const m = B.run(YAYOI, {}, { date: 3, taxCat: 13, amount: 14 });
+  assert.deepEqual(m.map, { date: 3, taxCat: 13, amount: 14 });
+});
