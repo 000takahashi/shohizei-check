@@ -4,7 +4,7 @@ https://shohizei-check.com/
 
 > Free calculator (no sign-up; the multi-year plan and takeout pricing are free until 2027-03-31; a paid pass may be needed after that) for restaurants and food wholesalers/retailers in Japan. Under the planned temporary cut of the consumption tax on food and non-alcoholic drinks from 8% to 1% (April 1, 2027 to March 31, 2029; subject to the bill passing the Diet), it compares the annual tax payable under standard taxation (本則課税), simplified taxation (簡易課税) and tax-exempt status (免税), and shows which notifications to file and by when. Results are estimates, not individual tax advice; confirm with a tax accountant or the tax office.
 
-令和9年4月1日から令和11年3月31日までの食料品の消費税1%（法案は令和8年11月6日に衆議院で可決、参議院で審議中。成立が前提）で、飲食店・食品の卸・小売の1年分の納税額が、本則課税・簡易課税・免税でいくらになるかを比べ、出す届出と期限の目安を出す無料ツールです。
+令和9年4月1日から令和11年3月31日までの食料品の消費税1%（法律は令和8年12月14日に成立）で、飲食店・食品の卸・小売の1年分の納税額が、本則課税・簡易課税・免税でいくらになるかを比べ、出す届出と期限の目安を出す無料ツールです。
 
 ## Pages
 
@@ -52,3 +52,7 @@ Free tools, no key. Same calculation as the free part of the site. Nothing is st
 
 - [輸入利益チェッカー](https://yunyu-rieki.com/): import duty, import consumption tax and profit for goods imported into Japan. MCP: `https://yunyu-rieki.com/mcp`
 - [免税チェッカー](https://menzei-check.com/): tax-free sales for shops under the refund method from November 2026. MCP: `https://menzei-check.com/mcp`
+
+## Feedback
+
+- Feedback box: `POST https://shohizei-check.com/api/v1/feedback` with JSON `{"mood":"good"|"bad","text":"..."}` (GET shows how). For comments about this site only. No reply is given, individual tax questions are not answered, and please do not send personal data.

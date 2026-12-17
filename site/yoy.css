@@ -1,0 +1,36 @@
+/* 前年とくらべる見通し（#yoy） */
+.yo-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px 16px; }
+.yo-grid label { display: flex; flex-direction: column; gap: 6px; font-weight: 600; font-size: .92rem; }
+.yo-grid select { min-height: 44px; }
+.yo-range { display: flex; align-items: center; gap: 10px; }
+.yo-range input[type=range] { flex: 1; min-height: 44px; accent-color: var(--accent); }
+.yo-range output { min-width: 4.5em; text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
+.yo-src { padding: 12px 14px; border-radius: 8px; background: var(--paper-subtle); border: 1px solid var(--line); margin: 0 0 12px; }
+.yo-src.none { border-color: var(--bad-border); }
+.yo-big { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin: 4px 0 14px; }
+.yo-big div { border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+.yo-big small { display: block; color: var(--muted); font-size: .82rem; }
+.yo-big b { display: block; font-size: 1.35rem; font-variant-numeric: tabular-nums; margin-top: 2px; }
+.yo-big span { font-size: .85rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.yo-up { color: var(--good); }
+.yo-down { color: var(--bad); }
+.yo-say { font-size: 1rem; line-height: 1.8; margin: 0 0 12px; }
+.yo-chart { width: 100%; height: auto; display: block; margin: 6px 0 4px; }
+.yo-chart .cut { fill: var(--accent-soft); }
+.yo-chart .bar-up { fill: var(--good); }
+.yo-chart .bar-down { fill: var(--bad); }
+.yo-chart .axis { stroke: var(--line-strong); stroke-width: 1; }
+.yo-chart text { fill: var(--muted); font-size: 11px; }
+.yo-legend { font-size: .82rem; color: var(--muted); margin: 0 0 12px; }
+.yo-legend i { display: inline-block; width: 12px; height: 12px; vertical-align: -2px; margin: 0 4px 0 10px; border-radius: 2px; }
+.yo-table td.cut { color: var(--accent); font-weight: 700; }
+.yo-table tr.nodata td { color: var(--muted); }
+.yo-short { display: none; }
+@media (max-width: 600px) {
+  .yo-full { display: none; }
+  .yo-short { display: inline; }
+  .tablewrap table.bk-table.yo-table { min-width: 0; width: 100%; }
+  #yoResCard .yo-table th, #yoResCard .yo-table td { padding: 10px 5px; white-space: nowrap; font-size: .82rem; }
+  #yoResCard .yo-table tr > :first-child { width: auto; min-width: 0; }
+  .yo-chart text { font-size: 16px; }
+}

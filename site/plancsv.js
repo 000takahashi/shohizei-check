@@ -24,15 +24,15 @@
     });
     out.push(['合計', '', '', yen(r.best.total), yen(r.stay.total), '']);
     out.push([]);
-    out.push([r.twoStarts ? '要る届出（目安・課税事業者選択届出書をまだ出していない場合）' : '要る届出（目安）', '期限', '適用する課税期間', '変更前', '変更後', '特例']);
+    out.push([r.twoStarts || r.ifElected ? '要る届出（目安・課税事業者選択届出書をまだ出していない場合）' : '要る届出（目安）', '期限', '適用する課税期間', '変更前', '変更後', '特例', '提出できる最初の日']);
     var row = function (f) {
-      return [f.form, f.info ? f.when : f.deadline, per(r.periods[f.index]), f.elect ? '免税事業者（課税事業者を選択）' : LABEL[f.from], LABEL[f.to], f.tokurei ? '2割・3割特例の翌年の特例（申告期限まで）' : f.special ? '飲食料品特例（参考事項の欄に記入）' : ''];
+      return [f.form, f.info ? f.when : f.deadline, per(r.periods[f.index]), f.elect ? '免税事業者（課税事業者を選択）' : LABEL[f.from], LABEL[f.to], f.tokurei ? '2割・3割特例の翌年の特例（申告期限まで）' : f.special ? '飲食料品特例（参考事項の欄に記入）' : '', f.notBefore || ''];
     };
     if (!r.best.filings.length) out.push(['届出は不要です']);
     r.best.filings.forEach(function (f) { out.push(row(f)); });
     if (r.ifElected) {
       out.push([]);
-      out.push(['すでに課税事業者選択届出書を出していて、2年を過ぎている場合', r.ifElected.same ? '最も少ない道は同じ' : '道 ' + r.ifElected.path.map(function (m) { return LABEL[m]; }).join(' → ') + '・合計 ' + yen(r.ifElected.total)]);
+      out.push(['すでに課税事業者選択届出書を提出している場合', r.ifElected.same ? '最も少ない道は同じ' : '道 ' + r.ifElected.path.map(function (m) { return LABEL[m]; }).join(' → ') + '・合計 ' + yen(r.ifElected.total)]);
       if (!r.ifElected.filings.length) out.push(['届出は不要です']);
       r.ifElected.filings.forEach(function (f) { out.push(row(f)); });
     }

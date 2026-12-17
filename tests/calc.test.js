@@ -151,6 +151,18 @@ test("インボイスの登録で課税になった個人：令和9年分は3割
   assert.match(st.text, /届出は要りません/);
 });
 
+test("3割特例でも、1%の食品の売上の税は全額差し引く（法律の第7条）", () => {
+  const p = { foodSales: 5_000_000, eatIn: 2_000_000, baseSales: 0, invoice: true, tokurei: true };
+  const cut = S.compute({ ...p, foodRate: S.RATE.foodCut, tokureiRate: 0.3 });
+  // 食品の1%（5万円）は差し引き切り、店内飲食の10%（20万円）の3割だけ
+  close(cut.options.find((o) => o.key === "tokurei").tax, 60_000);
+  // 8%の時は、食品の税も含めて3割（(40万円＋20万円)×0.3）
+  const now = S.compute({ ...p, foodRate: S.RATE.foodNow, tokureiRate: 0.3 });
+  close(now.options.find((o) => o.key === "tokurei").tax, 180_000);
+  // 食品だけのお店は、3割特例でも1%の期間の納税は0円
+  close(S.compute({ foodSales: 5_000_000, baseSales: 0, invoice: true, tokurei: true, foodRate: S.RATE.foodCut }).options.find((o) => o.key === "tokurei").tax, 0);
+});
+
 test("2割特例から令和9年分に簡易課税へ移る届出は、令和10年3月31日まで", () => {
   const st = S.steps("tokurei", "simple", "individual", 12, true, false);
   assert.equal(st.form, "簡易課税制度選択届出書");
@@ -267,4 +279,21 @@ test("店の配達料は10%の売上。簡易課税の区分は配達料の区�
   close(r.simple, 100_000 * (1 - 0.6));              // 第4種 60%
   close(S.compute({ ...p, deliveryKubun: 5 }).simple, 50_000);
   close(S.compute({ ...p, otherKubun: 5 }).simple, r.simple);
+});
+
+test("インボイスの無い仕入れは、本則課税で70%しか引けない（簡易課税は変わらない）", () => {
+  const base = { eatIn: 30000000, foodBuy: 0, otherBuy: 10000000, baseSales: 38000000, foodRate: 0.1 };
+  const a = S.compute(base);
+  const b = S.compute(Object.assign({}, base, { noInvoicePct: 50 }));
+  // 1,000万円 × 10% × 50% × 30% = 15万円 引けない
+  assert.equal(Math.round(b.noInvoiceLost), 150000);
+  assert.equal(Math.round(b.general - a.general), 150000);
+  assert.equal(b.simple, a.simple);
+  assert.ok(b.notes.some((x) => x.includes("インボイスの無い")));
+});
+
+test("高額特定資産の3年しばりの間は、本則課税だけ", () => {
+  const r = S.compute({ eatIn: 5000000, foodBuy: 1000000, otherBuy: 1000000, baseSales: 5000000, highAsset: true, tokurei: true, invoice: true });
+  assert.deepEqual(r.options.filter((o) => o.allowed).map((o) => o.key), ["general"]);
+  assert.equal(r.best.key, "general");
 });
