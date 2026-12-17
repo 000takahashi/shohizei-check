@@ -49,7 +49,7 @@ const ld = (o) => '<script type="application/ld+json">' + JSON.stringify(o).repl
 
 function shell(o) {
   const url = CFG.site + o.path;
-  const crumbs = [{ name: CFG.name, item: CFG.site + "/" }].concat(o.path === "/guide/" ? [] : [{ name: "解説", item: CFG.site + "/guide/" }], [{ name: o.h1, item: url }]);
+  const crumbs = [{ name: CFG.name, item: CFG.site + "/" }].concat(o.path === "/guide/" || !o.path.startsWith("/guide/") ? [] : [{ name: "解説", item: CFG.site + "/guide/" }], [{ name: o.h1, item: url }]);
   const blocks = [
     { "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: crumbs.map((c, i) => ({ "@type": "ListItem", position: i + 1, name: c.name, item: c.item })) },
   ];
@@ -93,7 +93,7 @@ ${o.body}
 <section class="doc-card g-cta">
 <h2>${esc(CFG.ctaTitle)}</h2>
 <p>${esc(CFG.ctaText)}</p>
-<p class="bk-actions"><a class="bk-btn primary" href="/">${esc(CFG.cta)}</a>${o.path === "/guide/" ? "" : '<a class="bk-btn" href="/guide/">ほかの解説を見る</a>'}</p>
+<p class="bk-actions"><a class="bk-btn primary" href="/">${esc(CFG.cta)}</a>${o.path.startsWith("/guide/") && o.path !== "/guide/" ? '<a class="bk-btn" href="/guide/">ほかの解説を見る</a>' : ""}</p>
 </section>
 ${o.more || ""}
 <section class="doc-card g-sisters">
@@ -102,7 +102,7 @@ ${o.more || ""}
 </section>
 </div>
 </main>
-<footer class="g-foot"><p><a href="/">${esc(CFG.name)}</a><a href="/guide/">解説の一覧</a><a href="/#about">運営者情報・プライバシーポリシー</a></p><p>${esc(CFG.footNote)}</p></footer>
+<footer class="g-foot"><p><a href="/">${esc(CFG.name)}</a><a href="/guide/">解説の一覧</a><a href="/about/">運営者情報・プライバシーポリシー・お問い合わせ</a></p><p>${esc(CFG.footNote)}</p></footer>
 </body>
 </html>
 `;
@@ -185,10 +185,15 @@ function build() {
     path: "/guide/", title: CFG.indexTitle, h1: CFG.indexTitle, desc: CFG.indexDesc, kicker: "解説", lead: esc(CFG.indexDesc),
     body: `<section class="doc-card"><h2>解説の一覧</h2>${list()}</section>`,
   });
-  // サイトマップ：解説ページの行だけを入れ替える（ほかの行はそのまま）
+  // 運営者情報・プライバシーポリシー・お問い合わせの独立したページ（/about/）。本文はトップの「運営者・プライバシー」の画面から取り出す。
+  files["about/index.html"] = shell({
+    path: "/about/", title: CFG.aboutTitle, h1: CFG.aboutTitle, desc: CFG.aboutDesc, kicker: "運営者情報", lead: esc(CFG.aboutDesc),
+    body: clean(viewBody(html, "about")),
+  });
+  // サイトマップ：解説ページと /about/ の行だけを入れ替える（ほかの行はそのまま）
   const sm = fs.readFileSync(path.join(SITE_DIR, "sitemap.xml"), "utf8");
-  const kept = sm.split("\n").filter((l) => !l.includes(CFG.site + "/guide/"));
-  const rows = ["/guide/"].concat(CFG.pages.map((p) => "/guide/" + p.slug + "/")).map((u) => `  <url><loc>${CFG.site}${u}</loc><lastmod>${CFG.updated}</lastmod></url>`);
+  const kept = sm.split("\n").filter((l) => !l.includes(CFG.site + "/guide/") && !l.includes(CFG.site + "/about/"));
+  const rows = ["/about/", "/guide/"].concat(CFG.pages.map((p) => "/guide/" + p.slug + "/")).map((u) => `  <url><loc>${CFG.site}${u}</loc><lastmod>${CFG.updated}</lastmod></url>`);
   const at = kept.findIndex((l) => l.includes("</urlset>"));
   files["sitemap.xml"] = kept.slice(0, at).concat(rows, kept.slice(at)).join("\n");
   return files;
