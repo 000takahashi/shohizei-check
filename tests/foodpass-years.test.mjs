@@ -92,3 +92,17 @@ test('通しの見通し：仕入れ値の選択は 1・0.5・0 だけ。ほか�
   const r = plan({ ...cleanPlan(SHOP).input, foodPass: undefined }, TODAY);
   assert.equal(man1(r.periods[0].tax.general), 248);
 });
+
+test('単年：1つめの期間に簡易課税のまま高額特定資産を買っても、次の期間に本則課税へ切り替えない（通しの見通しと同じ）', () => {
+  const p = { ...ONE, current: 'simple', foodPass: 0, highAsset: true, highAssetDate: '2027-06' };
+  const v = S.vsBase(p);
+  assert.deepEqual(v.rows.map((r) => r.method), ['simple', 'simple']);
+  const r = plan(cleanPlan({ ...SHOP, current: 'simple', foodPass: 0, highAsset: true, highAssetDate: '2027-06' }).input, TODAY);
+  assert.deepEqual(r.stay.taxes.slice(0, 2), v.rows.map((x) => Math.round(x.tax)));
+  // 本則課税の期間に買った時は、次の期間から制限がかかる（本則課税のまま）
+  const g = S.vsBase({ ...p, current: 'general' });
+  assert.deepEqual(g.rows.map((x) => x.method), ['general', 'general']);
+  // 1つめより前に買った時（方式が分からない）は、今までどおり制限あり＝本則課税で計算
+  const before = S.vsBase({ ...p, highAssetDate: '2026-06' });
+  assert.equal(before.rows[0].method, 'general');
+});

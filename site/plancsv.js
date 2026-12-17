@@ -17,7 +17,7 @@
     var out = [];
     out.push(['消費税1%チェッカー 2年間の通しの見通し（目安）', '作成日 ' + (today || '')]);
     out.push(['現在の方式', LABEL[r.current], '見直した場合の合計（円）', yen(r.best.total), '今のままの合計（円）', yen(r.stay.total), '差（円）', yen(r.saving)]);
-    if (r.foodBuy > 0) out.push(['食材の仕入れ値の前提', { 1: '1%分下がる（税抜据え置き）', 0.5: '半分だけ下がる', 0: '下がらない（税込据え置き）' }[r.foodPass === undefined ? 1 : r.foodPass], '1%の月の食材の仕入れ（税抜・1年あたり・円）', yen(r.foodBuyCut)]);
+    if (r.foodBuy > 0) out.push(['食材の仕入れ値の前提', { 1: '減税分がすべて値下げされる（税抜据え置き）', 0.5: '減税分の半分だけ値下げされる', 0: '下がらない（税込据え置き）' }[r.foodPass === undefined ? 1 : r.foodPass], '1%の月の食材の仕入れ（税抜・1年あたり・円）', yen(r.foodBuyCut)]);
     out.push([]);
     out.push(['課税期間', '1%の月数', '方式', '納税（円・マイナスは還付）', '今のまま（円）', '毎月の取り置き（円）']);
     r.periods.forEach(function (p, i) {

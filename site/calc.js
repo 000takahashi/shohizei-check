@@ -316,7 +316,12 @@
     const start2 = dayAfter(pr.end);
     const pr2 = { start: start2, end: dayBefore(shiftYear(start2, 1)) };
     const c1 = compare(Object.assign({}, p, { start: pr.start, end: pr.end, share: cutMonths(pr.start, pr.end) / 12 }));
-    const c2 = compare(Object.assign({}, p, { start: pr2.start, end: pr2.end, share: cutMonths(pr2.start, pr2.end) / 12 }));
+    // 高額特定資産の決まりは、本則課税の期間に買った時だけかかる（国税庁 No.6502）。1つめの期間に買って、その期間が
+    // 本則課税でないなら、次の期間に制限はかからない（2年間の通しの見通しと同じ判定）。1つめより前に買った時は、方式が分からないので制限あり（compare と同じ）
+    const acq = /^\d{4}-(0[1-9]|1[0-2])$/.test(String(p.highAssetDate || "")) ? p.highAssetDate + "-01" : null;
+    const acqInFirst = truthy(p.highAsset) && acq && pr.start <= acq && acq <= pr.end;
+    const c2 = compare(Object.assign({}, p, { start: pr2.start, end: pr2.end, share: cutMonths(pr2.start, pr2.end) / 12 },
+      acqInFirst && c1.current !== "general" ? { highAsset: false } : {}));
     const cash = num(p.eatIn) * (1 + RATE.std) + num(p.foodSales) * (1 + RATE.foodNow) + num(p.otherSales) * (1 + RATE.std) + num(p.deliveryFee) * (1 + RATE.std)
       - num(p.foodBuy) * (1 + RATE.foodNow) - num(p.otherBuy) * (1 + RATE.std) - num(p.appFee) * (1 + RATE.std);
     const baseTax = c1.nowTax;

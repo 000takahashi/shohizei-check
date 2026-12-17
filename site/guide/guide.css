@@ -1557,7 +1557,15 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
 .pass-box .pass-years tr.base td { color: var(--muted); }
 .pass-box .pass-years td.num { padding-left: 8px; }
 .pass-box .pass-years td.num.main { font-weight: 700; }
-@media (max-width: 400px) { .pass-box .pass-years table { font-size: .76rem; } .pass-box .pass-years th { font-size: .68rem; padding-left: 4px; } .pass-box .pass-years td.num { padding-left: 4px; } }
+.pass-box .pass-years th .sh { display: none; }
+@media (max-width: 400px) {
+  .pass-box .pass-years table { font-size: .74rem; }
+  .pass-box .pass-years th { font-size: .7rem; padding-left: 3px; }
+  .pass-box .pass-years th .lg.hasSh { display: none; }
+  .pass-box .pass-years th .sh { display: inline; }
+  .pass-box .pass-years td.num { padding-left: 3px; }
+  .pass-box .pass-years td.yr small { font-size: .68rem; }
+}
 /* ==========================================================================
    消費税1%チェッカー — 業務SaaS風 UIリニューアル (redesign.css)
    v3: グリッド端の完全一致 / ページヘッダー全幅整列 / サイドバー切れ解消 / 空白解消

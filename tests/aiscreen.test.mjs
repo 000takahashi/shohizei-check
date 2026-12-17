@@ -165,7 +165,7 @@ test('リンクの値下げの割合が 1・0.5・0 以外なら、1 で計算�
   const ok = TOOL.compare_tax_methods.run({ screenLink: TOKUREI_LINK.replace('&foodPass=0.5', '') });
   assert.ok(!ok.fromScreenLink.ignored.some((x) => x.startsWith('foodPass')));
   assert.ok(html.includes('id="sharedPassNote"'));
-  assert.ok(html.includes('は選べないので、「1%分下がる」で計算しています'));
+  assert.ok(html.includes('は選べないので、「減税分すべて下がる」で計算しています'));
 });
 
 test('特例の案内先は、公式の https・ホスト名・ポートなしで組み直す（受け取った URL をそのまま返さない）', () => {

@@ -70,7 +70,7 @@
       + (f.notBefore ? '高額特定資産の決まりにより、' + wa(f.notBefore) + 'より前には出せません。' : '')));
     return li;
   }
-  var PASS_TEXT = { 1: '1%分下がる（税抜の仕入れ価格はそのまま）', 0.5: '半分だけ下がる', 0: '下がらない（税込の仕入れ価格据え置き）' };
+  var PASS_TEXT = { 1: '減税分がすべて値下げされる（税抜の仕入れ価格はそのまま）', 0.5: '減税分の半分だけ値下げされる', 0: '下がらない（税込の仕入れ価格据え置き）' };
   function passCond(r) {
     return '食材の仕入れ値の前提：' + (PASS_TEXT[r.foodPass] || PASS_TEXT[1]) + '。申告方式の試算の「食材の仕入れ値が下がらなかったら」で選んだ条件です。1%の月の食材の仕入れを1年あたり税抜'
       + man(r.foodBuyCut) + 'として、本則課税の納税・通算・方式の比べ・おすすめに使っています（簡易課税と免税の納税は、仕入れの値段では変わりません）。';
@@ -207,6 +207,8 @@
     msg('plMsg', '計算しています…');
     post('/api/v1/plan', sample ? { sample: true } : input).then(function (r) {
       if (my !== seq) return; // 後から押した計算や、入力の変更があった時は、古い答えを出さない
+      // 計算中に条件（試算の欄・始めた時期・選択届）を変えた時も、古い条件の答えは出さない
+      if (!sample) { var nowIn = planInput(); if (!nowIn || JSON.stringify(nowIn) !== sig) { shownSig = null; $('plOut').hidden = true; $('plLock').hidden = true; msg('plMsg', nowIn ? '計算の途中で入力が変わりました。「通しの見通しを出す」をもう一度押すと、新しい条件で計算します。' : ''); return; } }
       if (r.status === 200) { msg('plMsg', ''); shownSig = sig; renderPlan(r.data.result, !!r.data.sample); return; }
       if (r.status === 402) {
         var t = r.data.teaser || {};
