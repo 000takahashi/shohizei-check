@@ -302,6 +302,35 @@
     };
   }
 
+  /**
+   * 減税前（食料品8%の1年）と比べた、手元に残るお金の増減を2つの課税期間で並べる。
+   * p は compare と同じ（p.start・p.end は令和9年4月1日を含む課税期間）。
+   * 基準（減税前）は、その1つ前の課税期間を、今の方式・食料品8%で計算した1年（compare の now と同じ）。
+   * 各期間は compare で、その期間の1%の月数・インボイスの割合・高額特定資産の制限・仕入れ値の下がり方をかけて出し、
+   * 基準との差は「その期間の値 − 基準の値」で直接求める（表示用の丸めた前年比を足し合わせない）。
+   * 手元に残る額＝税込の売上 − 税込の仕入れ・経費 − 納める消費税（給与など、この試算に入らない支払いは除く）。
+   * 店内の値段・ほかの経費・売れる量は一定、持ち帰りなどは減税分を全額値下げ（compare と同じ前提）。
+   */
+  function vsBase(p) {
+    const pr = p.start && p.end ? { start: String(p.start), end: String(p.end) } : period(p.who, p.endMonth);
+    const start2 = dayAfter(pr.end);
+    const pr2 = { start: start2, end: dayBefore(shiftYear(start2, 1)) };
+    const c1 = compare(Object.assign({}, p, { start: pr.start, end: pr.end, share: cutMonths(pr.start, pr.end) / 12 }));
+    const c2 = compare(Object.assign({}, p, { start: pr2.start, end: pr2.end, share: cutMonths(pr2.start, pr2.end) / 12 }));
+    const cash = num(p.eatIn) * (1 + RATE.std) + num(p.foodSales) * (1 + RATE.foodNow) + num(p.otherSales) * (1 + RATE.std) + num(p.deliveryFee) * (1 + RATE.std)
+      - num(p.foodBuy) * (1 + RATE.foodNow) - num(p.otherBuy) * (1 + RATE.std) - num(p.appFee) * (1 + RATE.std);
+    const baseTax = c1.nowTax;
+    const base = { start: c1.prevPeriod.start, end: c1.prevPeriod.end, cutMonths: 0, method: c1.nowKey, tax: baseTax, hand: cash - baseTax, vsBase: 0, vsPrev: null };
+    const row = (c, prevRow) => {
+      const d = c.foodSalesCashChange - c.foodCostChange - (c.stayTax - baseTax);
+      return { start: c.period.start, end: c.period.end, cutMonths: Math.round(c.share * 12), method: c.current, tax: c.stayTax,
+        hand: cash - baseTax + d, vsBase: d, vsPrev: d - prevRow.vsBase, compare: c };
+    };
+    const r1 = row(c1, base);
+    const r2 = row(c2, r1);
+    return { foodPass: c1.foodPass, base, rows: [r1, r2] };
+  }
+
   /** 課税期間のうち、1%の期間（令和9年4月〜令和11年3月）に入る月の数。 */
   function cutMonths(start, end) {
     let y = Number(start.slice(0, 4)), m = Number(start.slice(5, 7));
@@ -441,6 +470,9 @@
   function dayBefore(d) {
     return new Date(Date.parse(d + "T00:00:00Z") - 86400000).toISOString().slice(0, 10);
   }
+  function dayAfter(d) {
+    return new Date(Date.parse(d + "T00:00:00Z") + 86400000).toISOString().slice(0, 10);
+  }
   function shiftYear(d, n) {
     return (Number(d.slice(0, 4)) + n) + d.slice(4);
   }
@@ -449,5 +481,5 @@
     return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
   }
 
-  return { NO_INVOICE_STEPS, NO_INVOICE_SOURCE, HIGH_ASSET_SOURCE, noInvoiceRateAt, noInvoiceRateAvg, highAssetLimit, highAssetBound, periodStartOf, RATE, KUBUN, LIMIT, TOKUREI, SIMPLE_AFTER_TOKUREI, simpleDeadlineAfterTokurei, corporateReturnDeadline, PRESETS, CUT_START, CUT_END, PRICE_DISPLAY, NO_INVOICE_RATE, compute, compare, period, steps, cutMonths };
+  return { NO_INVOICE_STEPS, NO_INVOICE_SOURCE, HIGH_ASSET_SOURCE, noInvoiceRateAt, noInvoiceRateAvg, highAssetLimit, highAssetBound, periodStartOf, RATE, KUBUN, LIMIT, TOKUREI, SIMPLE_AFTER_TOKUREI, simpleDeadlineAfterTokurei, corporateReturnDeadline, PRESETS, CUT_START, CUT_END, PRICE_DISPLAY, NO_INVOICE_RATE, compute, compare, vsBase, period, steps, cutMonths };
 });

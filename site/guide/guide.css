@@ -1385,6 +1385,7 @@ footer p { margin: 0 0 6px; max-width: 110ch; }
 .pl-verdict.warn b { color: var(--warn-fg); }
 .pl-verdict span { font-size: .9rem; color: var(--ink-secondary); }
 .pl-warn { margin: 12px 0 0; padding: 10px 14px; border-left: 4px solid var(--bad); background: var(--bad-soft); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; font-size: .9rem; line-height: 1.7; }
+.pl-cond { margin: 12px 0 0; padding: 8px 12px; background: var(--soft); border-radius: var(--radius-sm); font-size: .86rem; line-height: 1.65; }
 .pl-sample { display: inline-block; margin: 0 0 12px; padding: 4px 12px; border-radius: 999px; background: var(--soft); font-size: .84rem; font-weight: 600; color: var(--ink-secondary); }
 .doc .pl-sample { max-width: 100%; overflow-wrap: anywhere; }
 .pl-steps { margin: 0; padding: 0; list-style: none; counter-reset: st; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
@@ -1543,6 +1544,20 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
 .pass-box td.num.minus { color: var(--bad); }
 .pass-box td.num.plus { color: var(--good); }
 .sheet.blank .pass-box { display: none !important; }
+/* 減税前と比べた2年分（2026-12-17） */
+.pass-years { margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line); }
+.pass-years-head { font-weight: 700; font-size: .92rem; margin: 0 0 6px; }
+.pass-years-wrap { overflow-x: auto; }
+.pass-box .pass-years table { font-size: .84rem; }
+.pass-box .pass-years th { font-weight: 600; font-size: .76rem; color: var(--muted); text-align: right; padding: 4px 0 4px 8px; border-bottom: 1px solid var(--line); line-height: 1.35; vertical-align: bottom; }
+.pass-box .pass-years th:first-child { text-align: left; padding-left: 0; }
+.pass-box .pass-years td.yr { line-height: 1.35; }
+.pass-box .pass-years td.yr span { display: block; white-space: nowrap; }
+.pass-box .pass-years td.yr small { display: block; white-space: nowrap; color: var(--muted); font-size: .74rem; }
+.pass-box .pass-years tr.base td { color: var(--muted); }
+.pass-box .pass-years td.num { padding-left: 8px; }
+.pass-box .pass-years td.num.main { font-weight: 700; }
+@media (max-width: 400px) { .pass-box .pass-years table { font-size: .76rem; } .pass-box .pass-years th { font-size: .68rem; padding-left: 4px; } .pass-box .pass-years td.num { padding-left: 4px; } }
 /* ==========================================================================
    消費税1%チェッカー — 業務SaaS風 UIリニューアル (redesign.css)
    v3: グリッド端の完全一致 / ページヘッダー全幅整列 / サイドバー切れ解消 / 空白解消
