@@ -53,7 +53,7 @@ function shell(o) {
   const blocks = [
     { "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: crumbs.map((c, i) => ({ "@type": "ListItem", position: i + 1, name: c.name, item: c.item })) },
   ];
-  if (o.article) blocks.push({ "@context": "https://schema.org", "@type": "Article", headline: o.h1, description: o.desc, inLanguage: "ja", mainEntityOfPage: url, dateModified: CFG.updated, author: { "@type": "Organization", name: CFG.operator }, publisher: { "@type": "Organization", name: CFG.operator } });
+  if (o.article) blocks.push({ "@context": "https://schema.org", "@type": "Article", headline: o.h1, description: o.desc, inLanguage: "ja", mainEntityOfPage: url, dateModified: o.updated || CFG.updated, author: { "@type": "Organization", name: CFG.operator }, publisher: { "@type": "Organization", name: CFG.operator } });
   if (o.faq) blocks.push(o.faq);
   return `<!doctype html>
 <html lang="ja">
@@ -176,7 +176,7 @@ function build() {
     const lead = p.body ? p.lead : (raw.match(/<p class="lead">([\s\S]*?)<\/p>/) || [, ""])[1];
     const body = p.body ? p.body(require("../site/calc.js")).trim() : clean(raw);
     files["guide/" + p.slug + "/index.html"] = shell({
-      path: "/guide/" + p.slug + "/", title: p.title, h1: p.h1, desc: p.desc, kicker: "解説", lead: lead || esc(p.desc), body, article: true,
+      path: "/guide/" + p.slug + "/", title: p.title, h1: p.h1, desc: p.desc, kicker: "解説", lead: lead || esc(p.desc), body, article: true, updated: p.updated,
       faq: p.faq ? faqLd(body) : null,
       more: `<section class="doc-card"><h2>ほかの解説</h2>${list(p.slug)}</section>`,
     });
@@ -193,7 +193,8 @@ function build() {
   // サイトマップ：解説ページと /about/ の行だけを入れ替える（ほかの行はそのまま）
   const sm = fs.readFileSync(path.join(SITE_DIR, "sitemap.xml"), "utf8");
   const kept = sm.split("\n").filter((l) => !l.includes(CFG.site + "/guide/") && !l.includes(CFG.site + "/about/"));
-  const rows = ["/about/", "/guide/"].concat(CFG.pages.map((p) => "/guide/" + p.slug + "/")).map((u) => `  <url><loc>${CFG.site}${u}</loc><lastmod>${CFG.updated}</lastmod></url>`);
+  // ページごとの更新日（updated）があればそれを、無ければサイト全体の更新日を使う
+  const rows = [["/about/"], ["/guide/"]].concat(CFG.pages.map((p) => ["/guide/" + p.slug + "/", p.updated])).map(([u, d]) => `  <url><loc>${CFG.site}${u}</loc><lastmod>${d || CFG.updated}</lastmod></url>`);
   const at = kept.findIndex((l) => l.includes("</urlset>"));
   files["sitemap.xml"] = kept.slice(0, at).concat(rows, kept.slice(at)).join("\n");
   return files;

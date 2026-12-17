@@ -89,6 +89,18 @@ test('帳簿のCSV：画面の読み方と同じ合計で比べ、リンクで�
   assert.equal(TOOL.summarize_ledger_csv.run({ csv: 'a,b\n1,2' }).code, 'no_rows');
 });
 
+test('帳簿のCSV：日付の読めない行があれば1年分に直さず、annualScale も 1 にする（弥生の形式）', () => {
+  const csv = '2110,,,2026/04/03,現金,,,対象外,11000,1000,売上高,,,課税売上込10%,11000,1000,,,,0,,,0,0,no\r\n'
+    + '2101,,,,現金,,,対象外,22000,2000,売上高,,,課税売上込10%,22000,2000,,,,0,,,0,0,no\r\n'
+    + '2000,,,,現金,,,対象外,5500,500,売上高,,,課税売上込10%,5500,500,,,,0,,,0,0,no\r\n';
+  const c = TOOL.summarize_ledger_csv.run({ csv, preset: 'restaurant' });
+  assert.equal(c.read.yayoiFormat, true);
+  assert.equal(c.annualScale, 1);
+  assert.equal(c.read.undatedRows, 1);
+  assert.equal(c.annualAmounts.eatIn, 35000);
+  assert.deepEqual(c.read.heldLines, []);
+});
+
 test('自動で見つける案内：/.well-known/mcp.json に窓口と道具と姉妹サイト', async () => {
   const res = await onCard({ request: new Request('https://shohizei-check.com/.well-known/mcp.json') });
   const card = await res.json();

@@ -417,7 +417,7 @@ TOOLS.push({
   description:
     'Read transactions or journal entries exported from accounting software (freee, Money Forward, Yayoi, etc.) as CSV text, total sales and purchases by tax rate ' +
     '(the same reader as the site\'s 「帳簿のCSVから入れる」), scale them to one year, and run compare_tax_methods on the totals. ' +
-    'Columns are found from their headers (date, tax category, amount, income/expense, account; or debit/credit columns for journals). Yayoi\'s import format (25 columns with no header row, first column 2000/2110/2100/2101; also freee\'s "弥生会計" journal export) is recognized without headers. Rows without tax (salaries, taxes, non-taxable) are skipped and counted by reason. ' +
+    'Columns are found from their headers (date, tax category, amount, income/expense, account; or debit/credit columns for journals). Yayoi\'s import format (25 columns with no header row, first column 2000/2110/2100/2101; also freee\'s "弥生会計" journal export) is recognized without headers. Rows without tax (salaries, taxes, non-taxable) are skipped and counted by reason. In Yayoi\'s format amounts are tax-included and the tax columns are subtracted; rows whose columns do not line up are held and listed in read.heldLines (1-based). If any row has no readable date, the totals are not scaled to one year. ' +
     'Returns the totals, what was skipped, the comparison, and openInBrowser to check the totals on the site. Do not include names or account numbers in the CSV. ' + DISCLAIMER,
   inputSchema: {
     type: 'object',
@@ -443,7 +443,8 @@ TOOLS.push({
         skipped: res.skipped, rows: res.rows,
       };
     }
-    const scale = a.annualize !== false && res.months > 0 && res.months < 12 ? 12 / res.months : 1;
+    // Rows without a readable date make the period unknown, so the totals are not scaled (same rule as the site).
+    const scale = a.annualize !== false && B.canScale(res) ? 12 / res.months : 1;
     const form = B.toForm(res, a.tenPercentSalesAre, scale);
     const { csv, amountsIncludeTax, tenPercentSalesAre, annualize, ...rest } = a;
     const compare = TOOL.compare_tax_methods.run({ ...rest, ...form }, ctx);
@@ -452,6 +453,8 @@ TOOLS.push({
         rows: res.rows, used: res.used, skipped: res.skipped, truncated: !!res.truncated,
         journal: res.journal, amountsIncludedTax: res.included,
         from: res.from || null, to: res.to || null, months: res.months,
+        undatedRows: res.undated || 0,
+        ...(res.read && res.read.yayoi ? { yayoiFormat: true, heldLines: res.read.yayoiHeld || [] } : {}),
         columnsFound: Object.fromEntries(Object.entries(res.map).map(([k, i]) => [k, res.headers[i]])),
       },
       totalsExcludingTax: { sales8: res.totals.saleR, sales10: res.totals.saleS, purchases8: res.totals.buyR, purchases10: res.totals.buyS },
