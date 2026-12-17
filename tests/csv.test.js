@@ -460,6 +460,43 @@ test("弥生の形式: 囲まれていない 110,000 で列がずれた行は読
   assert.deepEqual(r.read.yayoiHeld, [1]);
 });
 
+test("弥生の形式: 調整の欄は弥生が認める値（true・on・1・-1・0・false）をどれも読む", () => {
+  const row = (adj) => '2000,,,2026/04/01,仕入高,,,課対仕入込10%,110000,10000,現金,,,対象外,110000,0,,,,0,,,0,0,' + adj;
+  const vals = ['yes', 'no', 'true', 'on', '1', '-1', '0', 'false', 'TRUE', ''];
+  const r = B.run(vals.map(row).join('\r\n') + '\r\n', {});
+  assert.equal(r.read.yayoi, true);
+  assert.equal(r.used, vals.length);
+  assert.equal(r.totals.buyS, 100000 * vals.length);
+  assert.deepEqual(r.read.yayoiHeld, []);
+  // 認めていない値は確認待ち
+  const bad = B.run(row('no') + '\r\n' + row('maybe') + '\r\n', {});
+  assert.deepEqual(bad.read.yayoiHeld, [2]);
+});
+
+test("弥生の形式: 複数行の伝票は2行目に別の日付があっても1行目の日付で数え、知らせる", () => {
+  const t = '2110,,,2026/04/01,仕入高,,,課対仕入込10%,110000,10000,買掛金,,,対象外,110000,0,,,,0,,,0,0,no\r\n'
+    + '2101,,,2026/05/01,仕入高,,,課対仕入込10%,110000,10000,買掛金,,,対象外,110000,0,,,,0,,,0,0,no\r\n';
+  const r = B.run(t, {});
+  assert.equal(r.totals.buyS, 200000);
+  assert.equal(r.months, 1);
+  assert.equal(r.from, "2026-04-01");
+  assert.equal(r.to, "2026-04-01");
+  assert.deepEqual(r.read.yayoiDateMoved, [2]);
+  assert.equal(B.toForm(r, 'otherSales', 12).otherBuy, 2400000);
+});
+
+test("弥生の形式: 消費税額が金額より大きい行は確認待ちにし、ほかの行の合計は変えない", () => {
+  const t = '2000,,,2026/04/01,仕入高,,,課対仕入込10%,110000,10000,現金,,,対象外,110000,0,,,,0,,,0,0,no\r\n'
+    + '2000,,,2026/04/02,仕入高,,,課対仕入込10%,110000,1000000,現金,,,対象外,110000,0,,,,0,,,0,0,no\r\n'
+    // 返品（マイナス）の行はふつうに読む
+    + '2000,,,2026/04/03,仕入高,,,課対仕入込10%,-11000,-1000,現金,,,対象外,-11000,0,,,,0,,,0,0,no\r\n';
+  const r = B.run(t, {});
+  assert.equal(r.used, 2);
+  assert.equal(r.totals.buyS, 90000);
+  assert.deepEqual(r.read.yayoiHeld, [2]);
+  assert.equal(r.skipped['確認待ち（消費税額が金額より大きい）'], 1);
+});
+
 test("1列目が2000の15列の家計簿は、弥生の形式とみなさない", () => {
   const t = '2000,4,2026/04/01,食費,スーパー,,,,,,,,,,3000\r\n2000,4,2026/04/02,交通,電車,,,,,,,,,,500\r\n';
   const r = B.run(t, {});

@@ -101,6 +101,17 @@ test('帳簿のCSV：日付の読めない行があれば1年分に直さず、a
   assert.deepEqual(c.read.heldLines, []);
 });
 
+test('帳簿のCSV：弥生の伝票の2行目の別の日付は1行目に合わせ、倍率も1か月分で出す', () => {
+  const csv = '2110,,,2026/04/01,仕入高,,,課対仕入込10%,110000,10000,買掛金,,,対象外,110000,0,,,,0,,,0,0,no\r\n'
+    + '2101,,,2026/05/01,仕入高,,,課対仕入込10%,110000,10000,買掛金,,,対象外,110000,0,,,,0,,,0,0,true\r\n'
+    + '2000,,,2026/04/02,仕入高,,,課対仕入込10%,110000,1000000,現金,,,対象外,110000,0,,,,0,,,0,0,no\r\n';
+  const c = TOOL.summarize_ledger_csv.run({ csv, preset: 'restaurant' });
+  assert.equal(c.annualScale, 12);
+  assert.equal(c.annualAmounts.otherBuy, 2400000);
+  assert.deepEqual(c.read.dateMovedLines, [2]);
+  assert.deepEqual(c.read.heldLines, [3]);
+});
+
 test('自動で見つける案内：/.well-known/mcp.json に窓口と道具と姉妹サイト', async () => {
   const res = await onCard({ request: new Request('https://shohizei-check.com/.well-known/mcp.json') });
   const card = await res.json();

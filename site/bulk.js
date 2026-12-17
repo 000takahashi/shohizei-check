@@ -76,6 +76,8 @@
   var YAYOI_FLAG = /^2(000|1[01][01])$/;
   function blank(r) { return !r.some(function (v) { return String(v || '').trim(); }); }
   function cell(r, i) { return String(r[i] === undefined ? '' : r[i]).trim(); }
+  // 調整の欄（Y列）に弥生が認める値。yes・true・on・1・-1＝あり、no・false・0・空＝なし
+  var YAYOI_ADJ = /^(yes|no|true|false|on|1|-1|0|)$/i;
   function numOrEmpty(v) { return v === '' || isFinite(K.num(v)); }
   // ファイルの頭が識別フラグで始まる時だけ、弥生の形式かを細かく調べる（ふつうの表を二度読まない）
   function looksYayoi(text) { return /^\uFEFF?\s*"?2(000|1[01][01])"?\s*[,\t]/.test(String(text || '')); }
@@ -89,20 +91,27 @@
     if (!t.read.noHeader) return null;
     var rows = t.rows.filter(function (r) { return !blank(r); });
     if (!rows.length || !rows.every(function (r) { return YAYOI_FLAG.test(cell(r, 0)); })) return null;
-    var ok = 0, held = [], start = '';
+    var ok = 0, held = [], moved = [], start = '', inSlip = false;
+    // 金額の欄と消費税額の欄の組（借方・貸方）。消費税額が金額を超える行は、入力の誤りとして確認待ちにする
+    function taxOk(a, x) { return a === '' || x === '' || Math.abs(K.num(x)) <= Math.abs(K.num(a)); }
     var out = rows.map(function (r) {
       var flag = cell(r, 0), row = r.slice();
       row.line = r.line;
       var shape = r.length >= 25 && r.slice(25).every(function (v) { return !String(v || '').trim(); }) &&
         numOrEmpty(cell(r, 8)) && numOrEmpty(cell(r, 9)) && numOrEmpty(cell(r, 14)) && numOrEmpty(cell(r, 15)) &&
-        (cell(r, 8) !== '' || cell(r, 14) !== '') && /^(no|yes|)$/i.test(cell(r, 24));
+        (cell(r, 8) !== '' || cell(r, 14) !== '') && YAYOI_ADJ.test(cell(r, 24));
+      var taxBad = shape && !(taxOk(cell(r, 8), cell(r, 9)) && taxOk(cell(r, 14), cell(r, 15)));
       var d = cell(r, 3);
-      if (flag === '2000' || flag === '2111' || flag === '2110') start = d;
-      else if (!d) d = start; // 2100・2101＝同じ伝票の2行目から
+      if (flag === '2110') { start = d; inSlip = true; }
+      else if ((flag === '2100' || flag === '2101') && inSlip) {
+        // 弥生の決まり：複数行の伝票の2行目からは、1行目の日付が使われる。違う日付が書かれていたら知らせる
+        if (d && d !== start) moved.push(r.line);
+        d = start;
+      }
       row[3] = d;
-      if (flag === '2000' || flag === '2111' || flag === '2101') start = '';
-      // 並びが合わない行は読まずに確認待ち。日付だけが無い・読めない行は、ほかの表と同じく「日付の読めない行」として数える
-      if (!shape) { row.yheld = true; held.push(r.line); }
+      if (flag === '2000' || flag === '2111' || flag === '2101') { start = ''; inSlip = false; }
+      // 並びが合わない行と、消費税額が金額を超える行は読まずに確認待ち。日付だけが無い・読めない行は、ほかの表と同じく「日付の読めない行」として数える
+      if (!shape || taxBad) { row.yheld = true; held.push(r.line); if (taxBad) row.ytax = true; }
       else if (d && K.date(d)) ok++;
       return row;
     });
@@ -111,7 +120,7 @@
     for (var c = 0; c < width; c++) headers.push(YAYOI_HEADERS[c] || (c + 1) + '列目');
     var map = {};
     Object.keys(YAYOI_MAP).forEach(function (k) { map[k] = YAYOI_MAP[k]; });
-    var read = Object.assign({}, t.read, { noHeader: false, yayoi: true, yayoiHeld: held });
+    var read = Object.assign({}, t.read, { noHeader: false, yayoi: true, yayoiHeld: held, yayoiDateMoved: moved });
     return { headers: headers, map: map, rows: out, headerRow: -1, truncated: t.truncated, read: read };
   }
 
@@ -164,7 +173,7 @@
     t.rows.forEach(function (raw, i) {
       // 列の数が見出しと合わず、どの数字がどの列か決まらない行（確認待ち）は集めない
       if (raw.held) { skip('確認待ち（列の数が見出しと合わない）'); return; }
-      if (raw.yheld) { skip('確認待ち（弥生の形式の並びと合わない）'); return; }
+      if (raw.yheld) { skip(raw.ytax ? '確認待ち（消費税額が金額より大きい）' : '確認待ち（弥生の形式の並びと合わない）'); return; }
       var ok = false;
       var d0 = K.date(get(raw, map, 'date'));
       rowYm = d0 ? d0.slice(0, 7) : '';
