@@ -70,6 +70,11 @@
       + (f.notBefore ? '高額特定資産の決まりにより、' + wa(f.notBefore) + 'より前には出せません。' : '')));
     return li;
   }
+  var PASS_TEXT = { 1: '減税分がすべて値下げされる（税抜の仕入れ価格はそのまま）', 0.5: '減税分の半分だけ値下げされる', 0: '下がらない（税込の仕入れ価格据え置き）' };
+  function passCond(r) {
+    return '食材の仕入れ値の前提：' + (PASS_TEXT[r.foodPass] || PASS_TEXT[1]) + '。申告方式の試算の「食材の仕入れ値が下がらなかったら」で選んだ条件です。1%の月の食材の仕入れを1年あたり税抜'
+      + man(r.foodBuyCut) + 'として、本則課税の納税・通算・方式の比べ・おすすめに使っています（簡易課税と免税の納税は、仕入れの値段では変わりません）。';
+  }
   function pathText(path) { return path.map(function (m) { return LABEL[m]; }).join(' → '); }
   function calEvents(r, filings, suffix) {
     return filings.filter(function (f) { return !f.info; }).map(function (f) {
@@ -93,6 +98,8 @@
       v.appendChild(el('span', '合計 ' + taxText(r.best.total) + ' です（' + perText({ start: first.start, end: last.end }) + '）。' + (r.best.filings.length ? '下の届出が必要です。' : '届出は不要です。')));
     }
     box.appendChild(v);
+    // この見通しで使った食材の仕入れ値の前提（申告方式の試算の「食材の仕入れ値が下がらなかったら」と同じ選択）
+    if (r.foodBuy > 0) box.appendChild(el('p', passCond(r), 'pl-cond'));
 
     if (r.firstYear && r.firstYear.differs && r.firstYear.loss >= 1) {
       box.appendChild(el('p', '1年目だけで選ぶと' + LABEL[r.firstYear.method] + 'が最も少なく見えますが、通算では約' + man(r.firstYear.loss) + '多くなります。申告方式を変更すると、2年間は継続する決まりがあるためです。', 'pl-warn'));
@@ -143,7 +150,7 @@
       return { cells: [perText(p), p.cutMonths + 'か月', LABEL[r.best.path[i]], taxText(r.best.taxes[i]), taxText(r.stay.taxes[i]), r.best.monthly[i] > 0 ? yen(r.best.monthly[i]) : '—'] };
     });
     rows.push({ cls: 'pl-total', cells: ['合計', '', '', taxText(r.best.total), taxText(r.stay.total), ''] });
-    box.appendChild(table(['課税期間', '1%の月', '方式', '納税', '今のまま', '毎月の取り置き'], rows));
+    box.appendChild(table(['課税期間', '1%の月', '方式', '納税', '今のまま（' + LABEL[r.current] + '）', '毎月の取り置き'], rows));
     box.appendChild(el('p', '毎月の取り置きは、その年の納税額を12で割り、100円単位に切り上げた金額です。申告の際に慌てずに済むよう、目安としてお役立てください。', 'bk-hint'));
 
     // 方式を変えない場合の比べ
@@ -173,13 +180,36 @@
     box.appendChild(act);
   }
 
+  // 今の入力（試算の欄＋始めた時期・選択届）。結果を出した時の入力と違えば、古い結果を消す
+  function planInput() {
+    var input = window.ShohizeiInput ? window.ShohizeiInput() : null;
+    if (!input) return null;
+    input = Object.assign({}, input); input.since = $('plSince') ? $('plSince').value : 'old'; input.elected = $('plElected') ? $('plElected').value : 'unknown';
+    return input;
+  }
+  var shownSig = null, seq = 0; // 表示中の結果の入力（見本は 'sample'）と、最後に出した計算の番号
+  function staleCheck() {
+    if (shownSig === null || shownSig === 'sample') return;
+    var now = planInput();
+    if (now && JSON.stringify(now) === shownSig) return;
+    shownSig = null; seq++;
+    $('plOut').hidden = true; $('plOut').textContent = ''; $('plLock').hidden = true;
+    msg('plMsg', now ? '入力が変わりました。「通しの見通しを出す」をもう一度押すと、新しい条件で計算します。' : '');
+  }
+  document.addEventListener('shohizei:calc', staleCheck);
+  window.addEventListener('hashchange', staleCheck);
+  ['plSince', 'plElected'].forEach(function (id) { if ($(id)) $(id).addEventListener('change', staleCheck); });
+
   function runPlan(sample) {
-    var input = sample ? null : (window.ShohizeiInput ? window.ShohizeiInput() : null);
-    if (!sample && !input) { msg('plMsg', 'お手数ですが、先に「申告方式の試算」で売上と仕入れをご入力ください。', true); $('plOut').hidden = true; $('plLock').hidden = true; return; }
-    if (input) { input = Object.assign({}, input); input.since = $('plSince') ? $('plSince').value : 'old'; input.elected = $('plElected') ? $('plElected').value : 'unknown'; }
+    var input = sample ? null : planInput();
+    if (!sample && !input) { msg('plMsg', 'お手数ですが、先に「申告方式の試算」で売上と仕入れをご入力ください。', true); $('plOut').hidden = true; $('plLock').hidden = true; shownSig = null; return; }
+    var my = ++seq, sig = sample ? 'sample' : JSON.stringify(input);
     msg('plMsg', '計算しています…');
     post('/api/v1/plan', sample ? { sample: true } : input).then(function (r) {
-      if (r.status === 200) { msg('plMsg', ''); renderPlan(r.data.result, !!r.data.sample); return; }
+      if (my !== seq) return; // 後から押した計算や、入力の変更があった時は、古い答えを出さない
+      // 計算中に条件（試算の欄・始めた時期・選択届）を変えた時も、古い条件の答えは出さない
+      if (!sample) { var nowIn = planInput(); if (!nowIn || JSON.stringify(nowIn) !== sig) { shownSig = null; $('plOut').hidden = true; $('plLock').hidden = true; msg('plMsg', nowIn ? '計算の途中で入力が変わりました。「通しの見通しを出す」をもう一度押すと、新しい条件で計算します。' : ''); return; } }
+      if (r.status === 200) { msg('plMsg', ''); shownSig = sig; renderPlan(r.data.result, !!r.data.sample); return; }
       if (r.status === 402) {
         var t = r.data.teaser || {};
         msg('plMsg', ''); $('plOut').hidden = true;
@@ -191,7 +221,7 @@
         return;
       }
       msg('plMsg', r.data && r.data.error === 'empty' ? 'お手数ですが、先に「申告方式の試算」で売上と仕入れをご入力ください。' : '計算できませんでした。恐れ入りますが、しばらくしてからもう一度お試しください。', true);
-    }).catch(function () { msg('plMsg', '通信できませんでした。恐れ入りますが、電波の良い場所でもう一度お試しください。', true); });
+    }).catch(function () { if (my !== seq) return; msg('plMsg', '通信できませんでした。恐れ入りますが、電波の良い場所でもう一度お試しください。', true); });
   }
   $('plGo').addEventListener('click', function () { runPlan(false); });
   $('plSample').addEventListener('click', function () { runPlan(true); });

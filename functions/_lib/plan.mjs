@@ -44,6 +44,14 @@ export function periods(who, endMonth) {
   return out;
 }
 
+/** 食材の仕入れ値の下がり方（1・0.5・0）。それ以外・未指定は 1（税抜の値段そのまま）。 */
+export function foodPassOf(v) { const x = String(v); return x === '0' || x === '0.5' ? Number(x) : 1; }
+/**
+ * 1%の月の食材の仕入れ（税抜・1年分）。8%の月は今のまま。
+ * 1 ＝ 税抜はそのまま／0 ＝ 税込を据え置く（税抜は ×1.08÷1.01）。calc.js の compare と同じ式（二重にかけないよう、元の額にだけかける）
+ */
+export function foodBuyAtCut(foodBuy, pass) { return foodBuy * (1 + S.RATE.foodNow - (S.RATE.foodNow - S.RATE.foodCut) * pass) / (1 + S.RATE.foodCut); }
+
 function num(v) { const n = Number(v); return Number.isFinite(n) && n > 0 ? Math.min(n, PLAN_LIMIT.amount) : 0; }
 
 /** 入力を数字にそろえる。おかしな形は { error }。 */
@@ -83,6 +91,8 @@ export function cleanPlan(b) {
     since: SINCE.includes(b.since) ? b.since : 'old',
     // 課税事業者選択届出書を出しているか。'yes' 出している / 'no' 出していない / 'unknown' わからない（両方の道を見せる）
     elected: ELECTED.includes(b.elected) ? b.elected : 'unknown',
+    // 1%になった時、仕入れ先が食材の値段をどれだけ下げるか（単年の試算の「食材の仕入れ値が下がらなかったら」と同じ。1・0.5・0、ほかは 1）
+    foodPass: foodPassOf(b.foodPass),
   };
   if (!(input.eatIn + input.foodSales + input.otherSales + input.foodBuy + input.otherBuy + input.appFee + input.deliveryFee > 0)) return { error: 'empty' };
   return { input };
@@ -155,11 +165,14 @@ function planOne(input, today) {
   // 決まりは本則課税の期間に買った時だけなので、その期間を本則課税にした道だけ、後の期間に制限をかける（check の中）
   const acqDay = input.highAsset && input.highAssetDate ? input.highAssetDate + '-01' : null;
   const acqIdx = acqDay ? pers.findIndex((p) => p.start <= acqDay && acqDay <= p.end) : -1;
+  // 1%の月の食材の仕入れ（税抜）。8%の月の計算（now）は元の額のまま
+  const foodPass = foodPassOf(input.foodPass);
+  const cutFoodBuy = foodBuyAtCut(input.foodBuy, foodPass);
   const table = pers.map((p, i) => {
     const bound = S.highAssetBound(input, p.start, p.end) && i !== acqIdx;
     const calc = (b) => {
       const now = S.compute({ ...input, foodRate: S.RATE.foodNow, highAsset: b, noInvoiceRate: rateOr(S.noInvoiceRateAvg(p.start, p.end, 'now')) });
-      const cut = S.compute({ ...input, foodRate: S.RATE.foodCut, highAsset: b, noInvoiceRate: rateOr(S.noInvoiceRateAvg(p.start, p.end, 'cut')) });
+      const cut = S.compute({ ...input, foodBuy: cutFoodBuy, foodRate: S.RATE.foodCut, highAsset: b, noInvoiceRate: rateOr(S.noInvoiceRateAvg(p.start, p.end, 'cut')) });
       return { now, cut };
     };
     const { now, cut } = calc(bound);
@@ -332,6 +345,8 @@ function planOne(input, today) {
 
   return {
     today, current, currentInput: input.current, sellsFood,
+    // この見通しで使った食材の仕入れ値の前提（1%の月の食材の仕入れ・税抜・1年あたり）
+    foodPass, foodBuy: input.foodBuy, foodBuyCut: cutFoodBuy,
     periods: table.map((t, i) => ({ start: t.start, end: t.end, cutMonths: t.cutMonths, tax: t.tax, allowed: best.bound[i] ? t.ok : t.okFree, highAssetBound: best.bound[i] })),
     allowed,
     stay: { method: current, taxes: stay.taxes, total: stay.total },

@@ -1415,6 +1415,7 @@ footer p { margin: 0 0 6px; max-width: 110ch; }
 .pl-verdict.warn b { color: var(--warn-fg); }
 .pl-verdict span { font-size: .9rem; color: var(--ink-secondary); }
 .pl-warn { margin: 12px 0 0; padding: 10px 14px; border-left: 4px solid var(--bad); background: var(--bad-soft); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; font-size: .9rem; line-height: 1.7; }
+.pl-cond { margin: 12px 0 0; padding: 8px 12px; background: var(--soft); border-radius: var(--radius-sm); font-size: .86rem; line-height: 1.65; }
 .pl-sample { display: inline-block; margin: 0 0 12px; padding: 4px 12px; border-radius: 999px; background: var(--soft); font-size: .84rem; font-weight: 600; color: var(--ink-secondary); }
 .doc .pl-sample { max-width: 100%; overflow-wrap: anywhere; }
 .pl-steps { margin: 0; padding: 0; list-style: none; counter-reset: st; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
@@ -1573,6 +1574,28 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
 .pass-box td.num.minus { color: var(--bad); }
 .pass-box td.num.plus { color: var(--good); }
 .sheet.blank .pass-box { display: none !important; }
+/* 減税前と比べた2年分（2026-12-17） */
+.pass-years { margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line); }
+.pass-years-head { font-weight: 700; font-size: .92rem; margin: 0 0 6px; }
+.pass-years-wrap { overflow-x: auto; }
+.pass-box .pass-years table { font-size: .84rem; }
+.pass-box .pass-years th { font-weight: 600; font-size: .76rem; color: var(--muted); text-align: right; padding: 4px 0 4px 8px; border-bottom: 1px solid var(--line); line-height: 1.35; vertical-align: bottom; }
+.pass-box .pass-years th:first-child { text-align: left; padding-left: 0; }
+.pass-box .pass-years td.yr { line-height: 1.35; }
+.pass-box .pass-years td.yr span { display: block; white-space: nowrap; }
+.pass-box .pass-years td.yr small { display: block; white-space: nowrap; color: var(--muted); font-size: .74rem; }
+.pass-box .pass-years tr.base td { color: var(--muted); }
+.pass-box .pass-years td.num { padding-left: 8px; }
+.pass-box .pass-years td.num.main { font-weight: 700; }
+.pass-box .pass-years th .sh { display: none; }
+@media (max-width: 400px) {
+  .pass-box .pass-years table { font-size: .74rem; }
+  .pass-box .pass-years th { font-size: .7rem; padding-left: 3px; }
+  .pass-box .pass-years th .lg.hasSh { display: none; }
+  .pass-box .pass-years th .sh { display: inline; }
+  .pass-box .pass-years td.num { padding-left: 3px; }
+  .pass-box .pass-years td.yr small { font-size: .68rem; }
+}
 </style>
 <link rel="stylesheet" href="csvkit.css">
 <link rel="stylesheet" href="yoy.css">
@@ -1960,13 +1983,19 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
       <div class="cost-bar-wrap pass-box" id="passBox" hidden>
         <div class="cost-bar-head"><span>食材の仕入れ値が下がらなかったら</span></div>
         <div class="seg-switch" role="group" aria-label="1%になった時の食材の仕入れ値">
-          <button type="button" class="seg-btn" data-pass="1">1%分下がる</button>
+          <button type="button" class="seg-btn" data-pass="1">減税分すべて下がる</button>
           <button type="button" class="seg-btn" data-pass="0.5">半分だけ</button>
           <button type="button" class="seg-btn" data-pass="0">下がらない</button>
         </div>
         <p class="opt-note pass-pre">初めは、税率が下がった分がすべて食材の仕入れ値に反映された場合の試算です。税率が下がった分の半分だけが反映される場合や、据え置かれる場合も比べられます。持ち帰りなどの売値は、どの場合も税率が下がった分だけ下げる前提です。</p>
         <table id="passLines"></table>
         <p class="opt-note" id="passNote"></p>
+        <div class="pass-years" id="passYears">
+          <div class="pass-years-head">減税前（食料品8%の1年）と比べた、手元に残るお金</div>
+          <p class="opt-note" id="passYearsCond"></p>
+          <div class="pass-years-wrap"><table id="passYearsTable"></table></div>
+          <p class="opt-note" id="passYearsNote"></p>
+        </div>
       </div>
 
       <div class="todo" id="todo"></div>
@@ -2906,7 +2935,8 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
     line('手元に残るお金', c.handIfStay, 'total', true);
     var worst = c.foodPass === 0 ? c : S.compare(Object.assign({}, cargs, { foodPass: 0 }));
     var lost = -worst.handIfStay;
-    var head = 'この期間を今の1年と比べた増減です。店内の値段・ほかの経費・売れる量は今と同じとしています。';
+    var yv = S.vsBase(cargs);
+    var head = '上の内訳は、' + yearName(yv.rows[0]) + '（1%の月は' + yv.rows[0].cutMonths + 'か月）を、減税前の' + yearName(yv.base) + '（食料品8%の1年）と比べた増減です。店内の値段・ほかの経費・売れる量は今と同じとしています。';
     var up = c.changeIfStay > 0;
     var tail = lost > 0 ? '値下げされなければ、手元に残るお金はこの期間に約' + man(lost) + '減ります。' : '';
     var body = c.foodPass === 1
@@ -2917,6 +2947,52 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
     var simpleNote = c.current === 'simple' ? '簡易課税は、仕入れの額で納税が変わりません。' : '';
     var gen = c.current === 'general' ? '本則課税は、売上の消費税から食材などの消費税を差し引いて納めます。1%になると、持ち帰りなどの売上の税も、差し引ける食材の税も減ります。どちらが多く減るかで、納税は増えも減りもします。' + (c.changeIfStay >= 1 ? 'このお店は、差し引ける食材の税の方が多く減るので、納税が増えます。' : c.changeIfStay <= -1 ? 'このお店は、持ち帰りなどの売上の税の方が多く減るので、納税が減ります。' : '') : '';
     $('passNote').textContent = head + body + simpleNote + gen;
+    renderYears(yv, c);
+  }
+  // 課税期間の呼び名。個人は「2027年分」、法人は実際の期間（決算月で変わる）
+  function yearName(r) {
+    if (state.who !== 'corporate') return r.start.slice(0, 4) + '年分';
+    var f = function (d) { return Number(d.slice(0, 4)) + '年' + Number(d.slice(5, 7)) + '月'; };
+    return f(r.start) + '〜' + f(r.end);
+  }
+  // 減税前（食料品8%の1年）と比べた、手元に残るお金を2つの課税期間で並べる（S.vsBase。丸めは表示の時だけ）
+  function renderYears(yv, c) {
+    var passText = { 1: '減税分がすべて値下げされる（税抜の仕入れ価格据え置き）', 0.5: '減税分の半分だけ値下げされる', 0: '下がらない（税込の仕入れ価格据え置き）' }[yv.foodPass];
+    var mname = function (k) { return LABEL[k] || k; };
+    // 年ごとの方式。高額特定資産の決まりなどで、期間によって本則課税になる時は、行ごとに方式を書く
+    var methods = [yv.base].concat(yv.rows).map(function (r) { return r.method; });
+    var mixed = methods.some(function (m) { return m !== methods[0]; });
+    var who = mixed ? '方式は年ごとに表のとおり' : (c.current === 'tokurei' ? '2割・3割特例' : mname(methods[0])) + 'のまま';
+    $('passYearsCond').textContent = '条件：食材の仕入れ値は「' + passText + '」、' + who + '。持ち帰りなどは減税分を全額値下げ、店内の値段・ほかの経費・売れる量は一定。金額の単位は万円です。';
+    var t = $('passYearsTable'); t.textContent = '';
+    var thead = document.createElement('thead'), hr = document.createElement('tr');
+    // 見出しは、広い画面では長い名前、狭い画面（400px以下）では短い名前（CSS で切り替え）
+    [[state.who === 'corporate' ? '課税期間' : '年分', ''], ['手元に残る額', '残る額'], ['減税前との差', '減税前比'], ['前年との差', '前年比']].forEach(function (h) { var th = document.createElement('th'); var a = document.createElement('span'); a.className = 'lg'; a.textContent = h[0]; th.appendChild(a); if (h[1]) { var b = document.createElement('span'); b.className = 'sh'; b.textContent = h[1]; th.appendChild(b); a.className = 'lg hasSh'; } th.scope = 'col'; hr.appendChild(th); });
+    thead.appendChild(hr); t.appendChild(thead);
+    var tb = document.createElement('tbody');
+    function cell(tr, text, cls) { var td = document.createElement('td'); td.textContent = text; if (cls) td.className = cls; tr.appendChild(td); return td; }
+    // 表の中は万円の数字だけ（小数1けた）。スマホの幅でも4列が切れずに読めるように
+    function m1(n) { var x = Math.round(n / 1000) / 10; return (x < 0 ? '−' : '') + Math.abs(x).toLocaleString('ja-JP', { minimumFractionDigits: 1, maximumFractionDigits: 1 }); }
+    function sm1(n) { var x = Math.round(n / 1000) / 10; return x === 0 ? '0.0' : (x > 0 ? '+' : '') + m1(n); }
+    function signCls(n) { return Math.round(n) === 0 ? '' : n > 0 ? ' plus' : ' minus'; }
+    [yv.base].concat(yv.rows).forEach(function (r, i) {
+      var tr = document.createElement('tr'); if (i === 0) tr.className = 'base';
+      var y = cell(tr, '', 'yr');
+      (state.who === 'corporate' ? yearName(r).replace('〜', '〜\n') : yearName(r)).split('\n').forEach(function (t) { var sp = document.createElement('span'); sp.textContent = t; y.appendChild(sp); });
+      var sm = document.createElement('small'); sm.textContent = i === 0 ? '基準・1%なし' : '1%は' + r.cutMonths + 'か月'; y.appendChild(sm);
+      if (mixed) { var sm2 = document.createElement('small'); sm2.textContent = mname(r.method); y.appendChild(sm2); }
+      cell(tr, m1(r.hand), 'num');
+      cell(tr, i === 0 ? '基準' : sm1(r.vsBase), 'num main' + (i === 0 ? '' : signCls(r.vsBase)));
+      cell(tr, i === 0 ? '―' : sm1(r.vsPrev), 'num' + (i === 0 ? '' : signCls(r.vsPrev)));
+      tb.appendChild(tr);
+    });
+    t.appendChild(tb);
+    var r1 = yv.rows[0], r2 = yv.rows[1];
+    $('passYearsNote').textContent = '手元に残る額は、税込の売上から税込の仕入れ・経費と納める消費税を引いた額です（給与など、この試算に入らない支払いは含めていません）。'
+      + '「減税前との差（減税前比）」は、その期間1年だけを減税前の' + yearName(yv.base) + 'と比べた差で、' + yearName(r1) + 'と' + yearName(r2) + 'の合計ではありません。'
+      + '「前年との差（前年比）」は、1つ前の期間からの変化です。'
+      + (mixed ? '高額特定資産の決まりなどで選べない方式がある期間は、法律上の方式（本則課税）で計算しています。' : '')
+      + (c.current === 'tokurei' ? '2割・3割特例の税額は、2年間の通しの見通しには入っていないため、見通しの額とは異なります。' : '');
   }
 
   function render() {
@@ -3157,7 +3233,7 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
     var badPass = params.get('foodPass');
     if (badPass !== null && badPass.trim() !== '' && ['1', '0.5', '0'].indexOf(badPass) < 0) {
       fromUrl.foodPass = '1';
-      $('sharedPassNote').textContent = 'リンクの値下げの割合「' + badPass.slice(0, 20) + '」は選べないので、「1%分下がる」で計算しています。';
+      $('sharedPassNote').textContent = 'リンクの値下げの割合「' + badPass.slice(0, 20) + '」は選べないので、「減税分すべて下がる」で計算しています。';
       $('sharedPassNote').hidden = false;
     }
   }
