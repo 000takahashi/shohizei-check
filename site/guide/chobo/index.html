@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<script>/* 計算の画面で選んだ「表示（ライト／ダーク）」を、ほかのページでも同じにする */try{var t=localStorage.getItem('ck-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>会計ソフトの帳簿で消費税1%を試算する｜freee・マネーフォワード・弥生とAI｜消費税1%チェッカー</title>
+<meta name="description" content="freee・マネーフォワード・弥生などの会計ソフトの帳簿から、食料品が1%になる年の申告方式を比べる方法です。CSVを読み込む方法と、AIを通して会計ソフトとこのサイトをつなぐ方法をご案内します。">
+<meta property="og:title" content="会計ソフトの帳簿で消費税1%を試算する｜freee・マネーフォワード・弥生とAI">
+<meta property="og:description" content="freee・マネーフォワード・弥生などの会計ソフトの帳簿から、食料品が1%になる年の申告方式を比べる方法です。CSVを読み込む方法と、AIを通して会計ソフトとこのサイトをつなぐ方法をご案内します。">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://shohizei-check.com/guide/chobo/">
+<meta property="og:image" content="https://shohizei-check.com/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://shohizei-check.com/guide/chobo/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#1d4ed8">
+<script src="/pwa.js" defer></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=IBM+Plex+Mono:wght@500;600&display=swap">
+<link rel="stylesheet" href="/guide/guide.css">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"消費税1%チェッカー","item":"https://shohizei-check.com/"},{"@type":"ListItem","position":2,"name":"解説","item":"https://shohizei-check.com/guide/"},{"@type":"ListItem","position":3,"name":"会計ソフトの帳簿で消費税1%を試算する（freee・マネーフォワード・弥生）","item":"https://shohizei-check.com/guide/chobo/"}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"会計ソフトの帳簿で消費税1%を試算する（freee・マネーフォワード・弥生）","description":"freee・マネーフォワード・弥生などの会計ソフトの帳簿から、食料品が1%になる年の申告方式を比べる方法です。CSVを読み込む方法と、AIを通して会計ソフトとこのサイトをつなぐ方法をご案内します。","inLanguage":"ja","mainEntityOfPage":"https://shohizei-check.com/guide/chobo/","dateModified":"2026-12-18","author":{"@type":"Organization","name":"チェッカー編集室"},"publisher":{"@type":"Organization","name":"チェッカー編集室"}}</script>
+</head>
+<body class="g-body">
+<header class="g-head"><a class="g-brand" href="/"><span class="mark" aria-hidden="true">消</span><span>消費税1%チェッカー</span></a><a class="g-try" href="/">申告方式を試算する（無料）</a></header>
+<main class="g-main">
+<nav class="g-crumbs" aria-label="現在の位置"><a href="/">消費税1%チェッカー</a><i>›</i><a href="/guide/">解説</a><i>›</i><span>会計ソフトの帳簿で消費税1%を試算する（freee・マネーフォワード・弥生）</span></nav>
+<div class="view doc">
+<div class="page-head"><div class="page-head-text"><p class="kicker">解説</p><h1 class="page-title">会計ソフトの帳簿で消費税1%を試算する（freee・マネーフォワード・弥生）</h1><p class="lead">会計ソフトの帳簿の数字は、<b>CSVで読み込む</b>か、<b>AI を通してつなぐ</b>ことで、試算の材料にできます。</p></div></div>
+<section class="doc-card">
+<h2>2つの方法があります</h2>
+<p>会計ソフトに入っている帳簿の数字から、申告方式ごとの納税額の目安を出す方法は2つあります。</p>
+<ul>
+<li><b>帳簿のCSVを読み込む</b>：会計ソフトから表（CSV）を書き出し、このサイトの「帳簿から読み込む」に入れます。AI は使いません。ファイルはお使いのブラウザの中だけで読み、どこにも送りません。</li>
+<li><b>AI を通してつなぐ</b>：お使いの AI（Claude や ChatGPT など）に、会計ソフトの公式の窓口と、このサイトの窓口の両方をつなぎます。AI に帳簿の数字を集めてもらい、このサイトの計算に渡してもらう使い方です。各社のサービスと組み合わせた動作は、当サイトではまだ確かめていません。</li>
+</ul>
+</section>
+<section class="doc-card">
+<h2>方法1：帳簿のCSVを読み込む</h2>
+<ol class="howto">
+<li><b>会計ソフトから、1年分の取引か仕訳をCSVで書き出す</b><span>freee の「取引」、マネーフォワードや弥生の「仕訳帳」などの書き出しをお使いください。弥生会計の取り込み用の形式（見出しの行が無い表。1行の伝票と複数行の伝票の両方）と、freee の仕訳帳を「弥生会計」の形式で書き出した表も、列を自動で当てはめて読みます。この形式の金額は税込みとして読み、消費税額の列を引いて税抜きにします。消費税額の欄が空欄または0円の場合は、税区分の税率から税抜きの金額を計算します。書かれた消費税額が税率から出る額と離れている行は、書かれた額のまま計算し、行番号をお知らせします。その時は帳簿をお確かめください。必要に応じて、税率から計算し直すこともできます。弥生の形式と判断できた表では、並びが合わない行や、消費税額が金額より大きい行、金額とプラス・マイナスが逆の行を、行番号を示して計算から外します。</span></li>
+<li><b>このサイトの「帳簿から読み込む」に入れる</b><span>税区分の「8%（軽）」を食料品、「10%」をそれ以外として、1年分の売上と仕入れに集めます。給与・税金・非課税・輸出などは入れません。<a href="/#bulk">帳簿から読み込む</a></span></li>
+<li><b>集めた数字を試算に入れて、申告方式を比べる</b><span>集計に入れなかった行の数と理由も表示します。日付が読めない行は、合計には入りますが、月ごとの見通しには入りません。列の当てはめが違う時は、画面で選び直せます。</span></li>
+</ol>
+</section>
+<section class="doc-card">
+<h2>方法2：AI を通してつなぐ</h2>
+<p>会計ソフトの会社の中には、AI から帳簿を読むための公式の窓口（MCP サーバー）を用意している会社があります。このサイトにも、同じ形の計算の窓口があります。令和8年12月18日に、各社の公式のページで確かめた内容は次のとおりです。</p>
+<div class="table-wrap"><table class="g-table">
+<thead><tr><th scope="col">ソフト</th><th scope="col">AI 向けの公式の窓口</th><th scope="col">案内のページ</th></tr></thead>
+<tbody>
+<tr><th scope="row">freee会計</th><td data-l="AI 向けの公式の窓口">公式の MCP サーバー（freee-mcp）が公開されています。</td><td data-l="案内のページ"><a href="https://github.com/freee/freee-mcp" target="_blank" rel="noopener">freee-mcp（freee 公式）</a></td></tr>
+<tr><th scope="row">マネーフォワード クラウド会計・確定申告</th><td data-l="AI 向けの公式の窓口">令和8年3月26日から、MCP サーバーが提供されています。</td><td data-l="案内のページ"><a href="https://biz.moneyforward.com/support/account/guide/others/ot10.html" target="_blank" rel="noopener">クラウド会計MCPサーバーについて</a></td></tr>
+<tr><th scope="row">弥生会計 Next</th><td data-l="AI 向けの公式の窓口">「2026年12月以降リリース予定」と案内されています。</td><td data-l="案内のページ"><a href="https://www.yayoi-kk.co.jp/kaikei/kaikei-next/function/mcp/" target="_blank" rel="noopener">AIとの連携機能（MCP）</a></td></tr>
+<tr><th scope="row">消費税1%チェッカー（このサイト）</th><td data-l="AI 向けの公式の窓口">鍵は要りません。送られた内容と結果は保存しません。</td><td data-l="案内のページ">https://shohizei-check.com/mcp</td></tr>
+</tbody>
+</table></div>
+<ol class="howto">
+<li><b>お使いの AI に、会計ソフトの公式の窓口をつなぐ</b><span>つなぎ方・使える機能・必要なプランは、AI と会計ソフトの組み合わせで異なります。各社の案内どおりにお進めください。各社の公式のページに書かれていない URL は入れないでください。</span></li>
+<li><b>同じ AI に、このサイトの窓口をつなぐ</b><span>窓口の URL は https://shohizei-check.com/mcp です。AI の設定で、MCP サーバー（カスタムコネクタなど）として足します。</span></li>
+<li><b>AI に頼む</b><span>たとえば「会計ソフトから2026年1月〜12月の仕訳を読んで、税区分ごとに売上と仕入れを集めてください。その数字で消費税1%チェッカーを使い、本則課税・簡易課税・免税の納税額を比べてください。仕訳の追加・変更・削除はしないでください。」のようにお伝えください。</span></li>
+<li><b>答えに付くリンクで、数字を画面で確かめる</b><span>このサイトの窓口の答えには、同じ数字を画面で開くリンクが付きます。AI が集めた売上と仕入れが帳簿と合っているか、画面でお確かめください。</span></li>
+</ol>
+</section>
+<section class="doc-card">
+<h2>AI を通す時のご注意</h2>
+<ul>
+<li>会計ソフトの窓口は、帳簿を読むだけでなく、仕訳の作成・変更・削除ができる場合があります。AI には「読むだけ」とはっきりお伝えください。</li>
+<li>AI は、数字を読み違えたり、集め方を誤ったりすることがあります。結果はそのまま使わず、画面と帳簿でお確かめください。</li>
+<li>帳簿の内容は、お使いの AI の会社へ送られます。扱いは AI の会社の決まりによります。</li>
+<li>このサイトの画面でCSVを読み込む場合は、お使いのブラウザの中で集計します。AI からCSVの集計の機能を使う場合は、CSVの内容が当サイトに送られます（保存はしません）。取引先の名前や口座番号など、計算に要らない情報は前もって取り除いてください。</li>
+<li>ご利用の AI や会計ソフトの契約内容によって、使える機能は異なります。当サイトでは、各社のサービスと組み合わせた動作の確認はまだ行っていません。</li>
+<li>各社の窓口の条件や料金は変わることがあります。最新の内容は各社の案内でお確かめください。当サイトは、各社と提携していません。</li>
+</ul>
+</section>
+<section class="doc-card">
+<h2>ご注意</h2>
+<ul>
+<li>試算は、税区分が帳簿に正しく入力されていることを前提とした目安です。</li>
+<li>内容は一般的なご説明と目安であり、個別の税務相談に代わるものではありません。届出と申告の前に、税理士または税務署へご確認ください。</li>
+</ul>
+<p class="src">確認日：令和8年12月18日（freee・マネーフォワード・弥生の各社の公式ページ）</p>
+</section>
+<section class="doc-card g-cta">
+<h2>ご自身のお店の数字で、お確かめください</h2>
+<p>1年分の売上と仕入れをご入力いただくと、本則課税・簡易課税・免税のうち税額が最も少なくなる申告方式と、ご提出いただく届出の期限をお示しします。会員登録は不要です。</p>
+<p class="bk-actions"><a class="bk-btn primary" href="/">申告方式を試算する（無料）</a><a class="bk-btn" href="/guide/">ほかの解説を見る</a></p>
+</section>
+<section class="doc-card"><h2>ほかの解説</h2><ul class="g-list"><li><a class="g-item" href="/guide/nennai/"><b>飲食店が年内に決めておくこと（簡易課税の届出の期限）</b><span>食料品の消費税が1%になる2年間、店内飲食が中心の飲食店は本則課税のままですと納税が増える見込みです。簡易課税へ移る届出の期限と、年内にしていただくことを順番にご案内します。</span></a></li><li><a class="g-item" href="/guide/changes/"><b>食料品の消費税1%で何が変わるか（飲食店・食品店への影響）</b><span>令和9年4月からの2年間に1%となる取引と、10%のままの取引を表でまとめています。店内飲食が中心の飲食店と、食品の卸・小売のお店で、納税がどう変わるかをご説明します。</span></a></li><li><a class="g-item" href="/guide/calculation/"><b>消費税1%の年の税額の計算（本則課税・簡易課税・免税）</b><span>食料品が1%になる年の納税額を、本則課税・簡易課税・免税事業者のそれぞれについて式でお示しします。国税庁のパンフレットの計算例と同じ結果になることを確認しています。</span></a></li><li><a class="g-item" href="/guide/faq/"><b>食料品の消費税1%のよくある質問</b><span>いつから1%になるか、テイクアウトの扱い、飲食店の納税が増える理由、簡易課税の届出の期限、免税事業者の還付など、お店からよくいただくご質問にお答えしています。</span></a></li><li><a class="g-item" href="/guide/usage/"><b>消費税1%チェッカーの使い方</b><span>消費税1%チェッカーの使い方を、3つの手順でご案内します。売上と仕入れのご入力から、申告方式の判定、2年間を通した見通しのご確認までの流れをご覧いただけます。</span></a></li></ul></section>
+<section class="doc-card g-sisters">
+<h2>姉妹サイトのご案内</h2>
+<ul><li><a href="https://menzei-check.com/">免税チェッカー</a>：免税販売（リファンド方式）の返金額、手数料、税関確認の期限を計算できます。</li><li><a href="https://yunyu-rieki.com/">輸入利益チェッカー</a>：関税・輸入消費税・送料を含めた、輸入仕入れの1個あたりの利益を計算できます。</li></ul>
+</section>
+</div>
+</main>
+<footer class="g-foot"><p><a href="/">消費税1%チェッカー</a><a href="/guide/">解説の一覧</a><a href="/about/">運営者情報・プライバシーポリシー・お問い合わせ</a></p><p>内容は一般的なご説明と目安です（法律は令和8年12月14日に成立）。個別の税務相談に代わるものではありません。届出と申告の前に、税理士または税務署へご確認ください。</p></footer>
+</body>
+</html>

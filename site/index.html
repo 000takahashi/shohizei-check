@@ -2118,7 +2118,7 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
       <label class="bk-drop" id="bkZone">
         <input type="file" id="bkFile" accept=".csv,.tsv,.txt,text/csv,text/plain">
         <b>CSVファイルを選ぶ</b>
-        <span>こちらへドラッグしていただいても読み込めます。freee の「取引」、マネーフォワードや弥生の「仕訳帳」の書き出しに対応しています。Shift_JIS の文字コードも読み込めます。</span>
+        <span>こちらへドラッグしていただいても読み込めます。freee の「取引」、マネーフォワードや弥生の「仕訳帳」の書き出しに対応しています。弥生会計の取り込み用の形式（見出しの行が無い表）も、列を自動で当てはめます。Shift_JIS の文字コードも読み込めます。</span>
         <span class="bk-limit" id="bkLimit">1回に読み込めるのは、10万行・30MBまでです。</span>
       </label>
       <div class="bk-actions">
@@ -2138,10 +2138,11 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
       <h3>2. 読み方の前提</h3>
       <div class="bk-grid">
         <label>帳簿の金額<select id="bkIncl"><option value="auto">自動で見分ける</option><option value="1">税込み</option><option value="0">税抜き</option></select></label>
+        <label id="bkTaxWrap" hidden>帳簿の消費税額<select id="bkTax"><option value="written">書かれた消費税額を使う（通常はこちら）</option><option value="rate">税率から計算し直す</option></select></label>
         <label>10%の売上の入れ先<select id="bk10"><option value="eatIn">店内飲食・ケータリング</option><option value="otherSales">その他の売上（お酒・雑貨など）</option></select></label>
         <label class="bk-check"><input type="checkbox" id="bkScale">1年分に直す（帳簿が1年に足りない時）</label>
       </div>
-      <p class="bk-hint">税区分の「8%（軽）」を食料品、「10%」をそれ以外として集計します。給与・税金・非課税・輸出などは集計に含めません。税込みの金額は、税額の列がある場合は金額から税額を差し引き、ない場合は1.08または1.1で割って税抜きに換算します。</p>
+      <p class="bk-hint">税区分の「8%（軽）」を食料品、「10%」をそれ以外として集計します。給与・税金・非課税・輸出などは集計に含めません。税込みの金額は、原則として帳簿に書かれた消費税額を差し引きます。税額が空欄・0円の場合や「税率から計算し直す」を選んだ場合は、税区分の税率から税抜きの金額を計算します。</p>
     </section>
 
     <section class="doc-card" id="bkMapCard" hidden>
@@ -2165,6 +2166,7 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
         <button type="button" class="bk-btn primary" id="bkApply">この数字で試算する</button>
         <button type="button" class="bk-btn" id="bkYoy">前年とくらべて月ごとに見通す</button>
       </div>
+      <p class="bk-hint" id="bkWait" hidden>列の選択が終わると、試算と見通しに進めます。</p>
       <p class="bk-hint">税区分が帳簿に正しく入力されていることを前提とした目安です。2年前の売上・インボイスの登録・業種は、試算の画面で入れてください。</p>
     </section>
 
@@ -3476,17 +3478,33 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
   function undatedNote(res) {
     if (!res.undated) return '';
     var at = res.undatedLines.join('・') + '行目' + (res.undated > res.undatedLines.length ? 'など' : '');
-    return '日付が読めない行が' + res.undated + '行あります（' + at + '）。この行の金額も合計に入っています。時期が分からないため、「1年分に直す」は使えません。日付を 2026/04/01 の形に直すと使えます。';
+    return '日付が読めない行が' + res.undated + '行あります（' + at + '）。この行の金額も合計に入っています。時期が分からないため、「1年分に直す」は使えません。月ごとの見通しにも入りません。日付を 2026/04/01 の形に直すと使えます。';
+  }
+
+  // 税額の列の知らせ（消費税ではない列を外した時・税区分の税率と合わない行がある時）
+  function taxNote(res) {
+    var n = '';
+    var nc = res.noCatSide || [], rest = (res.unresolved || []).filter(function (u) { return nc.indexOf(u) === -1; });
+    if (rest.length) n += rest.join('と') + 'の列が決まっていません。' + (/借方|貸方/.test(rest.join('')) ? 'このままでは、売上や仕入れが集計から抜けるおそれがあります。' : '') + '下の「列の当てはめ」でお選びください。' + (rest.indexOf('税額') !== -1 ? '税額の列を使わない時は、上の「帳簿の消費税額」で「税率から計算し直す」を選んでください。' : '');
+    if (nc.length) n += nc.join('と') + 'の列が表に見当たりません。その側に売上や仕入れらしい科目があるため、消費税がかかる取引か分かりません。税区分を含めて書き出し直すか、列があれば「列の当てはめ」でお選びください。';
+    if (res.unresolved && res.unresolved.length) n += '列が決まるまで、下の結果は仮の集計です。';
+    else if (!res.used) n += '集計できた取引がありません。下の「列の当てはめ」をお確かめください。';
+    if (res.taxColSuspect) n += '選んだ税額の列は「' + res.taxColSuspect + '」です。消費税額とは違う可能性があります。列の選び方をお確かめください。';
+    if (res.taxColDropped) n += '「' + res.taxColDropped + '」の列は、自動では使用していません。下の「列の当てはめ」で、使用する列をご確認ください。';
+    if (res.taxOddCount) n += '書かれた税額が、税区分の税率から出る額と離れている行が' + res.taxOddCount.toLocaleString('ja-JP') + '行あります（' + res.taxOdd.slice(0, 10).join('・') + '行目' + (res.taxOddCount > 10 ? 'など' : '') + '）。複数の明細をまとめた行などでは正しいこともあるため、書かれた税額で計算しています' + (res.read && res.read.yayoi ? '。' : '（税額が金額より大きい行と、プラス・マイナスが逆の行だけは税率で計算）。') + '帳簿をお確かめください。税率から計算し直す時は、上の「帳簿の消費税額」で「税率から計算し直す」を選んでください。';
+    return n;
   }
 
   function run() {
     if (!state.text) return;
     var inc = $('bkIncl').value;
-    var res = B.run(state.text, { included: inc === 'auto' ? 'auto' : inc === '1' }, state.map);
+    var res = B.run(state.text, { included: inc === 'auto' ? 'auto' : inc === '1', taxFromRate: $('bkTax').value === 'rate'}, state.map);
+    // 「帳簿の消費税額」の選択は、弥生の形式の時（税額の列を外せないため）と、税額の列が決まらない時・税率で計算している時に出す
+    $('bkTaxWrap').hidden = !((res.read && res.read.yayoi) || res.taxFromRate || res.taxOddCount || res.unresolved.indexOf('税額') !== -1);
     state.res = res;
     if (!res.rows) { msg('表の中身（2行目以降）が見つかりませんでした。ファイルを確認してください。', true); $('bkMapCard').hidden = $('bkResCard').hidden = true; return; }
     state.map = res.map;
-    msg((state.info.name ? state.info.name + (state.info.encoding ? '（' + state.info.encoding + '）' : '') + 'を' : '') + res.rows + '行読み込みました。' + (res.truncated ? '行数が多いため、最初の' + window.CsvKit.MAX_ROWS.toLocaleString('ja-JP') + '行のみ読み込んでいます。読んだ期間を「1年分に直す」でお使いください。' : '') + U.readNote(res.read) + U.dateNote(res.dateIssues) + undatedNote(res));
+    msg((state.info.name ? state.info.name + (state.info.encoding ? '（' + state.info.encoding + '）' : '') + 'を' : '') + res.rows + '行読み込みました。' + (res.truncated ? '行数が多いため、最初の' + window.CsvKit.MAX_ROWS.toLocaleString('ja-JP') + '行のみ読み込んでいます。読んだ期間を「1年分に直す」でお使いください。' : '') + (res.read && res.read.yayoi ? '見出しの行が無い、弥生会計の取り込み用の形式と判断し、列を当てはめました（freee の「弥生会計」形式の書き出しも同じ形です）。違う場合は、下の「列の当てはめ」で選び直してください。' + (res.read.yayoiHeld && res.read.yayoiHeld.length ? '弥生の形式と合わない行が' + res.read.yayoiHeld.length + '行あるため（' + res.read.yayoiHeld.slice(0, 10).join('・') + '行目' + (res.read.yayoiHeld.length > 10 ? 'など' : '') + '）、確認待ちとして計算から外しています。金額のカンマ、列の数、消費税額などをお確かめください。金額にカンマがある場合は、"" で囲むか、カンマを消してから読み込み直してください。' : '') + (res.read.yayoiDateMoved && res.read.yayoiDateMoved.length ? '複数行の伝票の2行目から、1行目と違う日付が書かれた行が' + res.read.yayoiDateMoved.length + '行あります（' + res.read.yayoiDateMoved.slice(0, 10).join('・') + '行目' + (res.read.yayoiDateMoved.length > 10 ? 'など' : '') + '）。弥生会計の決まりに合わせ、伝票の1行目の日付で数えています。' : '') + (res.read.yayoiNoHead && res.read.yayoiNoHead.length ? '複数行の伝票の先頭が見つからない行が' + res.read.yayoiNoHead.length + '行あります（' + res.read.yayoiNoHead.slice(0, 10).join('・') + '行目' + (res.read.yayoiNoHead.length > 10 ? 'など' : '') + '）。書かれた日付で数えています。書き出した範囲をお確かめください。' : '') : '') + U.readNote(res.read) + U.dateNote(res.dateIssues) + undatedNote(res) + taxNote(res));
     $('bkMapCard').hidden = false;
     U.renderMapping($('bkMap'), B.FIELDS, res.headers, res.map, function (m) { state.map = m; run(); });
     render(res);
@@ -3513,21 +3531,26 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
     }).join('');
     var sk = Object.keys(res.skipped);
     $('bkSkip').textContent = sk.length ? '集計に含めなかった行：' + sk.map(function (k) { return k + ' ' + res.skipped[k] + '件'; }).join('、') + '。' : '';
+    // 列が決まっていない間は、仮の集計と示し、試算へ渡すボタンを押せなくする
+    var pending = !B.isFinal(res);
+    if (pending) $('bkSum').innerHTML = '<span><b>仮の集計です。</b>' + (res.unresolved.length ? U.esc(res.unresolved.join('と')) + 'の列を「列の当てはめ」で選ぶと確定します' : '集計できた取引がありません') + '</span>' + $('bkSum').innerHTML;
+    ['bkApply', 'bkYoy'].forEach(function (id) { $(id).disabled = pending; $(id).title = pending ? '列の当てはめを先にお選びください' : ''; });
+    $('bkWait').hidden = !pending;
     $('bkResCard').hidden = false;
   }
 
-  function load(text, info) { state.text = text; state.info = info; state.map = null; msg('読み込んでいます…'); setTimeout(run, 30); }
+  function load(text, info) { state.text = text; state.info = info; state.map = null; $('bkTax').value = 'written'; msg('読み込んでいます…'); setTimeout(run, 30); }
   U.setupInput({ zone: $('bkZone'), input: $('bkFile'), paste: $('bkPaste'), pasteBtn: $('bkPasteBtn'), onText: load, onError: function (t) { msg(t, true); }, passKey: 'shohizei_pass', limitEl: $('bkLimit') });
   $('bkSample').addEventListener('click', function () { load(B.SAMPLE, { name: '見本', encoding: '' }); });
   $('bkSampleDl').addEventListener('click', function () { U.download('shohizei-check-mihon.csv', B.SAMPLE); });
   $('bkCopy').addEventListener('click', function () { U.copy(B.AI_PROMPT, $('bkCopy')); });
   $('bkApply').addEventListener('click', function () {
-    if (!state.res || !window.ShohizeiApply) return;
+    if (!B.isFinal(state.res) || !window.ShohizeiApply) return;
     window.ShohizeiApply(B.toForm(state.res, $('bk10').value, scale(state.res)));
   });
   // 前年とくらべる見通しへ（月ごとの数字を渡すだけ。どこにも送らない）
   $('bkYoy').addEventListener('click', function () {
-    if (!state.res || !window.ShohizeiYoy) return;
+    if (!B.isFinal(state.res) || !window.ShohizeiYoy) return;
     var base = window.ShohizeiYoy.fromBulk(state.res, $('bk10').value);
     if (!base.have.length) { msg('日付の読める行が無いため、月ごとに分けられません。日付を 2026/04/01 の形にしてお試しください。', true); return; }
     window.ShohizeiYoyBase = base;
@@ -3535,6 +3558,7 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
     location.hash = 'yoy';
   });
   $('bkIncl').addEventListener('change', run);
+  $('bkTax').addEventListener('change', run);
   ['bk10', 'bkScale'].forEach(function (id) { $(id).addEventListener('change', function () { if (state.res) render(state.res); }); });
 })();
 </script>

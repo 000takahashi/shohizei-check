@@ -417,15 +417,16 @@ TOOLS.push({
   description:
     'Read transactions or journal entries exported from accounting software (freee, Money Forward, Yayoi, etc.) as CSV text, total sales and purchases by tax rate ' +
     '(the same reader as the site\'s 「帳簿のCSVから入れる」), scale them to one year, and run compare_tax_methods on the totals. ' +
-    'Columns are found from their headers (date, tax category, amount, income/expense, account; or debit/credit columns for journals). Rows without tax (salaries, taxes, non-taxable) are skipped and counted by reason. ' +
+    'Columns are found from their headers (date, tax category, amount, income/expense, account; or debit/credit columns for journals). Yayoi\'s import format (25 columns with no header row, first column 2000/2110/2100/2101; also freee\'s "弥生会計" journal export) is recognized without headers. Rows without tax (salaries, taxes, non-taxable) are skipped and counted by reason. In Yayoi\'s format amounts are tax-included and the tax columns are subtracted; rows whose columns do not line up, or whose tax is larger than the amount, are held and listed in read.heldLines (1-based); in multi-line slips (2110-2101) every row takes the first row\'s date, and rows that had another date are in read.dateMovedLines; 2100/2101 rows without a 2110 head use their own date and are in read.noSlipHeadLines (part of a slip may be missing). Rows without a readable date are in the totals but not in the months. If any row has no readable date, the totals are not scaled to one year. A tax column is picked automatically only when its header names the consumption tax (消費税額, 消費税, 内消費税) or is just 税額. The written tax is subtracted as it is; only when it is empty or 0, larger than the amount, or of the opposite sign is the amount converted from the rate of the tax category. Rows whose written tax is more than 5% away from the rate are only flagged (read.taxMismatchCount, read.taxMismatchLines); check them with the person. Columns such as 源泉徴収税額 are ignored (read.taxColumnIgnored). Other columns whose header contains 消費税 are sorted by their values (text or rates like 10% = tax category; numbers = tax, but only if the header says it is an amount or the numbers look like tax for the rate; never columns named コード・区分・率). When a column cannot be decided, it is not used: read.columnsUndecided says which and read.provisional is true. Then ask the person which column is which instead of relying on the totals. ' +
     'Returns the totals, what was skipped, the comparison, and openInBrowser to check the totals on the site. Do not include names or account numbers in the CSV. ' + DISCLAIMER,
   inputSchema: {
     type: 'object',
     properties: {
-      csv: { type: 'string', maxLength: CSV_MAX, description: 'The CSV text, first line = headers. Example header: 日付,収支区分,勘定科目,税区分,金額' },
+      csv: { type: 'string', maxLength: CSV_MAX, description: 'The CSV text, first line = headers (or Yayoi\'s import format with no header row). Example header: 日付,収支区分,勘定科目,税区分,金額' },
       amountsIncludeTax: { type: 'string', enum: ['auto', 'yes', 'no'], description: 'Whether amounts in the CSV include tax. Default auto (guessed from the tax categories, as on the site).' },
       tenPercentSalesAre: { type: 'string', enum: ['eatIn', 'otherSales'], description: 'Where to put 10% sales: eatIn (eat-in, default) or otherSales (alcohol, goods).' },
       annualize: { type: 'boolean', description: 'If the CSV covers fewer than 12 months, scale the totals to one year (default true).' },
+      taxFromRate: { type: 'boolean', description: 'Ignore the tax amounts written in the CSV and convert tax-included amounts with the rate of each tax category (default false: use the written tax). Use it only when the person asks, e.g. after read.taxMismatchLines.' },
       preset: BUSINESS.preset, current: BUSINESS.current, baseSales: BUSINESS.baseSales, invoice: BUSINESS.invoice, specifiedOver: BUSINESS.specifiedOver, noInvoiceFoodPct: BUSINESS.noInvoiceFoodPct, noInvoiceOtherPct: BUSINESS.noInvoiceOtherPct, noInvoicePct: BUSINESS.noInvoicePct, highAsset: BUSINESS.highAsset, highAssetDate: BUSINESS.highAssetDate,
       foodKubun: BUSINESS.foodKubun, eatInKubun: BUSINESS.eatInKubun, otherKubun: BUSINESS.otherKubun, ...WHO,
       usedTwentyPercentRuleLastPeriod: BUSINESS.usedTwentyPercentRuleLastPeriod, becameTaxableByInvoice: BUSINESS.becameTaxableByInvoice,
@@ -433,7 +434,7 @@ TOOLS.push({
     required: ['csv'], additionalProperties: false,
   },
   run(a, ctx) {
-    const res = B.run(a.csv, { included: a.amountsIncludeTax === 'yes' ? true : a.amountsIncludeTax === 'no' ? false : 'auto' });
+    const res = B.run(a.csv, { included: a.amountsIncludeTax === 'yes' ? true : a.amountsIncludeTax === 'no' ? false : 'auto', taxFromRate: a.taxFromRate === true });
     if (!res.used) {
       return {
         error: 'invalid_input', code: 'no_rows',
@@ -441,17 +442,48 @@ TOOLS.push({
         problems: [{ field: 'csv', message: 'No taxable rows could be read.' }],
         columnsFound: Object.fromEntries(Object.entries(res.map || {}).map(([k, i]) => [k, res.headers[i]])),
         skipped: res.skipped, rows: res.rows,
+        columnsUndecided: res.unresolved || [],
+        provisional: !!(res.unresolved && res.unresolved.length),
+        ...(res.read && res.read.yayoi ? { yayoiFormat: true, heldLines: res.read.yayoiHeld || [] } : {}),
       };
     }
-    const scale = a.annualize !== false && res.months > 0 && res.months < 12 ? 12 / res.months : 1;
+    // Columns the tool could not decide: no totals, no comparison and no link leave this tool (same single check as the site, B.isFinal).
+    if (!B.isFinal(res)) {
+      const undecided = res.unresolved || [];
+      return {
+        read: {
+          rows: res.rows, used: res.used, skipped: res.skipped, truncated: !!res.truncated,
+          ...(res.read && res.read.yayoi ? { yayoiFormat: true } : {}),
+          taxColumnIgnored: res.taxColDropped || null,
+          columnsUndecided: undecided, provisional: true,
+          columnsFound: Object.fromEntries(Object.entries(res.map || {}).map(([k, i]) => [k, res.headers[i]])),
+        },
+        totalsExcludingTax: null, annualScale: null, annualAmounts: null, comparison: null, openInBrowser: null,
+        note: 'The columns for ' + undecided.join(' and ') + ' could not be decided, so no totals are returned. ' +
+          (undecided.some((u) => /金額/.test(u)) ? 'An amount column (' + undecided.filter((u) => /金額/.test(u)).join(', ') + ') is missing: ask the person to check that the CSV export includes it, or to re-export the ledger with it. taxFromRate and amountsIncludeTax do not fix this. ' : '') +
+          (undecided.some((u) => /税区分/.test(u)) ? 'A tax category column (' + undecided.filter((u) => /税区分/.test(u)).join(', ') + ') is missing or unclear: ask the person which column holds it, name it 税区分 (or 借方税区分 / 貸方税区分 for journals) and call again. Do not guess the rates. ' : '') +
+          (undecided.indexOf('税額') !== -1 ? 'The tax amount column is unclear: ask the person which column holds the consumption tax, or call again with taxFromRate: true to compute it from each tax category\'s rate; if the amounts exclude tax, call again with amountsIncludeTax: \'no\'. ' : '') +
+          'The person can also choose the columns on the site (' + SITE + '/#bulk).',
+        page: SITE + '/', disclaimer: DISCLAIMER,
+      };
+    }
+    // Rows without a readable date make the period unknown, so the totals are not scaled (same rule as the site).
+    const scale = a.annualize !== false && B.canScale(res) ? 12 / res.months : 1;
     const form = B.toForm(res, a.tenPercentSalesAre, scale);
-    const { csv, amountsIncludeTax, tenPercentSalesAre, annualize, ...rest } = a;
+    const { csv, amountsIncludeTax, tenPercentSalesAre, annualize, taxFromRate, ...rest } = a;
     const compare = TOOL.compare_tax_methods.run({ ...rest, ...form }, ctx);
     return {
       read: {
         rows: res.rows, used: res.used, skipped: res.skipped, truncated: !!res.truncated,
         journal: res.journal, amountsIncludedTax: res.included,
         from: res.from || null, to: res.to || null, months: res.months,
+        undatedRows: res.undated || 0,
+        ...(res.read && res.read.yayoi ? { yayoiFormat: true, heldLines: res.read.yayoiHeld || [], dateMovedLines: res.read.yayoiDateMoved || [], noSlipHeadLines: res.read.yayoiNoHead || [] } : {}),
+        taxColumnIgnored: res.taxColDropped || null,
+        taxMismatchLines: (res.taxOdd || []).slice(0, 50),
+        taxMismatchCount: res.taxOddCount || 0,
+        columnsUndecided: res.unresolved || [],
+        provisional: !!(res.unresolved && res.unresolved.length),
         columnsFound: Object.fromEntries(Object.entries(res.map).map(([k, i]) => [k, res.headers[i]])),
       },
       totalsExcludingTax: { sales8: res.totals.saleR, sales10: res.totals.saleS, purchases8: res.totals.buyR, purchases10: res.totals.buyS },

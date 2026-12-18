@@ -89,6 +89,56 @@ test('帳簿のCSV：画面の読み方と同じ合計で比べ、リンクで�
   assert.equal(TOOL.summarize_ledger_csv.run({ csv: 'a,b\n1,2' }).code, 'no_rows');
 });
 
+test('帳簿のCSV：日付の読めない行があれば1年分に直さず、annualScale も 1 にする（弥生の形式）', () => {
+  const csv = '2110,,,2026/04/03,現金,,,対象外,11000,1000,売上高,,,課税売上込10%,11000,1000,,,,0,,,0,0,no\r\n'
+    + '2101,,,,現金,,,対象外,22000,2000,売上高,,,課税売上込10%,22000,2000,,,,0,,,0,0,no\r\n'
+    + '2000,,,,現金,,,対象外,5500,500,売上高,,,課税売上込10%,5500,500,,,,0,,,0,0,no\r\n';
+  const c = TOOL.summarize_ledger_csv.run({ csv, preset: 'restaurant' });
+  assert.equal(c.read.yayoiFormat, true);
+  assert.equal(c.annualScale, 1);
+  assert.equal(c.read.undatedRows, 1);
+  assert.equal(c.annualAmounts.eatIn, 35000);
+  assert.deepEqual(c.read.heldLines, []);
+});
+
+test('帳簿のCSV：弥生の伝票の2行目の別の日付は1行目に合わせ、倍率も1か月分で出す', () => {
+  const csv = '2110,,,2026/04/01,仕入高,,,課対仕入込10%,110000,10000,買掛金,,,対象外,110000,0,,,,0,,,0,0,no\r\n'
+    + '2101,,,2026/05/01,仕入高,,,課対仕入込10%,110000,10000,買掛金,,,対象外,110000,0,,,,0,,,0,0,true\r\n'
+    + '2000,,,2026/04/02,仕入高,,,課対仕入込10%,110000,1000000,現金,,,対象外,110000,0,,,,0,,,0,0,no\r\n';
+  const c = TOOL.summarize_ledger_csv.run({ csv, preset: 'restaurant' });
+  assert.equal(c.annualScale, 12);
+  assert.equal(c.annualAmounts.otherBuy, 2400000);
+  assert.deepEqual(c.read.dateMovedLines, [2]);
+  assert.deepEqual(c.read.heldLines, [3]);
+});
+
+test('帳簿のCSV：全部の行が確認待ちの弥生の表でも、理由と行番号を返す', () => {
+  const c = TOOL.summarize_ledger_csv.run({ csv: '2000,,,2026/04/02,仕入高,,,課対仕入込10%,110000,1000000,現金,,,対象外,110000,0,,,,0,,,0,0,no\r\n' });
+  assert.equal(c.code, 'no_rows');
+  assert.equal(c.yayoiFormat, true);
+  assert.deepEqual(c.heldLines, [1]);
+  assert.equal(c.skipped['確認待ち（消費税額が金額より大きい）'], 1);
+});
+
+test('帳簿のCSV：源泉徴収税額の列は使わず、理由の混ざった弥生の表でも行番号を返す', () => {
+  const c = TOOL.summarize_ledger_csv.run({ csv: '日付,収支区分,勘定科目,税区分,金額,源泉徴収税額\r\n2026/04/01,支出,外注費,課対仕入10%,110000,0\r\n2026/04/02,支出,外注費,課対仕入10%,-11000,-3000\r\n', annualize: false });
+  assert.equal(c.totalsExcludingTax.purchases10, 90000);
+  assert.equal(c.read.taxColumnIgnored, null);
+  const d = TOOL.summarize_ledger_csv.run({ csv: '日付,税区分,金額,預り税額\r\n2026/04/01,課対仕入10%,110000,3000\r\n', amountsIncludeTax: 'yes', annualize: false });
+  assert.equal(d.read.taxColumnIgnored, '預り税額');
+  assert.equal(d.totalsExcludingTax.purchases10, 100000);
+  const e = TOOL.summarize_ledger_csv.run({ csv: '日付,税区分,金額,消費税額\r\n2026/04/01,課対仕入10%,10800,900\r\n', annualize: false });
+  assert.equal(e.totalsExcludingTax.purchases10, 9900);
+  assert.equal(e.read.taxMismatchCount, 1);
+  assert.deepEqual(e.read.taxMismatchLines, [2]);
+  const f = TOOL.summarize_ledger_csv.run({ csv: '日付,税区分,金額,消費税額\r\n2026/04/01,課対仕入10%,10800,900\r\n', annualize: false, taxFromRate: true });
+  assert.equal(f.totalsExcludingTax.purchases10, 9818);
+  const y = TOOL.summarize_ledger_csv.run({ csv: '2000,,,2026/04/02,仕入高,,,課対仕入込10%,110000,1000000,現金,,,対象外,110000,0,,,,0,,,0,0,no\r\n'
+    + '2000,,,2026/04/03,仕入高,,,課対仕入込10%,110,000,10000,現金,,,対象外,110,000,0,,,,0,,,0,0,no\r\n' });
+  assert.equal(y.code, 'no_rows');
+  assert.deepEqual(y.heldLines, [1, 2]);
+});
+
 test('自動で見つける案内：/.well-known/mcp.json に窓口と道具と姉妹サイト', async () => {
   const res = await onCard({ request: new Request('https://shohizei-check.com/.well-known/mcp.json') });
   const card = await res.json();
@@ -375,4 +425,48 @@ test('法人の答えに「2割特例も個人だけ」と書かない（3割特
   const text = JSON.stringify(corp);
   assert.ok(!text.includes('for individuals only'));
   assert.match(text, /30% special rule is available only to eligible individual/);
+});
+
+test('依頼文94：列が決まらない時、AI 向けの答えは数字・比較・リンクを返さない', () => {
+  const csv = '日付,税区分,金額,消費税,内消費税\r\n2026/04/01,課対仕入10%,11000,1000,1000\r\n2026/04/02,課対仕入10%,11000,1000,1000\r\n';
+  const c = TOOL.summarize_ledger_csv.run({ csv });
+  assert.equal(c.read.provisional, true);
+  assert.deepEqual(c.read.columnsUndecided, ['税額']);
+  assert.equal(c.comparison, null);
+  assert.equal(c.openInBrowser, null);
+  assert.equal(c.annualAmounts, null);
+  assert.equal(c.totalsExcludingTax, null);
+  assert.ok(!JSON.stringify(c).includes('10000'));
+  // 税率から計算すると決めれば、確定して比較も返る
+  const d = TOOL.summarize_ledger_csv.run({ csv, taxFromRate: true });
+  assert.equal(d.read.provisional, false);
+  assert.ok(d.comparison && d.openInBrowser);
+});
+
+test('依頼文95：税抜きの帳簿は AI 向けの答えでも数字が返る', () => {
+  const c = TOOL.summarize_ledger_csv.run({ csv: '日付,税区分,税抜金額,消費税,内消費税\r\n2026/04/01,課対仕入10%,10800,900,980\r\n', annualize: false });
+  assert.equal(c.read.provisional, false);
+  assert.equal(c.totalsExcludingTax.purchases10, 10800);
+});
+
+test('依頼文96：貸方の金額の列が無い仕訳は、AI 向けの答えでも数字・比較・リンクを返さない', () => {
+  const c = TOOL.summarize_ledger_csv.run({ csv: '日付,借方勘定科目,借方税区分,借方金額,貸方勘定科目,貸方税区分\r\n2026/04/01,仕入高,課対仕入10%,11000,現金,対象外\r\n2026/04/02,現金,対象外,22000,売上高,課税売上10%\r\n' });
+  assert.equal(c.read.provisional, true);
+  assert.deepEqual(c.read.columnsUndecided, ['貸方の金額']);
+  assert.equal(c.comparison, null);
+  assert.equal(c.openInBrowser, null);
+});
+
+test('依頼文97：AI 向けの答えの案内は、足りない列に合わせて分ける', () => {
+  const amt = TOOL.summarize_ledger_csv.run({ csv: '日付,借方勘定科目,借方税区分,借方金額,貸方勘定科目,貸方税区分\r\n2026/04/01,仕入高,課対仕入10%,11000,現金,対象外\r\n2026/04/02,現金,対象外,22000,売上高,課税売上10%\r\n' });
+  assert.match(amt.note, /re-export/);
+  assert.doesNotMatch(amt.note, /taxFromRate: true/);
+  const cat = TOOL.summarize_ledger_csv.run({ csv: '日付,借方勘定科目,借方税区分,借方金額,貸方勘定科目,貸方金額\r\n2026/04/01,仕入高,課対仕入10%,11000,現金,11000\r\n2026/04/02,現金,対象外,22000,売上高,22000\r\n' });
+  assert.equal(cat.read.provisional, true);
+  assert.deepEqual(cat.read.columnsUndecided, ['貸方の税区分']);
+  assert.match(cat.note, /貸方税区分/);
+  assert.doesNotMatch(cat.note, /taxFromRate: true/);
+  assert.equal(cat.comparison, null);
+  const tax = TOOL.summarize_ledger_csv.run({ csv: '日付,税区分,金額,消費税,内消費税\r\n2026/04/01,課対仕入10%,11000,1000,1000\r\n2026/04/02,課対仕入10%,11000,1000,1000\r\n' });
+  assert.match(tax.note, /taxFromRate: true/);
 });
