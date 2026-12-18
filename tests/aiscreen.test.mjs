@@ -112,6 +112,14 @@ test('帳簿のCSV：弥生の伝票の2行目の別の日付は1行目に合わ
   assert.deepEqual(c.read.heldLines, [3]);
 });
 
+test('帳簿のCSV：全部の行が確認待ちの弥生の表でも、理由と行番号を返す', () => {
+  const c = TOOL.summarize_ledger_csv.run({ csv: '2000,,,2026/04/02,仕入高,,,課対仕入込10%,110000,1000000,現金,,,対象外,110000,0,,,,0,,,0,0,no\r\n' });
+  assert.equal(c.code, 'no_rows');
+  assert.equal(c.yayoiFormat, true);
+  assert.deepEqual(c.heldLines, [1]);
+  assert.equal(c.skipped['確認待ち（消費税額が金額より大きい）'], 1);
+});
+
 test('自動で見つける案内：/.well-known/mcp.json に窓口と道具と姉妹サイト', async () => {
   const res = await onCard({ request: new Request('https://shohizei-check.com/.well-known/mcp.json') });
   const card = await res.json();

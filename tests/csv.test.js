@@ -460,17 +460,51 @@ test("弥生の形式: 囲まれていない 110,000 で列がずれた行は読
   assert.deepEqual(r.read.yayoiHeld, [1]);
 });
 
-test("弥生の形式: 調整の欄は弥生が認める値（true・on・1・-1・0・false）をどれも読む", () => {
+test("弥生の形式: 調整の欄はどんな値でも読む（チェックなしは指定の値以外の文字でもよい）", () => {
   const row = (adj) => '2000,,,2026/04/01,仕入高,,,課対仕入込10%,110000,10000,現金,,,対象外,110000,0,,,,0,,,0,0,' + adj;
-  const vals = ['yes', 'no', 'true', 'on', '1', '-1', '0', 'false', 'TRUE', ''];
+  const vals = ['yes', 'no', 'true', 'on', '1', '-1', '0', 'false', 'TRUE', '', 'off', 'なし'];
   const r = B.run(vals.map(row).join('\r\n') + '\r\n', {});
   assert.equal(r.read.yayoi, true);
   assert.equal(r.used, vals.length);
   assert.equal(r.totals.buyS, 100000 * vals.length);
   assert.deepEqual(r.read.yayoiHeld, []);
-  // 認めていない値は確認待ち
-  const bad = B.run(row('no') + '\r\n' + row('maybe') + '\r\n', {});
-  assert.deepEqual(bad.read.yayoiHeld, [2]);
+});
+
+test("弥生の形式: 返品のマイナスの行は、書かれたマイナスの消費税額を使う", () => {
+  const t = '2000,,,2026/04/01,仕入高,,,課対仕入込10%,110000,10000,現金,,,対象外,110000,0,,,,0,,,0,0,no\r\n'
+    + '2000,,,2026/04/02,仕入高,,,課対仕入込10%,-108,-9,現金,,,対象外,-108,0,,,,0,,,0,0,no\r\n';
+  const r = B.run(t, {});
+  assert.equal(r.totals.buyS, 99901);
+  // 符号が逆の消費税額は入力の誤りとして確認待ち
+  const w = B.run('2000,,,2026/04/01,仕入高,,,課対仕入込10%,110000,10000,現金,,,対象外,110000,0,,,,0,,,0,0,no\r\n'
+    + '2000,,,2026/04/02,仕入高,,,課対仕入込10%,-108,9,現金,,,対象外,-108,0,,,,0,,,0,0,no\r\n', {});
+  assert.deepEqual(w.read.yayoiHeld, [2]);
+  assert.equal(w.totals.buyS, 100000);
+});
+
+test("見出しのある表でも、返品のマイナスの税額の列をそのまま使う", () => {
+  const t = '日付,税区分,金額,税額\r\n2026-04-01,課対仕入10%,110000,10000\r\n2026-04-02,課対仕入10%,-108,-9\r\n';
+  const r = B.run(t, { included: true });
+  assert.equal(r.totals.buyS, 99901);
+});
+
+test("弥生の形式: 同じ日付の書き方の違いは知らせない・先頭の無い伝票の行は知らせる", () => {
+  const t = '2110,,,2026/04/01,仕入高,,,課対仕入込10%,110000,10000,買掛金,,,対象外,110000,0,,,,0,,,0,0,no\r\n'
+    + '2101,,,2026/4/1,仕入高,,,課対仕入込10%,110000,10000,買掛金,,,対象外,110000,0,,,,0,,,0,0,no\r\n'
+    + '2100,,,2026/04/05,仕入高,,,課対仕入込10%,11000,1000,買掛金,,,対象外,11000,0,,,,0,,,0,0,no\r\n'
+    + '2101,,,2026/04/05,仕入高,,,課対仕入込10%,11000,1000,買掛金,,,対象外,11000,0,,,,0,,,0,0,no\r\n';
+  const r = B.run(t, {});
+  assert.deepEqual(r.read.yayoiDateMoved, []);
+  assert.deepEqual(r.read.yayoiNoHead, [3, 4]);
+  assert.equal(r.totals.buyS, 220000);
+});
+
+test("弥生の形式: 全部の行の消費税額が誤りでも、弥生の形式として理由と行番号を出す", () => {
+  const r = B.run('2000,,,2026/04/02,仕入高,,,課対仕入込10%,110000,1000000,現金,,,対象外,110000,0,,,,0,,,0,0,no\r\n', {});
+  assert.equal(r.read.yayoi, true);
+  assert.equal(r.used, 0);
+  assert.deepEqual(r.read.yayoiHeld, [1]);
+  assert.equal(r.skipped['確認待ち（消費税額が金額より大きい）'], 1);
 });
 
 test("弥生の形式: 複数行の伝票は2行目に別の日付があっても1行目の日付で数え、知らせる", () => {

@@ -417,7 +417,7 @@ TOOLS.push({
   description:
     'Read transactions or journal entries exported from accounting software (freee, Money Forward, Yayoi, etc.) as CSV text, total sales and purchases by tax rate ' +
     '(the same reader as the site\'s 「帳簿のCSVから入れる」), scale them to one year, and run compare_tax_methods on the totals. ' +
-    'Columns are found from their headers (date, tax category, amount, income/expense, account; or debit/credit columns for journals). Yayoi\'s import format (25 columns with no header row, first column 2000/2110/2100/2101; also freee\'s "弥生会計" journal export) is recognized without headers. Rows without tax (salaries, taxes, non-taxable) are skipped and counted by reason. In Yayoi\'s format amounts are tax-included and the tax columns are subtracted; rows whose columns do not line up, or whose tax is larger than the amount, are held and listed in read.heldLines (1-based); in multi-line slips (2110-2101) every row takes the first row\'s date, and rows that had another date are in read.dateMovedLines. Rows without a readable date are in the totals but not in the months. If any row has no readable date, the totals are not scaled to one year. ' +
+    'Columns are found from their headers (date, tax category, amount, income/expense, account; or debit/credit columns for journals). Yayoi\'s import format (25 columns with no header row, first column 2000/2110/2100/2101; also freee\'s "弥生会計" journal export) is recognized without headers. Rows without tax (salaries, taxes, non-taxable) are skipped and counted by reason. In Yayoi\'s format amounts are tax-included and the tax columns are subtracted; rows whose columns do not line up, or whose tax is larger than the amount, are held and listed in read.heldLines (1-based); in multi-line slips (2110-2101) every row takes the first row\'s date, and rows that had another date are in read.dateMovedLines; 2100/2101 rows without a 2110 head use their own date and are in read.noSlipHeadLines (part of a slip may be missing). Rows without a readable date are in the totals but not in the months. If any row has no readable date, the totals are not scaled to one year. ' +
     'Returns the totals, what was skipped, the comparison, and openInBrowser to check the totals on the site. Do not include names or account numbers in the CSV. ' + DISCLAIMER,
   inputSchema: {
     type: 'object',
@@ -441,6 +441,7 @@ TOOLS.push({
         problems: [{ field: 'csv', message: 'No taxable rows could be read.' }],
         columnsFound: Object.fromEntries(Object.entries(res.map || {}).map(([k, i]) => [k, res.headers[i]])),
         skipped: res.skipped, rows: res.rows,
+        ...(res.read && res.read.yayoi ? { yayoiFormat: true, heldLines: res.read.yayoiHeld || [] } : {}),
       };
     }
     // Rows without a readable date make the period unknown, so the totals are not scaled (same rule as the site).
@@ -454,7 +455,7 @@ TOOLS.push({
         journal: res.journal, amountsIncludedTax: res.included,
         from: res.from || null, to: res.to || null, months: res.months,
         undatedRows: res.undated || 0,
-        ...(res.read && res.read.yayoi ? { yayoiFormat: true, heldLines: res.read.yayoiHeld || [], dateMovedLines: res.read.yayoiDateMoved || [] } : {}),
+        ...(res.read && res.read.yayoi ? { yayoiFormat: true, heldLines: res.read.yayoiHeld || [], dateMovedLines: res.read.yayoiDateMoved || [], noSlipHeadLines: res.read.yayoiNoHead || [] } : {}),
         columnsFound: Object.fromEntries(Object.entries(res.map).map(([k, i]) => [k, res.headers[i]])),
       },
       totalsExcludingTax: { sales8: res.totals.saleR, sales10: res.totals.saleS, purchases8: res.totals.buyR, purchases10: res.totals.buyS },

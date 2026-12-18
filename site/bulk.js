@@ -76,8 +76,6 @@
   var YAYOI_FLAG = /^2(000|1[01][01])$/;
   function blank(r) { return !r.some(function (v) { return String(v || '').trim(); }); }
   function cell(r, i) { return String(r[i] === undefined ? '' : r[i]).trim(); }
-  // 調整の欄（Y列）に弥生が認める値。yes・true・on・1・-1＝あり、no・false・0・空＝なし
-  var YAYOI_ADJ = /^(yes|no|true|false|on|1|-1|0|)$/i;
   function numOrEmpty(v) { return v === '' || isFinite(K.num(v)); }
   // ファイルの頭が識別フラグで始まる時だけ、弥生の形式かを細かく調べる（ふつうの表を二度読まない）
   function looksYayoi(text) { return /^\uFEFF?\s*"?2(000|1[01][01])"?\s*[,\t]/.test(String(text || '')); }
@@ -91,36 +89,44 @@
     if (!t.read.noHeader) return null;
     var rows = t.rows.filter(function (r) { return !blank(r); });
     if (!rows.length || !rows.every(function (r) { return YAYOI_FLAG.test(cell(r, 0)); })) return null;
-    var ok = 0, held = [], moved = [], start = '', inSlip = false;
+    var ok = 0, shaped = 0, held = [], moved = [], noHead = [], start = '', inSlip = false;
     // 金額の欄と消費税額の欄の組（借方・貸方）。消費税額が金額を超える行は、入力の誤りとして確認待ちにする
-    function taxOk(a, x) { return a === '' || x === '' || Math.abs(K.num(x)) <= Math.abs(K.num(a)); }
+    // 金額と消費税額の符号が逆（どちらも0でない）の行も、入力の誤りとみなす
+    function taxOk(a, x) {
+      if (a === '' || x === '') return true;
+      var n = K.num(a), v = K.num(x);
+      return Math.abs(v) <= Math.abs(n) && !(n * v < 0);
+    }
     var out = rows.map(function (r) {
       var flag = cell(r, 0), row = r.slice();
       row.line = r.line;
       var shape = r.length >= 25 && r.slice(25).every(function (v) { return !String(v || '').trim(); }) &&
         numOrEmpty(cell(r, 8)) && numOrEmpty(cell(r, 9)) && numOrEmpty(cell(r, 14)) && numOrEmpty(cell(r, 15)) &&
-        (cell(r, 8) !== '' || cell(r, 14) !== '') && YAYOI_ADJ.test(cell(r, 24));
+        (cell(r, 8) !== '' || cell(r, 14) !== '');
+      // 調整の欄（Y列）は、チェックなしなら どんな文字でもよい決まりなので、見分けには使わない
       var taxBad = shape && !(taxOk(cell(r, 8), cell(r, 9)) && taxOk(cell(r, 14), cell(r, 15)));
       var d = cell(r, 3);
       if (flag === '2110') { start = d; inSlip = true; }
       else if ((flag === '2100' || flag === '2101') && inSlip) {
         // 弥生の決まり：複数行の伝票の2行目からは、1行目の日付が使われる。違う日付が書かれていたら知らせる
-        if (d && d !== start) moved.push(r.line);
+        if (d && (K.date(d) || d) !== (K.date(start) || start)) moved.push(r.line);
         d = start;
-      }
+      } else if (flag === '2100' || flag === '2101') noHead.push(r.line); // 先頭（2110）が無い：その行の日付で数える
       row[3] = d;
       if (flag === '2000' || flag === '2111' || flag === '2101') { start = ''; inSlip = false; }
       // 並びが合わない行と、消費税額が金額を超える行は読まずに確認待ち。日付だけが無い・読めない行は、ほかの表と同じく「日付の読めない行」として数える
+      if (shape) shaped++;
       if (!shape || taxBad) { row.yheld = true; held.push(r.line); if (taxBad) row.ytax = true; }
       else if (d && K.date(d)) ok++;
       return row;
     });
-    if (!ok) return null;
+    // 並びの合う行が1つも無ければ弥生の形式とみなさない（消費税額の誤りだけで全部が確認待ちの時は、弥生の形式として理由を出す）
+    if (!ok && !(shaped && shaped === held.length && rows.every(function (r) { return r.length >= 25; }))) return null;
     var width = out.reduce(function (n, r) { return Math.max(n, r.length); }, 0), headers = [];
     for (var c = 0; c < width; c++) headers.push(YAYOI_HEADERS[c] || (c + 1) + '列目');
     var map = {};
     Object.keys(YAYOI_MAP).forEach(function (k) { map[k] = YAYOI_MAP[k]; });
-    var read = Object.assign({}, t.read, { noHeader: false, yayoi: true, yayoiHeld: held, yayoiDateMoved: moved });
+    var read = Object.assign({}, t.read, { noHeader: false, yayoi: true, yayoiHeld: held, yayoiDateMoved: moved, yayoiNoHead: noHead });
     return { headers: headers, map: map, rows: out, headerRow: -1, truncated: t.truncated, read: read };
   }
 
@@ -151,8 +157,8 @@
     function skip(reason) { skipped[reason] = (skipped[reason] || 0) + 1; }
     function add(c, amount, taxV, sign) {
       if (!has(amount)) { skip('金額が読めない'); return false; }
-      // 税額の列が0や空の時は、税率で割り戻す
-      var ex = included ? (has(taxV) && taxV > 0 ? amount - taxV : amount / (1 + RATE[c.rate])) : amount;
+      // 税額の列が0や空の時、金額と符号が逆の時は、税率で割り戻す（返品などマイナスの行は、マイナスの税額をそのまま使う）
+      var ex = included ? (has(taxV) && taxV !== 0 && taxV * amount > 0 ? amount - taxV : amount / (1 + RATE[c.rate])) : amount;
       var k = c.side + (c.rate === 's' ? 'S' : 'R');
       totals[k] += ex * sign;
       counts[k]++;
