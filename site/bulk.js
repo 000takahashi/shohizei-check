@@ -273,12 +273,17 @@
       // 片方の税区分の列が最初から無い時は、その側の勘定科目を見る。売上・仕入れ・経費らしい科目があれば、課税かどうか分からないので確かめを求める
       // （現金・預金・売掛金などの側は今までどおり止めない。税率は推し量らない）
       var plWord = /売上|仕入|収入|収益|費|料|代|損|購入/, bsWord = /売掛|買掛|未払|未収|前払|前受|預|現金|借入|貸付|事業主|仮[払受]|立替|源泉/;
-      var looksPL = function (acct, amt) { acct = nk(acct); return !!acct && plWord.test(acct) && !bsWord.test(acct) && has(K.num(amt)) && K.num(amt) !== 0; };
+      // 「売上」「仕入」を含む科目は、「現金売上」「仕入高（買掛）」のように資産・負債の言葉が付いていても売上・仕入れとみなす
+      var looksPL = function (acct, amt) { acct = nk(acct); return !!acct && (/売上|仕入/.test(acct) || (plWord.test(acct) && !bsWord.test(acct))) && (amt === null || (has(K.num(amt)) && K.num(amt) !== 0)); };
+      // 勘定科目と金額の列は、選び直しで外されても、元の表で見つかった列で確かめる（外しただけで確かめが消えない）
+      var keep = function (k) { return map[k] !== undefined ? map[k] : t.map[k]; };
       ['debit', 'credit'].forEach(function (sd) {
         var label = sd === 'debit' ? '借方の税区分' : '貸方の税区分';
-        if (map[sd + 'Cat'] !== undefined || t.map[sd + 'Cat'] !== undefined || map[sd + 'Account'] === undefined) return;
+        var ac = keep(sd + 'Account'), am = keep(sd + 'Amount');
+        if (map[sd + 'Cat'] !== undefined || t.map[sd + 'Cat'] !== undefined || ac === undefined) return;
         for (var pi = 0; pi < t.rows.length; pi++) {
-          if (looksPL(get(t.rows[pi], map, sd + 'Account'), get(t.rows[pi], map, sd + 'Amount'))) { unresolved.push(label); noCatSide.push(label); return; }
+          var pr = t.rows[pi];
+          if (looksPL(pr[ac], am === undefined ? null : pr[am])) { unresolved.push(label); noCatSide.push(label); return; }
         }
       });
       if (needD && map.debitAmount === undefined) unresolved.push('借方の金額');
