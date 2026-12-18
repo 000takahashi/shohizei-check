@@ -442,3 +442,9 @@ test('依頼文94：列が決まらない時、AI 向けの答えは数字・比
   assert.equal(d.read.provisional, false);
   assert.ok(d.comparison && d.openInBrowser);
 });
+
+test('依頼文95：税抜きの帳簿は AI 向けの答えでも数字が返る', () => {
+  const c = TOOL.summarize_ledger_csv.run({ csv: '日付,税区分,税抜金額,消費税,内消費税\r\n2026/04/01,課対仕入10%,10800,900,980\r\n', annualize: false });
+  assert.equal(c.read.provisional, false);
+  assert.equal(c.totalsExcludingTax.purchases10, 10800);
+});

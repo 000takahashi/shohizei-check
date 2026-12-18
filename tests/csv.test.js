@@ -789,19 +789,19 @@ test("依頼文94：決まらなかった税額の列は、ほかの列を選び
   const r = B.run(t, {});
   assert.deepEqual(r.colUnsure, ['税額']);
   assert.ok(!B.isFinal(r));
-  const moved = B.run(t, { unsure: r.colUnsure }, Object.assign({}, r.map, { amount: 2 }));
+  const moved = B.run(t, {}, Object.assign({}, r.map, { amount: 2 }));
   assert.ok(moved.unresolved.indexOf('税額') !== -1);
   assert.ok(!B.isFinal(moved));
-  assert.ok(B.isFinal(B.run(t, { unsure: r.colUnsure }, Object.assign({}, r.map, { tax: 3 }))));
-  assert.ok(B.isFinal(B.run(t, { unsure: r.colUnsure, taxFromRate: true }, r.map)));
+  assert.ok(B.isFinal(B.run(t, {}, Object.assign({}, r.map, { tax: 3 }))));
+  assert.ok(B.isFinal(B.run(t, { taxFromRate: true }, r.map)));
 });
 
-test("依頼文94：opt.unsure の税額は、ほかの列を選んだ後も unresolved に残る", () => {
+test("依頼文94：税額らしい列が残る間は、ほかの列を選んだ後も unresolved に残る", () => {
   const t = '日付,税区分,金額,消費税\r\n2026/04/01,課対仕入10%,11000,1000\r\n';
   const map = { date: 0, taxCat: 1, amount: 2 };
-  assert.deepEqual(B.run(t, { unsure: ['税額'] }, map).unresolved, ['税額']);
-  assert.deepEqual(B.run(t, { unsure: ['税額'] }, Object.assign({ tax: 3 }, map)).unresolved, []);
-  assert.deepEqual(B.run(t, { unsure: ['税額'], taxFromRate: true }, map).unresolved, []);
+  assert.deepEqual(B.run(t, {}, map).unresolved, ['税額']);
+  assert.deepEqual(B.run(t, {}, Object.assign({ tax: 3 }, map)).unresolved, []);
+  assert.deepEqual(B.run(t, { taxFromRate: true }, map).unresolved, []);
   assert.equal(B.isFinal(null), false);
 });
 
@@ -833,4 +833,54 @@ test("依頼文94：5%の境目も整数で比べる（1,100円の税額94〜106
   assert.equal(odd(105), 0);
   assert.equal(odd(94), 1);
   assert.equal(odd(106), 1);
+});
+
+test("依頼文95 A-1：税区分と税額が両方決まらない表は、税区分だけ選んでも税額が仮のまま", () => {
+  const t = '日付,消費税コード,消費税の区分,金額,消費税,内消費税\r\n2026/04/01,課対仕入10%,課対仕入10%,10800,900,980\r\n';
+  assert.deepEqual(B.run(t, {}).unresolved, ['税区分', '税額']);
+  const cat = { date: 0, taxCat: 1, amount: 3 };
+  const r = B.run(t, {}, cat);
+  assert.deepEqual(r.unresolved, ['税額']);
+  assert.ok(!B.isFinal(r));
+  // 順番を変えて、税額を先に選んでも、税区分が決まるまで仮のまま
+  assert.deepEqual(B.run(t, {}, { date: 0, amount: 3, tax: 4 }).unresolved, ['税区分']);
+  const a = B.run(t, {}, Object.assign({ tax: 4 }, cat));
+  assert.ok(B.isFinal(a));
+  assert.equal(a.totals.buyS, 9900);
+  const b = B.run(t, {}, Object.assign({ tax: 5 }, cat));
+  assert.ok(B.isFinal(b));
+  assert.equal(b.totals.buyS, 9820);
+  const c = B.run(t, { taxFromRate: true }, cat);
+  assert.ok(B.isFinal(c));
+  assert.equal(c.totals.buyS, 9818);
+  // 選んだ税額の列を外すと、また仮に戻る
+  assert.ok(!B.isFinal(B.run(t, {}, cat)));
+});
+
+test("依頼文95 A-2：金額の列を外した時・集計できた取引が0件の時は確定しない", () => {
+  const t = '日付,税区分,金額,消費税額\r\n2026/04/01,課対仕入10%,10800,900\r\n';
+  assert.ok(B.isFinal(B.run(t, {})));
+  const r = B.run(t, {}, { date: 0, taxCat: 1, tax: 3 });
+  assert.deepEqual(r.unresolved, ['金額']);
+  assert.ok(!B.isFinal(r));
+  // 列はそろっていても、集計できた取引が0件なら確定しない
+  const z = B.run('日付,税区分,金額\r\n2026/04/01,対象外,1000\r\n', {});
+  assert.equal(z.used, 0);
+  assert.ok(!B.isFinal(z));
+  // 返品で合計が0円でも、取引があれば確定する
+  const back = B.run('日付,税区分,金額,消費税額\r\n2026/04/01,課対仕入10%,11000,1000\r\n2026/04/02,課対仕入10%,-11000,-1000\r\n', {});
+  assert.equal(back.totals.buyS, 0);
+  assert.ok(B.isFinal(back));
+});
+
+test("依頼文95 B-1：税抜きの金額なら、税額の列が決まらなくても止めない（税込みに戻すと仮に戻る）", () => {
+  for (const head of ['税抜金額', '本体金額']) {
+    const t = `日付,税区分,${head},消費税,内消費税\r\n2026/04/01,課対仕入10%,10800,900,980\r\n`;
+    const r = B.run(t, {});
+    assert.equal(r.included, false, head);
+    assert.deepEqual(r.unresolved, [], head);
+    assert.equal(r.totals.buyS, 10800, head);
+    assert.deepEqual(B.run(t, { included: true }).unresolved, ['税額'], head);
+    assert.deepEqual(B.run(t, { included: false }, r.map).unresolved, [], head);
+  }
 });

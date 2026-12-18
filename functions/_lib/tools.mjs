@@ -459,7 +459,7 @@ TOOLS.push({
           columnsFound: Object.fromEntries(Object.entries(res.map || {}).map(([k, i]) => [k, res.headers[i]])),
         },
         totalsExcludingTax: null, annualScale: null, annualAmounts: null, comparison: null, openInBrowser: null,
-        note: 'The columns for ' + undecided.join(' and ') + ' could not be decided automatically, so no totals are returned. Ask the person which column holds the tax category and the tax amount, or have them choose the columns on the site (' + SITE + '/#bulk). ' + (undecided.indexOf('税区分') === -1 ? 'If the person wants the tax computed from each tax category\'s rate instead of a written tax column, call again with taxFromRate: true.' : 'Rename the tax category column to 税区分 and call again.'),
+        note: 'The columns for ' + undecided.join(' and ') + ' could not be decided automatically, so no totals are returned. Ask the person which column holds the tax category and the tax amount, or have them choose the columns on the site (' + SITE + '/#bulk). ' + (undecided.indexOf('税区分') === -1 ? 'If the person wants the tax computed from each tax category\'s rate instead of a written tax column, call again with taxFromRate: true. If the amounts exclude tax, call again with amountsIncludeTax: \'no\' (no tax column is needed then).' : 'Rename the tax category column to 税区分 and call again.'),
         page: SITE + '/', disclaimer: DISCLAIMER,
       };
     }

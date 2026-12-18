@@ -156,27 +156,45 @@
     // 「消費税」「内消費税」「消費税（円）」のように見出しがそれだけの列も、税区分に使っていなければ税額の列とみなす
     // 列の決め方の順番：1 はっきりした見出し → 2 値の特徴（税率・コード・金額） → 3 決められなければ選ばずに知らせる → 4 利用者が選んだ列を優先
     var colUnsure = [];
+    var hk = function (i) { return nk(t.headers[i]).replace(/[\s()（）\[\]［］「」【】]/g, ''); };
+    var usedCols = function () { return Object.keys(map).map(function (k) { return map[k]; }); };
+    var notTax = new RegExp(TAX_NOT.join('|'));
+    // 値の種類：空（「-」「－」などの記号だけも空とみなす）・税率（10% など）・数字・文字
+    var kindOf = function (v) {
+      v = nk(String(v === undefined ? '' : v)).trim();
+      if (!v || /^[-‐−–—―ー─]+$/.test(v)) return '';
+      if (/^\d+(\.\d+)?\s*%$/.test(v)) return 'rate';
+      return isFinite(K.num(v)) ? 'num' : 'text';
+    };
+    // 上から200行の空でない値の種類を数える
+    var kinds = function (ci) {
+      var k = { rate: 0, num: 0, text: 0, n: 0 };
+      for (var ri = 0; ri < t.rows.length && k.n < 200; ri++) { var x = kindOf(t.rows[ri][ci]); if (x) { k[x]++; k.n++; } }
+      return k;
+    };
+    var allNum = function (ci) { var k = kinds(ci); return k.n > 0 && k.num === k.n; };
+    var allCat = function (ci) { var k = kinds(ci); return k.n > 0 && k.num === 0; };
+    // 金額を表さない見出し（コード・区分・税率など）は、数字が並んでいても税額にしない
+    var notAmountHead = /コード|区分|率|番号|code|no$|id$/i;
+    // 見出しが「消費税額」「…円」のように額と分かる列はそのまま候補。「消費税」「内消費税」のように額か分からない見出しは、
+    // 値が税区分の税率から出る額の半分〜1.5倍に収まる行が8割以上の時だけ候補にする（コードの数字を税額と取り違えない）
+    var looksTax = function (c, tc) {
+      if (tc === undefined || map.amount === undefined) return false;
+      var n = 0, ok = 0;
+      for (var ri = 0; ri < t.rows.length && n < 200; ri++) {
+        var row = t.rows[ri], v = K.num(row[c]), a = K.num(row[map.amount]);
+        // 空・「-」・0の行は数えない（0の行は、集計の時にその行だけ税率から計算する）
+        if (!kindOf(row[c]) || !isFinite(v) || !v || !isFinite(a) || !a) continue;
+        var cl = classify(row[tc], get(row, map, 'dir'), get(row, map, 'account'));
+        if (cl.skip) continue;
+        n++;
+        // 税率から出る額 want = |a|×P/(100+P) の半分〜1.5倍：2×|v|×(100+P) が |a|×P 以上、3×|a|×P 以下
+        var p = PCT[cl.rate], lhs = 2 * Math.abs(v) * (100 + p), base = Math.abs(a) * p;
+        if (lhs >= base && lhs <= 3 * base) ok++;
+      }
+      return n > 0 && ok * 5 >= n * 4;
+    };
     if (!mapOverride && !yayoi) {
-      var hk = function (i) { return nk(t.headers[i]).replace(/[\s()（）\[\]［］「」【】]/g, ''); };
-      var usedCols = function () { return Object.keys(map).map(function (k) { return map[k]; }); };
-      var notTax = new RegExp(TAX_NOT.join('|'));
-      // 値の種類：空（「-」「－」などの記号だけも空とみなす）・税率（10% など）・数字・文字
-      var kindOf = function (v) {
-        v = nk(String(v === undefined ? '' : v)).trim();
-        if (!v || /^[-‐−–—―ー─]+$/.test(v)) return '';
-        if (/^\d+(\.\d+)?\s*%$/.test(v)) return 'rate';
-        return isFinite(K.num(v)) ? 'num' : 'text';
-      };
-      // 上から200行の空でない値の種類を数える
-      var kinds = function (ci) {
-        var k = { rate: 0, num: 0, text: 0, n: 0 };
-        for (var ri = 0; ri < t.rows.length && k.n < 200; ri++) { var x = kindOf(t.rows[ri][ci]); if (x) { k[x]++; k.n++; } }
-        return k;
-      };
-      var allNum = function (ci) { var k = kinds(ci); return k.n > 0 && k.num === k.n; };
-      var allCat = function (ci) { var k = kinds(ci); return k.n > 0 && k.num === 0; };
-      // 金額を表さない見出し（コード・区分・税率など）は、数字が並んでいても税額にしない
-      var notAmountHead = /コード|区分|率|番号|code|no$|id$/i;
       // 見出しで選んだ税額の列も、値が全部数字（空と「-」を除く）の時だけ使う
       if (map.tax !== undefined) {
         var th = hk(map.tax);
@@ -192,27 +210,8 @@
         if (usedCols().indexOf(ci) === -1 && /消費税/.test(hk(ci)) && !notTax.test(hk(ci)) && kinds(ci).n > 0) cand.push(ci);
       }
       var catC = cand.filter(allCat);
-      // 見出しが「消費税額」「…円」のように額と分かる列はそのまま候補。「消費税」「内消費税」のように額か分からない見出しは、
-      // 値が税区分の税率から出る額の半分〜1.5倍に収まる行が8割以上の時だけ候補にする（コードの数字を税額と取り違えない）
-      var looksTax = function (c) {
-        var tc = map.taxCat !== undefined ? map.taxCat : catC.length === 1 ? catC[0] : undefined;
-        if (tc === undefined || map.amount === undefined) return false;
-        var n = 0, ok = 0;
-        for (var ri = 0; ri < t.rows.length && n < 200; ri++) {
-          var row = t.rows[ri], v = K.num(row[c]), a = K.num(row[map.amount]);
-          // 空・「-」・0の行は数えない（0の行は、集計の時にその行だけ税率から計算する）
-          if (!kindOf(row[c]) || !isFinite(v) || !v || !isFinite(a) || !a) continue;
-          var cl = classify(row[tc], get(row, map, 'dir'), get(row, map, 'account'));
-          if (cl.skip) continue;
-          n++;
-          // 税率から出る額 want = |a|×P/(100+P) の半分〜1.5倍：2×|v|×(100+P) が |a|×P 以上、3×|a|×P 以下
-          var p = PCT[cl.rate], lhs = 2 * Math.abs(v) * (100 + p), base = Math.abs(a) * p;
-          if (lhs >= base && lhs <= 3 * base) ok++;
-        }
-        return n > 0 && ok * 5 >= n * 4;
-      };
       var taxC = cand.filter(function (c) {
-        return allNum(c) && !notAmountHead.test(hk(c)) && (/額|円$/.test(hk(c)) || looksTax(c));
+        return allNum(c) && !notAmountHead.test(hk(c)) && (/額|円$/.test(hk(c)) || looksTax(c, map.taxCat !== undefined ? map.taxCat : catC.length === 1 ? catC[0] : undefined));
       });
       var odd = cand.filter(function (c) { return catC.indexOf(c) === -1 && taxC.indexOf(c) === -1; });
       if (map.taxCat === undefined) {
@@ -240,12 +239,26 @@
       ? (yayoi || (/税抜|本体/.test(amountHead) ? false : /税込/.test(amountHead) ? true : guessIncluded(cats)))
       : !!opt.included;
 
+    // 使っていない列で、税額らしい列（見出しに「消費税」か「税額」・値が全部数字・コードや区分でない）。
+    // 税区分が決まっていれば、額か分からない見出しは税率から出る額と照らす。決まっていなければ照らせないので候補に残す
+    function taxLeft() {
+      var used = Object.keys(map).map(function (k) { return map[k]; });
+      var out = [];
+      for (var ci = 0; ci < t.headers.length; ci++) {
+        var h = hk(ci);
+        if (used.indexOf(ci) !== -1 || !(/消費税/.test(h) || /^(内|うち)?税額円?$/.test(h)) || notTax.test(h) || notAmountHead.test(h) || !allNum(ci)) continue;
+        if (/額|円$/.test(h) || map.taxCat === undefined || looksTax(ci, map.taxCat)) out.push(ci);
+      }
+      return out;
+    }
     // まだ決まっていない列（税区分が無い・自動で決められなかった列）。決まるまで結果は仮の集計
     var unresolved = [];
     if (!journal && map.taxCat === undefined) unresolved.push('税区分');
-    // 税額の列が決まらなかった事は、利用者が税額の列を選ぶか「税率から計算し直す」を選ぶまで残す（opt.unsure は最初の読み込みの colUnsure）
-    var taxUnsure = colUnsure.indexOf('税額') !== -1 || (opt.unsure || []).indexOf('税額') !== -1;
-    if (taxUnsure && map.tax === undefined && !fromRate) unresolved.push('税額');
+    // 税額の列は、列を選び直すたびに今の当てはめから判定し直す（前の状態を持ち越さない）。
+    // 金額が税込みで、税額の列も「税率から計算し直す」も選ばれておらず、使っていない列に税額らしい列が残っている間は仮の集計
+    if (!journal && !yayoi && included && map.tax === undefined && !fromRate && taxLeft().length) unresolved.push('税額');
+    // 金額の列が無い時も仮の集計（0円で試算を上書きしない）
+    if (journal ? map.amount === undefined && map.debitAmount === undefined && map.creditAmount === undefined : map.amount === undefined) unresolved.push('金額');
     var totals = { saleR: 0, saleS: 0, buyR: 0, buyS: 0 };
     var counts = { saleR: 0, saleS: 0, buyR: 0, buyS: 0 };
     var byMonth = {}, rowYm = '', rowLine = 0, cut = 0, rateOdd = {}, taxOdd = [], taxOddCount = 0, lastOdd = -1;
@@ -262,7 +275,7 @@
         var usable = wrote && taxV * amount > 0 && Math.abs(taxV) <= Math.abs(amount);
         ex = usable ? amount - taxV : amount / (1 + RATE[c.rate]);
         // 気づく：書かれた税額が、税率から出る額と5%（少なくとも2円）より離れている行は知らせるだけ（金額は変えない）。
-        // 列の当てはめで税額の列を外せば、税率から計算し直せる
+        // 「税率から計算し直す」（opt.taxFromRate）を選べば、税率から計算し直せる
         if (wrote) {
           // 税率から出る額との差が5%（少なくとも2円）より大きいか：|税額×(100+P) − 金額×P|×20 と max(40×(100+P), |金額×P|) を比べる
           var p2 = PCT[c.rate], diff20 = Math.abs(taxV * (100 + p2) - amount * p2) * 20, lim20 = Math.max(40 * (100 + p2), Math.abs(amount * p2));
@@ -358,7 +371,7 @@
     '・名前・口座番号などの個人情報は入れないでください。説明の文章は付けず、CSVだけを出してください。';
 
   // 集計の結果を外へ渡してよいか（試算・月ごとの見通し・AI の答えの比較とリンク）。ここ1か所で決める
-  function isFinal(res) { return !!res && !(res.unresolved && res.unresolved.length); }
+  function isFinal(res) { return !!res && !(res.unresolved && res.unresolved.length) && res.used > 0; }
 
   return { isFinal: isFinal, FIELDS: FIELDS, classify: classify, guessIncluded: guessIncluded, run: run, canScale: canScale, toForm: toForm, SAMPLE: SAMPLE, AI_PROMPT: AI_PROMPT };
 });
