@@ -15,7 +15,7 @@
   var FIELDS = [
     { key: 'date', label: '日付', words: ['取引日', '発生日', '伝票日付', '計上日', '日付', '年月日', 'date'] },
     { key: 'taxCat', label: '税区分', words: ['税区分', '消費税区分', '課税区分', '税率', '消費税'], not: SIDES.concat(['税額', '金額']) },
-    { key: 'amount', label: '金額', words: ['税込金額', '金額', '取引金額', '支払金額', 'amount'], not: SIDES.concat(['税額', '本体']) },
+    { key: 'amount', label: '金額', words: ['税込金額', '金額', '取引金額', '支払金額', '本体金額', '税抜金額', 'amount'], not: SIDES.concat(['税額']) },
     { key: 'tax', label: '税額（金額が税込みの時）', words: ['消費税額', '税額'], not: SIDES.concat(TAX_NOT) },
     { key: 'dir', label: '収入・支出', words: ['収支区分', '収支', '入出金', '取引区分', '区分'], not: SIDES.concat(['税']) },
     { key: 'account', label: '勘定科目', words: ['勘定科目', '科目'], not: SIDES.concat(['補助']) },
@@ -150,12 +150,22 @@
     var t = (looksYayoi(text) && readYayoi(text)) || K.table(text, FIELDS);
     var yayoi = !!t.read.yayoi;
     var map = mapOverride || t.map, taxColDropped = '';
-    // 自動で選んだ税額の列は、見出しに「消費税」があるか、見出しが「税額」だけの時に限って使う（源泉徴収税額などを取り違えない）
-    if (!mapOverride && !yayoi && map.tax !== undefined) {
-      var th = nk(t.headers[map.tax]).replace(/[\s()（）\[\]［］「」【】]/g, '');
-      if (!((/消費税/.test(th) && !new RegExp(TAX_NOT.join('|')).test(th)) || /^(内|うち)?税額円?$/.test(th))) {
-        taxColDropped = t.headers[map.tax];
-        map = Object.assign({}, map); delete map.tax;
+    // 税額の列を自動で選ぶのは、見出しが消費税の額と分かる時だけ（源泉徴収税額などを取り違えない）。
+    // 「消費税」「内消費税」「消費税（円）」のように見出しがそれだけの列も、税区分に使っていなければ税額の列とみなす
+    if (!mapOverride && !yayoi) {
+      var hk = function (i) { return nk(t.headers[i]).replace(/[\s()（）\[\]［］「」【】]/g, ''); };
+      if (map.tax !== undefined) {
+        var th = hk(map.tax);
+        if (!((/消費税/.test(th) && !new RegExp(TAX_NOT.join('|')).test(th)) || /^(内|うち)?税額円?$/.test(th))) {
+          taxColDropped = t.headers[map.tax];
+          map = Object.assign({}, map); delete map.tax;
+        }
+      }
+      if (map.tax === undefined) {
+        var taken = Object.keys(map).map(function (k) { return map[k]; });
+        for (var hi = 0; hi < t.headers.length; hi++) {
+          if (taken.indexOf(hi) === -1 && /^(内|うち)?消費税等?円?$/.test(hk(hi))) { map = Object.assign({}, map, { tax: hi }); taxColDropped = ''; break; }
+        }
       }
     }
     var amountHead = map.amount === undefined ? '' : nk(t.headers[map.amount]);
@@ -169,19 +179,24 @@
 
     var totals = { saleR: 0, saleS: 0, buyR: 0, buyS: 0 };
     var counts = { saleR: 0, saleS: 0, buyR: 0, buyS: 0 };
-    var byMonth = {}, rowYm = '', rowLine = 0, cut = 0, rateOdd = {}, taxOdd = [];
+    var byMonth = {}, rowYm = '', rowLine = 0, cut = 0, rateOdd = {}, taxOdd = [], taxOddCount = 0, lastOdd = -1;
+    function noteOdd() { if (rowLine === lastOdd) return; lastOdd = rowLine; taxOddCount++; if (taxOdd.length < 1000) taxOdd.push(rowLine); }
     var skipped = {}, used = 0, from = '', to = '', dateIssues = {}, undated = 0, undatedLines = [];
     function skip(reason) { skipped[reason] = (skipped[reason] || 0) + 1; }
     function add(c, amount, taxV, sign) {
       if (!has(amount)) { skip('金額が読めない'); return false; }
-      // 税額の列は、金額と同じ符号で、税区分の税率から出る額に近い時だけ使う（返品などマイナスの行は、マイナスの税額をそのまま使う）。
-      // 空・0・符号が逆・税率と合わない時は、税率で割り戻す。合わない行は知らせる（別の税の列を選んだ時などの守り）
-      var ex = amount;
+      // 金額を決める：書かれた税額があれば、それを引く（返品などマイナスの行は、マイナスの税額をそのまま）。
+      // 税額が空か0の時、税額が金額より大きいか符号が逆の時だけ、税区分の税率で割り戻す。
+      var ex = amount, wrote = included && has(taxV) && taxV !== 0;
       if (included) {
-        var want = amount * RATE[c.rate] / (1 + RATE[c.rate]);
-        var fit = has(taxV) && taxV !== 0 && taxV * amount > 0 && Math.abs(taxV - want) <= Math.max(2, Math.abs(want) * 0.05);
-        if (has(taxV) && taxV !== 0 && !fit && taxOdd.length < 1000) taxOdd.push(rowLine);
-        ex = fit ? amount - taxV : amount / (1 + RATE[c.rate]);
+        var usable = wrote && taxV * amount > 0 && Math.abs(taxV) <= Math.abs(amount);
+        ex = usable ? amount - taxV : amount / (1 + RATE[c.rate]);
+        // 気づく：書かれた税額が、税率から出る額と5%（少なくとも2円）より離れている行は知らせるだけ（金額は変えない）。
+        // 列の当てはめで税額の列を外せば、税率から計算し直せる
+        if (wrote) {
+          var r = RATE[c.rate], diff = Math.abs(taxV * (1 + r) - amount * r), lim = Math.max(2 * (1 + r), Math.abs(amount * r) * 0.05);
+          if (!usable || diff > lim + 1e-6) noteOdd();
+        }
       }
       var k = c.side + (c.rate === 's' ? 'S' : 'R');
       totals[k] += ex * sign;
@@ -235,7 +250,7 @@
     if (from && to) months = (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 + Number(to.slice(5, 7)) - Number(from.slice(5, 7)) + 1;
     Object.keys(totals).forEach(function (k) { totals[k] = Math.round(totals[k]); });
     Object.keys(byMonth).forEach(function (ym) { Object.keys(byMonth[ym]).forEach(function (k) { byMonth[ym][k] = Math.round(byMonth[ym][k]); }); });
-    return { headers: t.headers, map: map, journal: journal, included: included, totals: totals, byMonth: byMonth, counts: counts, used: used, rows: t.rows.length, skipped: skipped, from: from, to: to, months: months, truncated: t.truncated, read: t.read, dateIssues: dateIssues, undated: undated, undatedLines: undatedLines, cut: cut, rateOdd: rateOdd, taxOdd: taxOdd.filter(function (v, j, a) { return a.indexOf(v) === j; }), taxColDropped: taxColDropped };
+    return { headers: t.headers, map: map, journal: journal, included: included, totals: totals, byMonth: byMonth, counts: counts, used: used, rows: t.rows.length, skipped: skipped, from: from, to: to, months: months, truncated: t.truncated, read: t.read, dateIssues: dateIssues, undated: undated, undatedLines: undatedLines, cut: cut, rateOdd: rateOdd, taxOdd: taxOdd, taxOddCount: taxOddCount, taxColDropped: taxColDropped };
   }
 
   /*

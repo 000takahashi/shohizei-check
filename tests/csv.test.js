@@ -547,11 +547,65 @@ test("源泉徴収税額などは消費税額の列として選ばない（見�
   }
 });
 
-test("税額の列が税率と合わない行は、税率で割り戻して知らせる（列を手で選んだ時も）", () => {
+test("書かれた税額はそのまま使い、税率と離れている行は知らせるだけ（列を手で選んだ時も）", () => {
   const t = '日付,税区分,金額,源泉徴収税額\r\n2026/04/01,課対仕入10%,110000,11231\r\n2026/04/02,課対仕入10%,11000,1000\r\n2026/04/03,課対仕入10%,-108,-9\r\n';
   const r = B.run(t, { included: true }, { date: 0, taxCat: 1, amount: 2, tax: 3 });
-  assert.equal(r.totals.buyS, 100000 + 10000 - 99);
+  assert.equal(r.totals.buyS, (110000 - 11231) + 10000 - 99);
   assert.deepEqual(r.taxOdd, [2]);
+  assert.equal(r.taxOddCount, 1);
+  // 税額の列を外せば、税率から計算する
+  assert.equal(B.run(t, { included: true }, { date: 0, taxCat: 1, amount: 2 }).totals.buyS, 100000 + 10000 - 98);
+  // 金額より大きい・符号が逆の税額は使わず、税率で割り戻して知らせる
+  const w = B.run('日付,税区分,金額,消費税額\r\n2026/04/01,課対仕入10%,1100,5000\r\n2026/04/02,課対仕入10%,-1100,100\r\n', { included: true });
+  assert.equal(w.totals.buyS, 0);
+  assert.deepEqual(w.taxOdd, [2, 3]);
+});
+
+test("複数の明細をまとめた行の税額（端数を切り捨てた合計）も、書かれたとおりに使う", () => {
+  const r = B.run('日付,税区分,金額,消費税額\r\n2026/04/01,課対仕入10%,10800,900\r\n', { included: true });
+  assert.equal(r.totals.buyS, 9900);
+  assert.deepEqual(r.taxOdd, [2]);
+});
+
+test("知らせの境目：税込1,100円は 95〜105円を税率どおり、94・106円を知らせる（どれも書かれた額を使う）", () => {
+  const one = (x) => B.run('日付,税区分,金額,消費税額\r\n2026/04/01,課対仕入10%,1100,' + x + '\r\n', { included: true });
+  for (const x of [95, 100, 105]) { assert.deepEqual(one(x).taxOdd, [], String(x)); assert.equal(one(x).totals.buyS, 1100 - x); }
+  for (const x of [94, 106]) { assert.deepEqual(one(x).taxOdd, [2], String(x)); assert.equal(one(x).totals.buyS, 1100 - x); }
+});
+
+test("税額が0や空の行は、税率から計算する", () => {
+  const r = B.run('日付,税区分,金額,消費税額\r\n2026/04/01,課対仕入10%,900,0\r\n2026/04/02,課対仕入10%,1100,\r\n', { included: true });
+  assert.equal(r.totals.buyS, 818 + 1000);
+  assert.deepEqual(r.taxOdd, []);
+});
+
+test("「消費税」「内消費税」「消費税（円）」だけの見出しの列も税額の列として使う（税区分の列は別にある時）", () => {
+  for (const h of ['消費税（円）', '消費税', '内消費税']) {
+    const x = B.run('日付,収支区分,勘定科目,税区分,金額,' + h + '\r\n2026/04/01,支出,仕入高,課対仕入10%,108,9\r\n', {});
+    assert.equal(x.map.tax, 5, h);
+    assert.equal(x.totals.buyS, 99, h);
+  }
+  // 消費税区分・消費税率は税額の列にしない
+  const y = B.run('日付,金額,消費税区分\r\n2026/04/01,1100,課対仕入10%\r\n', {});
+  assert.equal(y.map.tax, undefined);
+  assert.equal(y.map.taxCat, 2);
+});
+
+test("「本体金額」だけの表は税抜きとして読み、「税込金額」と両方ある時は税込金額だけを使う", () => {
+  const r = B.run('日付,収支区分,勘定科目,税区分,本体金額,消費税額\r\n2026/04/01,支出,仕入高,課対仕入10%,99,9\r\n', {});
+  assert.equal(r.included, false);
+  assert.equal(r.totals.buyS, 99);
+  const b = B.run('日付,税区分,税込金額,本体金額,消費税額\r\n2026/04/01,課対仕入10%,108,99,9\r\n', {});
+  assert.equal(b.map.amount, 2);
+  assert.equal(b.totals.buyS, 99);
+});
+
+test("税率と離れた行が1,000行を超えても、件数は全部数える", () => {
+  let t = '日付,税区分,金額,消費税額\r\n';
+  for (let i = 0; i < 1001; i++) t += '2026/04/01,課対仕入10%,1100,50\r\n';
+  const r = B.run(t, { included: true });
+  assert.equal(r.taxOdd.length, 1000);
+  assert.equal(r.taxOddCount, 1001);
 });
 
 test("金額の列の見出しが「税抜金額」なら、税抜きとして読む", () => {

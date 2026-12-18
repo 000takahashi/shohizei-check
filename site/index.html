@@ -3482,8 +3482,8 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
   // 税額の列の知らせ（消費税ではない列を外した時・税区分の税率と合わない行がある時）
   function taxNote(res) {
     var n = '';
-    if (res.taxColDropped) n += '「' + res.taxColDropped + '」の列は消費税額ではないと判断し、使っていません。消費税額の列なら、下の「列の当てはめ」で選んでください。';
-    if (res.taxOdd && res.taxOdd.length) n += '税額の列が、税区分の税率から出る額と合わない行が' + res.taxOdd.length + '行あります（' + res.taxOdd.slice(0, 10).join('・') + '行目' + (res.taxOdd.length > 10 ? 'など' : '') + '）。この行は税率から税抜きの金額を計算しています。';
+    if (res.taxColDropped) n += '「' + res.taxColDropped + '」の列は、消費税額の列かどうかを見分けられなかったため、自動では使っていません。消費税額の列でしたら、下の「列の当てはめ」でお選びください。';
+    if (res.taxOddCount) n += '書かれた税額が、税区分の税率から出る額と離れている行が' + res.taxOddCount.toLocaleString('ja-JP') + '行あります（' + res.taxOdd.slice(0, 10).join('・') + '行目' + (res.taxOddCount > 10 ? 'など' : '') + '）。複数の明細をまとめた行などでは正しいこともあるため、書かれた税額で計算しています（税額が金額より大きい行と、プラス・マイナスが逆の行だけは税率で計算）。税率から計算し直す時は、下の「列の当てはめ」で税額の列を外してください。';
     return n;
   }
 
