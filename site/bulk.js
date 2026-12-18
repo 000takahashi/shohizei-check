@@ -258,7 +258,21 @@
     // 金額が税込みで、税額の列も「税率から計算し直す」も選ばれておらず、使っていない列に税額らしい列が残っている間は仮の集計
     if (!journal && !yayoi && included && map.tax === undefined && !fromRate && taxLeft().length) unresolved.push('税額');
     // 金額の列が無い時も仮の集計（0円で試算を上書きしない）
-    if (journal ? map.amount === undefined && map.debitAmount === undefined && map.creditAmount === undefined : map.amount === undefined) unresolved.push('金額');
+    if (!journal) { if (map.amount === undefined) unresolved.push('金額'); }
+    else {
+      // 仕訳の形は、借方と貸方を分けて確かめる。集計する行がある側に金額の列が無いと、その側の売上や仕入れが丸ごと抜ける
+      var needD = false, needC = false;
+      for (var ji = 0; ji < t.rows.length && !(needD && needC); ji++) {
+        var jr = t.rows[ji];
+        if (!needD && map.debitCat !== undefined && !classify(get(jr, map, 'debitCat'), '', get(jr, map, 'debitAccount')).skip) needD = true;
+        if (!needC && map.creditCat !== undefined && !classify(get(jr, map, 'creditCat'), '', get(jr, map, 'creditAccount')).skip) needC = true;
+      }
+      // 元の表に借方・貸方の税区分があるのに、片方を外した時も決まっていない扱い（片側だけの表は止めない）
+      if (t.map.debitCat !== undefined && map.debitCat === undefined) unresolved.push('借方の税区分');
+      if (t.map.creditCat !== undefined && map.creditCat === undefined) unresolved.push('貸方の税区分');
+      if (needD && map.debitAmount === undefined) unresolved.push('借方の金額');
+      if (needC && map.creditAmount === undefined) unresolved.push('貸方の金額');
+    }
     var totals = { saleR: 0, saleS: 0, buyR: 0, buyS: 0 };
     var counts = { saleR: 0, saleS: 0, buyR: 0, buyS: 0 };
     var byMonth = {}, rowYm = '', rowLine = 0, cut = 0, rateOdd = {}, taxOdd = [], taxOddCount = 0, lastOdd = -1;

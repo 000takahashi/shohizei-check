@@ -448,3 +448,11 @@ test('依頼文95：税抜きの帳簿は AI 向けの答えでも数字が返�
   assert.equal(c.read.provisional, false);
   assert.equal(c.totalsExcludingTax.purchases10, 10800);
 });
+
+test('依頼文96：貸方の金額の列が無い仕訳は、AI 向けの答えでも数字・比較・リンクを返さない', () => {
+  const c = TOOL.summarize_ledger_csv.run({ csv: '日付,借方勘定科目,借方税区分,借方金額,貸方勘定科目,貸方税区分\r\n2026/04/01,仕入高,課対仕入10%,11000,現金,対象外\r\n2026/04/02,現金,対象外,22000,売上高,課税売上10%\r\n' });
+  assert.equal(c.read.provisional, true);
+  assert.deepEqual(c.read.columnsUndecided, ['貸方の金額']);
+  assert.equal(c.comparison, null);
+  assert.equal(c.openInBrowser, null);
+});

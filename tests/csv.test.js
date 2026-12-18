@@ -884,3 +884,32 @@ test("依頼文95 B-1：税抜きの金額なら、税額の列が決まらな�
     assert.deepEqual(B.run(t, { included: false }, r.map).unresolved, [], head);
   }
 });
+
+test("依頼文96：借方・貸方の仕訳で、片方の金額・税区分の列を外すと確定しない", () => {
+  const t = '日付,借方勘定科目,借方税区分,借方金額,貸方勘定科目,貸方税区分,貸方金額\r\n2026/04/01,仕入高,課対仕入10%,11000,現金,対象外,11000\r\n2026/04/02,現金,対象外,22000,売上高,課税売上10%,22000\r\n';
+  const r = B.run(t, {});
+  assert.ok(B.isFinal(r));
+  assert.equal(r.totals.saleS, 20000);
+  assert.equal(r.totals.buyS, 10000);
+  const drop = (k) => { const m = Object.assign({}, r.map); delete m[k]; return B.run(t, {}, m); };
+  assert.deepEqual(drop('debitAmount').unresolved, ['借方の金額']);
+  assert.deepEqual(drop('creditAmount').unresolved, ['貸方の金額']);
+  assert.deepEqual(drop('debitCat').unresolved, ['借方の税区分']);
+  assert.deepEqual(drop('creditCat').unresolved, ['貸方の税区分']);
+  for (const k of ['debitAmount', 'creditAmount', 'debitCat', 'creditCat']) assert.ok(!B.isFinal(drop(k)), k);
+  // 片方の金額の列が最初から無い表も確定しない
+  const noCredit = B.run('日付,借方勘定科目,借方税区分,借方金額,貸方勘定科目,貸方税区分\r\n2026/04/01,仕入高,課対仕入10%,11000,現金,対象外\r\n2026/04/02,現金,対象外,22000,売上高,課税売上10%\r\n', {});
+  assert.deepEqual(noCredit.unresolved, ['貸方の金額']);
+  // 片側だけで成り立つ表（貸方に集計する行が無い）は止めない
+  const oneSide = B.run('日付,借方勘定科目,借方税区分,借方金額,貸方勘定科目,貸方税区分\r\n2026/04/01,仕入高,課対仕入10%,11000,現金,対象外\r\n', {});
+  assert.ok(B.isFinal(oneSide));
+  assert.equal(oneSide.totals.buyS, 10000);
+});
+
+test("依頼文96：弥生の形式でも、片方の金額の列を外すと確定しない", () => {
+  const y = '2000,,,2026/04/02,仕入高,,,課対仕入込10%,11000,1000,現金,,,対象外,11000,0,,,,0,,,0,0,no\r\n2000,,,2026/04/03,現金,,,対象外,22000,0,売上高,,,課税売上込10%,22000,2000,,,,0,,,0,0,no\r\n';
+  const r = B.run(y, {});
+  assert.ok(B.isFinal(r));
+  const m = Object.assign({}, r.map); delete m.creditAmount;
+  assert.deepEqual(B.run(y, {}, m).unresolved, ['貸方の金額']);
+});
