@@ -782,3 +782,55 @@ test("識別フラグや日付が並ばない見出しなしの表は、弥生�
   const m = B.run(YAYOI, {}, { date: 3, taxCat: 13, amount: 14 });
   assert.deepEqual(m.map, { date: 3, taxCat: 13, amount: 14 });
 });
+
+test("依頼文94：決まらなかった税額の列は、ほかの列を選び直しても仮のまま（税額の列か税率を選ぶと確定）", () => {
+  // 税額らしい列が2つあり、どちらか決まらない表
+  const t = '日付,税区分,金額,消費税,内消費税\r\n2026/04/01,課対仕入10%,11000,1000,1000\r\n2026/04/02,課対仕入10%,11000,1000,1000\r\n';
+  const r = B.run(t, {});
+  assert.deepEqual(r.colUnsure, ['税額']);
+  assert.ok(!B.isFinal(r));
+  const moved = B.run(t, { unsure: r.colUnsure }, Object.assign({}, r.map, { amount: 2 }));
+  assert.ok(moved.unresolved.indexOf('税額') !== -1);
+  assert.ok(!B.isFinal(moved));
+  assert.ok(B.isFinal(B.run(t, { unsure: r.colUnsure }, Object.assign({}, r.map, { tax: 3 }))));
+  assert.ok(B.isFinal(B.run(t, { unsure: r.colUnsure, taxFromRate: true }, r.map)));
+});
+
+test("依頼文94：opt.unsure の税額は、ほかの列を選んだ後も unresolved に残る", () => {
+  const t = '日付,税区分,金額,消費税\r\n2026/04/01,課対仕入10%,11000,1000\r\n';
+  const map = { date: 0, taxCat: 1, amount: 2 };
+  assert.deepEqual(B.run(t, { unsure: ['税額'] }, map).unresolved, ['税額']);
+  assert.deepEqual(B.run(t, { unsure: ['税額'] }, Object.assign({ tax: 3 }, map)).unresolved, []);
+  assert.deepEqual(B.run(t, { unsure: ['税額'], taxFromRate: true }, map).unresolved, []);
+  assert.equal(B.isFinal(null), false);
+});
+
+test("依頼文94：税額0円の行があっても、税額の列を外さない", () => {
+  const r = B.run('日付,収支区分,勘定科目,税区分,金額,消費税\r\n2026/04/01,支出,仕入高,課対仕入10%,10800,900\r\n2026/04/02,支出,仕入高,課対仕入10%,0,0\r\n', {});
+  assert.equal(r.map.tax, 5);
+  assert.equal(r.totals.buyS, 9900);
+  assert.deepEqual(r.unresolved, []);
+});
+
+test("依頼文94：0.5倍・1.5倍の境目は整数で比べる（小数の誤差で外さない）", () => {
+  // 税込み1,100円の10%の税額は100円。1.5倍の150円、0.5倍の50円はちょうど境目で、使う
+  for (const [amt, tax] of [[110, 15], [1100, 150], [11000, 1500], [110000, 15000], [1100, 50], [11000, 500]]) {
+    const r = B.run(`日付,収支区分,勘定科目,税区分,金額,内消費税\r\n2026/04/01,支出,仕入高,課対仕入10%,${amt},${tax}\r\n`, {});
+    assert.equal(r.map.tax, 5, amt + '/' + tax);
+    assert.deepEqual(r.unresolved, [], amt + '/' + tax);
+  }
+  // 境目の外（151円・49円）は、税額の列とは決めない
+  for (const [amt, tax] of [[1100, 151], [1100, 49]]) {
+    const r = B.run(`日付,収支区分,勘定科目,税区分,金額,内消費税\r\n2026/04/01,支出,仕入高,課対仕入10%,${amt},${tax}\r\n`, {});
+    assert.equal(r.map.tax, undefined, amt + '/' + tax);
+  }
+});
+
+test("依頼文94：5%の境目も整数で比べる（1,100円の税額94〜106円）", () => {
+  const odd = (tax) => B.run(`日付,税区分,金額,消費税額\r\n2026/04/01,課対仕入10%,1100,${tax}\r\n`, {}).taxOddCount;
+  assert.equal(odd(100), 0);
+  assert.equal(odd(95), 0);
+  assert.equal(odd(105), 0);
+  assert.equal(odd(94), 1);
+  assert.equal(odd(106), 1);
+});

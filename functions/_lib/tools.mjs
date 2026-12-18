@@ -447,6 +447,22 @@ TOOLS.push({
         ...(res.read && res.read.yayoi ? { yayoiFormat: true, heldLines: res.read.yayoiHeld || [] } : {}),
       };
     }
+    // Columns the tool could not decide: no totals, no comparison and no link leave this tool (same single check as the site, B.isFinal).
+    if (!B.isFinal(res)) {
+      const undecided = res.unresolved || [];
+      return {
+        read: {
+          rows: res.rows, used: res.used, skipped: res.skipped, truncated: !!res.truncated,
+          ...(res.read && res.read.yayoi ? { yayoiFormat: true } : {}),
+          taxColumnIgnored: res.taxColDropped || null,
+          columnsUndecided: undecided, provisional: true,
+          columnsFound: Object.fromEntries(Object.entries(res.map || {}).map(([k, i]) => [k, res.headers[i]])),
+        },
+        totalsExcludingTax: null, annualScale: null, annualAmounts: null, comparison: null, openInBrowser: null,
+        note: 'The columns for ' + undecided.join(' and ') + ' could not be decided automatically, so no totals are returned. Ask the person which column holds the tax category and the tax amount, or have them choose the columns on the site (' + SITE + '/#bulk). ' + (undecided.indexOf('税区分') === -1 ? 'If the person wants the tax computed from each tax category\'s rate instead of a written tax column, call again with taxFromRate: true.' : 'Rename the tax category column to 税区分 and call again.'),
+        page: SITE + '/', disclaimer: DISCLAIMER,
+      };
+    }
     // Rows without a readable date make the period unknown, so the totals are not scaled (same rule as the site).
     const scale = a.annualize !== false && B.canScale(res) ? 12 / res.months : 1;
     const form = B.toForm(res, a.tenPercentSalesAre, scale);

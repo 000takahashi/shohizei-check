@@ -138,6 +138,8 @@
   function get(raw, map, key) { return map[key] === undefined ? '' : (raw[map[key]] === undefined ? '' : raw[map[key]]); }
   function has(v) { return typeof v === 'number' && isFinite(v); }
   var RATE = { c: 0.01, r: 0.08, s: 0.10 };
+  // 境目の比べ方は、税率を整数（%）にして掛け算でそろえる（小数の誤差で境目がずれない）
+  var PCT = { c: 1, r: 8, s: 10 };
 
   /*
    * opt = { included: true|false|'auto' }
@@ -198,14 +200,16 @@
         var n = 0, ok = 0;
         for (var ri = 0; ri < t.rows.length && n < 200; ri++) {
           var row = t.rows[ri], v = K.num(row[c]), a = K.num(row[map.amount]);
-          if (!kindOf(row[c]) || !isFinite(v) || !isFinite(a) || !a) continue;
+          // 空・「-」・0の行は数えない（0の行は、集計の時にその行だけ税率から計算する）
+          if (!kindOf(row[c]) || !isFinite(v) || !v || !isFinite(a) || !a) continue;
           var cl = classify(row[tc], get(row, map, 'dir'), get(row, map, 'account'));
           if (cl.skip) continue;
           n++;
-          var want = Math.abs(a) * RATE[cl.rate] / (1 + RATE[cl.rate]);
-          if (Math.abs(v) >= want * 0.5 && Math.abs(v) <= want * 1.5) ok++;
+          // 税率から出る額 want = |a|×P/(100+P) の半分〜1.5倍：2×|v|×(100+P) が |a|×P 以上、3×|a|×P 以下
+          var p = PCT[cl.rate], lhs = 2 * Math.abs(v) * (100 + p), base = Math.abs(a) * p;
+          if (lhs >= base && lhs <= 3 * base) ok++;
         }
-        return n > 0 && ok / n >= 0.8;
+        return n > 0 && ok * 5 >= n * 4;
       };
       var taxC = cand.filter(function (c) {
         return allNum(c) && !notAmountHead.test(hk(c)) && (/額|円$/.test(hk(c)) || looksTax(c));
@@ -239,7 +243,9 @@
     // まだ決まっていない列（税区分が無い・自動で決められなかった列）。決まるまで結果は仮の集計
     var unresolved = [];
     if (!journal && map.taxCat === undefined) unresolved.push('税区分');
-    if (!mapOverride && colUnsure.indexOf('税額') !== -1) unresolved.push('税額');
+    // 税額の列が決まらなかった事は、利用者が税額の列を選ぶか「税率から計算し直す」を選ぶまで残す（opt.unsure は最初の読み込みの colUnsure）
+    var taxUnsure = colUnsure.indexOf('税額') !== -1 || (opt.unsure || []).indexOf('税額') !== -1;
+    if (taxUnsure && map.tax === undefined && !fromRate) unresolved.push('税額');
     var totals = { saleR: 0, saleS: 0, buyR: 0, buyS: 0 };
     var counts = { saleR: 0, saleS: 0, buyR: 0, buyS: 0 };
     var byMonth = {}, rowYm = '', rowLine = 0, cut = 0, rateOdd = {}, taxOdd = [], taxOddCount = 0, lastOdd = -1;
@@ -258,8 +264,9 @@
         // 気づく：書かれた税額が、税率から出る額と5%（少なくとも2円）より離れている行は知らせるだけ（金額は変えない）。
         // 列の当てはめで税額の列を外せば、税率から計算し直せる
         if (wrote) {
-          var r = RATE[c.rate], diff = Math.abs(taxV * (1 + r) - amount * r), lim = Math.max(2 * (1 + r), Math.abs(amount * r) * 0.05);
-          if (!usable || diff > lim + 1e-6) noteOdd();
+          // 税率から出る額との差が5%（少なくとも2円）より大きいか：|税額×(100+P) − 金額×P|×20 と max(40×(100+P), |金額×P|) を比べる
+          var p2 = PCT[c.rate], diff20 = Math.abs(taxV * (100 + p2) - amount * p2) * 20, lim20 = Math.max(40 * (100 + p2), Math.abs(amount * p2));
+          if (!usable || diff20 > lim20) noteOdd();
         }
       }
       var k = c.side + (c.rate === 's' ? 'S' : 'R');
@@ -350,5 +357,8 @@
     '・金額は税込みの円（数字だけ）。\n' +
     '・名前・口座番号などの個人情報は入れないでください。説明の文章は付けず、CSVだけを出してください。';
 
-  return { FIELDS: FIELDS, classify: classify, guessIncluded: guessIncluded, run: run, canScale: canScale, toForm: toForm, SAMPLE: SAMPLE, AI_PROMPT: AI_PROMPT };
+  // 集計の結果を外へ渡してよいか（試算・月ごとの見通し・AI の答えの比較とリンク）。ここ1か所で決める
+  function isFinal(res) { return !!res && !(res.unresolved && res.unresolved.length); }
+
+  return { isFinal: isFinal, FIELDS: FIELDS, classify: classify, guessIncluded: guessIncluded, run: run, canScale: canScale, toForm: toForm, SAMPLE: SAMPLE, AI_PROMPT: AI_PROMPT };
 });

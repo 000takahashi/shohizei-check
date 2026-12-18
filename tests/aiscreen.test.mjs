@@ -426,3 +426,19 @@ test('法人の答えに「2割特例も個人だけ」と書かない（3割特
   assert.ok(!text.includes('for individuals only'));
   assert.match(text, /30% special rule is available only to eligible individual/);
 });
+
+test('依頼文94：列が決まらない時、AI 向けの答えは数字・比較・リンクを返さない', () => {
+  const csv = '日付,税区分,金額,消費税,内消費税\r\n2026/04/01,課対仕入10%,11000,1000,1000\r\n2026/04/02,課対仕入10%,11000,1000,1000\r\n';
+  const c = TOOL.summarize_ledger_csv.run({ csv });
+  assert.equal(c.read.provisional, true);
+  assert.deepEqual(c.read.columnsUndecided, ['税額']);
+  assert.equal(c.comparison, null);
+  assert.equal(c.openInBrowser, null);
+  assert.equal(c.annualAmounts, null);
+  assert.equal(c.totalsExcludingTax, null);
+  assert.ok(!JSON.stringify(c).includes('10000'));
+  // 税率から計算すると決めれば、確定して比較も返る
+  const d = TOOL.summarize_ledger_csv.run({ csv, taxFromRate: true });
+  assert.equal(d.read.provisional, false);
+  assert.ok(d.comparison && d.openInBrowser);
+});
