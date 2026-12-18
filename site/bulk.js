@@ -252,7 +252,7 @@
       return out;
     }
     // まだ決まっていない列（税区分が無い・自動で決められなかった列）。決まるまで結果は仮の集計
-    var unresolved = [];
+    var unresolved = [], noCatSide = [];
     if (!journal && map.taxCat === undefined) unresolved.push('税区分');
     // 税額の列は、列を選び直すたびに今の当てはめから判定し直す（前の状態を持ち越さない）。
     // 金額が税込みで、税額の列も「税率から計算し直す」も選ばれておらず、使っていない列に税額らしい列が残っている間は仮の集計
@@ -278,7 +278,7 @@
         var label = sd === 'debit' ? '借方の税区分' : '貸方の税区分';
         if (map[sd + 'Cat'] !== undefined || t.map[sd + 'Cat'] !== undefined || map[sd + 'Account'] === undefined) return;
         for (var pi = 0; pi < t.rows.length; pi++) {
-          if (looksPL(get(t.rows[pi], map, sd + 'Account'), get(t.rows[pi], map, sd + 'Amount'))) { unresolved.push(label); return; }
+          if (looksPL(get(t.rows[pi], map, sd + 'Account'), get(t.rows[pi], map, sd + 'Amount'))) { unresolved.push(label); noCatSide.push(label); return; }
         }
       });
       if (needD && map.debitAmount === undefined) unresolved.push('借方の金額');
@@ -359,7 +359,7 @@
     if (from && to) months = (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 + Number(to.slice(5, 7)) - Number(from.slice(5, 7)) + 1;
     Object.keys(totals).forEach(function (k) { totals[k] = Math.round(totals[k]); });
     Object.keys(byMonth).forEach(function (ym) { Object.keys(byMonth[ym]).forEach(function (k) { byMonth[ym][k] = Math.round(byMonth[ym][k]); }); });
-    return { headers: t.headers, map: map, journal: journal, included: included, totals: totals, byMonth: byMonth, counts: counts, used: used, rows: t.rows.length, skipped: skipped, from: from, to: to, months: months, truncated: t.truncated, read: t.read, dateIssues: dateIssues, undated: undated, undatedLines: undatedLines, cut: cut, rateOdd: rateOdd, taxOdd: taxOdd, taxOddCount: taxOddCount, taxColDropped: taxColDropped, taxColSuspect: taxColSuspect, taxFromRate: fromRate, colUnsure: colUnsure, unresolved: unresolved };
+    return { headers: t.headers, map: map, journal: journal, included: included, totals: totals, byMonth: byMonth, counts: counts, used: used, rows: t.rows.length, skipped: skipped, from: from, to: to, months: months, truncated: t.truncated, read: t.read, dateIssues: dateIssues, undated: undated, undatedLines: undatedLines, cut: cut, rateOdd: rateOdd, taxOdd: taxOdd, taxOddCount: taxOddCount, taxColDropped: taxColDropped, taxColSuspect: taxColSuspect, taxFromRate: fromRate, colUnsure: colUnsure, unresolved: unresolved, noCatSide: noCatSide };
   }
 
   /*
