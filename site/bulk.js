@@ -152,45 +152,75 @@
     var map = mapOverride || t.map, taxColDropped = '';
     // 税額の列を自動で選ぶのは、見出しが消費税の額と分かる時だけ（源泉徴収税額などを取り違えない）。
     // 「消費税」「内消費税」「消費税（円）」のように見出しがそれだけの列も、税区分に使っていなければ税額の列とみなす
+    // 列の決め方の順番：1 はっきりした見出し → 2 値の特徴（税率・コード・金額） → 3 決められなければ選ばずに知らせる → 4 利用者が選んだ列を優先
     var colUnsure = [];
     if (!mapOverride && !yayoi) {
       var hk = function (i) { return nk(t.headers[i]).replace(/[\s()（）\[\]［］「」【】]/g, ''); };
       var usedCols = function () { return Object.keys(map).map(function (k) { return map[k]; }); };
       var notTax = new RegExp(TAX_NOT.join('|'));
-      // 列の中身を見る：上から200行の、空でない値のうち数字の割合
-      var numShare = function (ci) {
-        var n = 0, num = 0;
-        for (var ri = 0; ri < t.rows.length && n < 200; ri++) {
-          var v = String(t.rows[ri][ci] === undefined ? '' : t.rows[ri][ci]).trim();
-          if (!v) continue;
-          n++; if (isFinite(K.num(v))) num++;
-        }
-        return n ? num / n : -1;
+      // 値の種類：空（「-」「－」などの記号だけも空とみなす）・税率（10% など）・数字・文字
+      var kindOf = function (v) {
+        v = nk(String(v === undefined ? '' : v)).trim();
+        if (!v || /^[-‐−–—―ー─]+$/.test(v)) return '';
+        if (/^\d+(\.\d+)?\s*%$/.test(v)) return 'rate';
+        return isFinite(K.num(v)) ? 'num' : 'text';
       };
-      // 自動で選んだ税額の列は、見出しに「消費税」があるか見出しが「税額」だけで、中身が数字の時に限って使う
+      // 上から200行の空でない値の種類を数える
+      var kinds = function (ci) {
+        var k = { rate: 0, num: 0, text: 0, n: 0 };
+        for (var ri = 0; ri < t.rows.length && k.n < 200; ri++) { var x = kindOf(t.rows[ri][ci]); if (x) { k[x]++; k.n++; } }
+        return k;
+      };
+      var allNum = function (ci) { var k = kinds(ci); return k.n > 0 && k.num === k.n; };
+      var allCat = function (ci) { var k = kinds(ci); return k.n > 0 && k.num === 0; };
+      // 金額を表さない見出し（コード・区分・税率など）は、数字が並んでいても税額にしない
+      var notAmountHead = /コード|区分|率|番号|code|no$|id$/i;
+      // 見出しで選んだ税額の列も、値が全部数字（空と「-」を除く）の時だけ使う
       if (map.tax !== undefined) {
         var th = hk(map.tax);
-        if (!((/消費税/.test(th) && !notTax.test(th)) || /^(内|うち)?税額円?$/.test(th)) || numShare(map.tax) === 0) {
+        if (!((/消費税/.test(th) && !notTax.test(th)) || /^(内|うち)?税額円?$/.test(th)) || notAmountHead.test(th) || !allNum(map.tax)) {
           taxColDropped = t.headers[map.tax];
           map = Object.assign({}, map); delete map.tax;
         }
       }
-      // 見出しが「消費税」を含む残りの列（消費税・消費税コード・消費税の区分・内消費税 など）は、見出しの言葉ではなく中身で振り分ける。
-      // 文字の列は税区分の候補、数字の列は税額の候補。候補が1つに決まらない時は選ばず、利用者に列を選んでもらう
+      // 見出しに「消費税」を含む残りの列は、値で振り分ける。どの値も数字でない列は税区分の候補、
+      // 全部が数字で見出しがコード・区分・率でない列は税額の候補。どちらでもない列や、候補が2つ以上の時は選ばない
       var cand = [];
       for (var ci = 0; ci < t.headers.length; ci++) {
-        if (usedCols().indexOf(ci) === -1 && /消費税/.test(hk(ci)) && !notTax.test(hk(ci))) cand.push(ci);
+        if (usedCols().indexOf(ci) === -1 && /消費税/.test(hk(ci)) && !notTax.test(hk(ci)) && kinds(ci).n > 0) cand.push(ci);
       }
+      var catC = cand.filter(allCat);
+      // 見出しが「消費税額」「…円」のように額と分かる列はそのまま候補。「消費税」「内消費税」のように額か分からない見出しは、
+      // 値が税区分の税率から出る額の半分〜1.5倍に収まる行が8割以上の時だけ候補にする（コードの数字を税額と取り違えない）
+      var looksTax = function (c) {
+        var tc = map.taxCat !== undefined ? map.taxCat : catC.length === 1 ? catC[0] : undefined;
+        if (tc === undefined || map.amount === undefined) return false;
+        var n = 0, ok = 0;
+        for (var ri = 0; ri < t.rows.length && n < 200; ri++) {
+          var row = t.rows[ri], v = K.num(row[c]), a = K.num(row[map.amount]);
+          if (!kindOf(row[c]) || !isFinite(v) || !isFinite(a) || !a) continue;
+          var cl = classify(row[tc], get(row, map, 'dir'), get(row, map, 'account'));
+          if (cl.skip) continue;
+          n++;
+          var want = Math.abs(a) * RATE[cl.rate] / (1 + RATE[cl.rate]);
+          if (Math.abs(v) >= want * 0.5 && Math.abs(v) <= want * 1.5) ok++;
+        }
+        return n > 0 && ok / n >= 0.8;
+      };
+      var taxC = cand.filter(function (c) {
+        return allNum(c) && !notAmountHead.test(hk(c)) && (/額|円$/.test(hk(c)) || looksTax(c));
+      });
+      var odd = cand.filter(function (c) { return catC.indexOf(c) === -1 && taxC.indexOf(c) === -1; });
       if (map.taxCat === undefined) {
-        var texts = cand.filter(function (c) { var x = numShare(c); return x >= 0 && x <= 0.2; });
-        if (texts.length === 1) map = Object.assign({}, map, { taxCat: texts[0] });
-        else if (texts.length > 1) colUnsure.push('税区分');
+        if (catC.length === 1) map = Object.assign({}, map, { taxCat: catC[0] });
+        else if (catC.length > 1) colUnsure.push('税区分');
       }
       if (map.tax === undefined) {
-        var nums = cand.filter(function (c) { return c !== map.taxCat && numShare(c) >= 0.8; });
-        if (nums.length === 1) { map = Object.assign({}, map, { tax: nums[0] }); taxColDropped = ''; }
-        else if (nums.length > 1) colUnsure.push('税額');
+        if (taxC.length === 1) { map = Object.assign({}, map, { tax: taxC[0] }); taxColDropped = ''; }
+        else if (taxC.length > 1) colUnsure.push('税額');
       }
+      // 値の種類が混ざっていて決められなかった列（税額の列に文字が混ざるなど）は、使わなかった事を知らせる
+      if (!taxColDropped && odd.length) taxColDropped = t.headers[odd[0]];
     }
     // 手で選んだ税額の列の見出しが、消費税ではない税の名前を含む時は知らせる（計算はそのまま）
     var taxColSuspect = mapOverride && map.tax !== undefined && t.headers[map.tax] !== undefined &&
@@ -206,6 +236,10 @@
       ? (yayoi || (/税抜|本体/.test(amountHead) ? false : /税込/.test(amountHead) ? true : guessIncluded(cats)))
       : !!opt.included;
 
+    // まだ決まっていない列（税区分が無い・自動で決められなかった列）。決まるまで結果は仮の集計
+    var unresolved = [];
+    if (!journal && map.taxCat === undefined) unresolved.push('税区分');
+    if (!mapOverride && colUnsure.indexOf('税額') !== -1) unresolved.push('税額');
     var totals = { saleR: 0, saleS: 0, buyR: 0, buyS: 0 };
     var counts = { saleR: 0, saleS: 0, buyR: 0, buyS: 0 };
     var byMonth = {}, rowYm = '', rowLine = 0, cut = 0, rateOdd = {}, taxOdd = [], taxOddCount = 0, lastOdd = -1;
@@ -280,7 +314,7 @@
     if (from && to) months = (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 + Number(to.slice(5, 7)) - Number(from.slice(5, 7)) + 1;
     Object.keys(totals).forEach(function (k) { totals[k] = Math.round(totals[k]); });
     Object.keys(byMonth).forEach(function (ym) { Object.keys(byMonth[ym]).forEach(function (k) { byMonth[ym][k] = Math.round(byMonth[ym][k]); }); });
-    return { headers: t.headers, map: map, journal: journal, included: included, totals: totals, byMonth: byMonth, counts: counts, used: used, rows: t.rows.length, skipped: skipped, from: from, to: to, months: months, truncated: t.truncated, read: t.read, dateIssues: dateIssues, undated: undated, undatedLines: undatedLines, cut: cut, rateOdd: rateOdd, taxOdd: taxOdd, taxOddCount: taxOddCount, taxColDropped: taxColDropped, taxColSuspect: taxColSuspect, taxFromRate: fromRate, colUnsure: colUnsure };
+    return { headers: t.headers, map: map, journal: journal, included: included, totals: totals, byMonth: byMonth, counts: counts, used: used, rows: t.rows.length, skipped: skipped, from: from, to: to, months: months, truncated: t.truncated, read: t.read, dateIssues: dateIssues, undated: undated, undatedLines: undatedLines, cut: cut, rateOdd: rateOdd, taxOdd: taxOdd, taxOddCount: taxOddCount, taxColDropped: taxColDropped, taxColSuspect: taxColSuspect, taxFromRate: fromRate, colUnsure: colUnsure, unresolved: unresolved };
   }
 
   /*

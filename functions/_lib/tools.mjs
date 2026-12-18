@@ -417,7 +417,7 @@ TOOLS.push({
   description:
     'Read transactions or journal entries exported from accounting software (freee, Money Forward, Yayoi, etc.) as CSV text, total sales and purchases by tax rate ' +
     '(the same reader as the site\'s 「帳簿のCSVから入れる」), scale them to one year, and run compare_tax_methods on the totals. ' +
-    'Columns are found from their headers (date, tax category, amount, income/expense, account; or debit/credit columns for journals). Yayoi\'s import format (25 columns with no header row, first column 2000/2110/2100/2101; also freee\'s "弥生会計" journal export) is recognized without headers. Rows without tax (salaries, taxes, non-taxable) are skipped and counted by reason. In Yayoi\'s format amounts are tax-included and the tax columns are subtracted; rows whose columns do not line up, or whose tax is larger than the amount, are held and listed in read.heldLines (1-based); in multi-line slips (2110-2101) every row takes the first row\'s date, and rows that had another date are in read.dateMovedLines; 2100/2101 rows without a 2110 head use their own date and are in read.noSlipHeadLines (part of a slip may be missing). Rows without a readable date are in the totals but not in the months. If any row has no readable date, the totals are not scaled to one year. A tax column is picked automatically only when its header names the consumption tax (消費税額, 消費税, 内消費税) or is just 税額. The written tax is subtracted as it is; only when it is empty or 0, larger than the amount, or of the opposite sign is the amount converted from the rate of the tax category. Rows whose written tax is more than 5% away from the rate are only flagged (read.taxMismatchCount, read.taxMismatchLines); check them with the person. Columns such as 源泉徴収税額 are ignored (read.taxColumnIgnored). Other columns whose header contains 消費税 are sorted by their values (text = tax category, numbers = tax); when two could fit, none is picked and read.columnsUndecided says which. ' +
+    'Columns are found from their headers (date, tax category, amount, income/expense, account; or debit/credit columns for journals). Yayoi\'s import format (25 columns with no header row, first column 2000/2110/2100/2101; also freee\'s "弥生会計" journal export) is recognized without headers. Rows without tax (salaries, taxes, non-taxable) are skipped and counted by reason. In Yayoi\'s format amounts are tax-included and the tax columns are subtracted; rows whose columns do not line up, or whose tax is larger than the amount, are held and listed in read.heldLines (1-based); in multi-line slips (2110-2101) every row takes the first row\'s date, and rows that had another date are in read.dateMovedLines; 2100/2101 rows without a 2110 head use their own date and are in read.noSlipHeadLines (part of a slip may be missing). Rows without a readable date are in the totals but not in the months. If any row has no readable date, the totals are not scaled to one year. A tax column is picked automatically only when its header names the consumption tax (消費税額, 消費税, 内消費税) or is just 税額. The written tax is subtracted as it is; only when it is empty or 0, larger than the amount, or of the opposite sign is the amount converted from the rate of the tax category. Rows whose written tax is more than 5% away from the rate are only flagged (read.taxMismatchCount, read.taxMismatchLines); check them with the person. Columns such as 源泉徴収税額 are ignored (read.taxColumnIgnored). Other columns whose header contains 消費税 are sorted by their values (text or rates like 10% = tax category; numbers = tax, but only if the header says it is an amount or the numbers look like tax for the rate; never columns named コード・区分・率). When a column cannot be decided, it is not used: read.columnsUndecided says which and read.provisional is true. Then ask the person which column is which instead of relying on the totals. ' +
     'Returns the totals, what was skipped, the comparison, and openInBrowser to check the totals on the site. Do not include names or account numbers in the CSV. ' + DISCLAIMER,
   inputSchema: {
     type: 'object',
@@ -442,7 +442,8 @@ TOOLS.push({
         problems: [{ field: 'csv', message: 'No taxable rows could be read.' }],
         columnsFound: Object.fromEntries(Object.entries(res.map || {}).map(([k, i]) => [k, res.headers[i]])),
         skipped: res.skipped, rows: res.rows,
-        columnsUndecided: res.colUnsure || [],
+        columnsUndecided: res.unresolved || [],
+        provisional: !!(res.unresolved && res.unresolved.length),
         ...(res.read && res.read.yayoi ? { yayoiFormat: true, heldLines: res.read.yayoiHeld || [] } : {}),
       };
     }
@@ -461,7 +462,8 @@ TOOLS.push({
         taxColumnIgnored: res.taxColDropped || null,
         taxMismatchLines: (res.taxOdd || []).slice(0, 50),
         taxMismatchCount: res.taxOddCount || 0,
-        columnsUndecided: res.colUnsure || [],
+        columnsUndecided: res.unresolved || [],
+        provisional: !!(res.unresolved && res.unresolved.length),
         columnsFound: Object.fromEntries(Object.entries(res.map).map(([k, i]) => [k, res.headers[i]])),
       },
       totalsExcludingTax: { sales8: res.totals.saleR, sales10: res.totals.saleS, purchases8: res.totals.buyR, purchases10: res.totals.buyS },

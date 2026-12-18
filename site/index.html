@@ -3483,9 +3483,9 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
   // 税額の列の知らせ（消費税ではない列を外した時・税区分の税率と合わない行がある時）
   function taxNote(res) {
     var n = '';
-    if (res.colUnsure && res.colUnsure.length) n += '「消費税」を含む見出しの列が複数あり、' + res.colUnsure.join('と') + 'の列を決められませんでした。下の「列の当てはめ」でお選びください。';
+    if (res.unresolved && res.unresolved.length) n += (res.unresolved.join('と')) + 'の列を自動で決められませんでした。下の「列の当てはめ」で、税区分と税額の両方をお確かめください。列が決まるまで、下の結果は仮の集計です。';
     if (res.taxColSuspect) n += '選んだ税額の列は「' + res.taxColSuspect + '」です。消費税額とは違う可能性があります。列の選び方をお確かめください。';
-    if (res.taxColDropped) n += '「' + res.taxColDropped + '」の列は、消費税額の列かどうかを見分けられなかったため、自動では使っていません。消費税額の列でしたら、下の「列の当てはめ」でお選びください。';
+    if (res.taxColDropped) n += '「' + res.taxColDropped + '」の列は、消費税額の列かどうかを見分けられなかったため、自動では使っていません（税率から計算しています）。消費税額の列でしたら、下の「列の当てはめ」でお選びください。';
     if (res.taxOddCount) n += '書かれた税額が、税区分の税率から出る額と離れている行が' + res.taxOddCount.toLocaleString('ja-JP') + '行あります（' + res.taxOdd.slice(0, 10).join('・') + '行目' + (res.taxOddCount > 10 ? 'など' : '') + '）。複数の明細をまとめた行などでは正しいこともあるため、書かれた税額で計算しています' + (res.read && res.read.yayoi ? '。' : '（税額が金額より大きい行と、プラス・マイナスが逆の行だけは税率で計算）。') + '帳簿をお確かめください。税率から計算し直す時は、' + (res.read && res.read.yayoi ? '上の「帳簿の消費税額」で「税率から計算し直す」を選んでください。' : '下の「列の当てはめ」で税額の列を外してください。');
     return n;
   }
@@ -3526,6 +3526,11 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
     }).join('');
     var sk = Object.keys(res.skipped);
     $('bkSkip').textContent = sk.length ? '集計に含めなかった行：' + sk.map(function (k) { return k + ' ' + res.skipped[k] + '件'; }).join('、') + '。' : '';
+    // 列が決まっていない間は、仮の集計と示し、試算へ渡すボタンを押せなくする
+    var pending = !!(res.unresolved && res.unresolved.length);
+    if (pending) $('bkSum').innerHTML = '<span><b>仮の集計です。</b>' + U.esc(res.unresolved.join('と')) + 'の列を「列の当てはめ」で選ぶと確定します</span>' + $('bkSum').innerHTML;
+    $('bkApply').disabled = pending;
+    $('bkApply').title = pending ? '列の当てはめを先にお選びください' : '';
     $('bkResCard').hidden = false;
   }
 
@@ -3535,7 +3540,7 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
   $('bkSampleDl').addEventListener('click', function () { U.download('shohizei-check-mihon.csv', B.SAMPLE); });
   $('bkCopy').addEventListener('click', function () { U.copy(B.AI_PROMPT, $('bkCopy')); });
   $('bkApply').addEventListener('click', function () {
-    if (!state.res || !window.ShohizeiApply) return;
+    if (!state.res || !window.ShohizeiApply || (state.res.unresolved && state.res.unresolved.length)) return;
     window.ShohizeiApply(B.toForm(state.res, $('bk10').value, scale(state.res)));
   });
   // 前年とくらべる見通しへ（月ごとの数字を渡すだけ。どこにも送らない）
