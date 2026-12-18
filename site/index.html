@@ -2138,6 +2138,7 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
       <h3>2. 読み方の前提</h3>
       <div class="bk-grid">
         <label>帳簿の金額<select id="bkIncl"><option value="auto">自動で見分ける</option><option value="1">税込み</option><option value="0">税抜き</option></select></label>
+        <label id="bkTaxWrap" hidden>帳簿の消費税額<select id="bkTax"><option value="written">帳簿に書かれた消費税額を使う</option><option value="rate">税率から計算し直す</option></select></label>
         <label>10%の売上の入れ先<select id="bk10"><option value="eatIn">店内飲食・ケータリング</option><option value="otherSales">その他の売上（お酒・雑貨など）</option></select></label>
         <label class="bk-check"><input type="checkbox" id="bkScale">1年分に直す（帳簿が1年に足りない時）</label>
       </div>
@@ -3482,15 +3483,18 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
   // 税額の列の知らせ（消費税ではない列を外した時・税区分の税率と合わない行がある時）
   function taxNote(res) {
     var n = '';
+    if (res.taxColSuspect) n += '選んだ税額の列は「' + res.taxColSuspect + '」です。消費税額とは違う可能性があります。列の選び方をお確かめください。';
     if (res.taxColDropped) n += '「' + res.taxColDropped + '」の列は、消費税額の列かどうかを見分けられなかったため、自動では使っていません。消費税額の列でしたら、下の「列の当てはめ」でお選びください。';
-    if (res.taxOddCount) n += '書かれた税額が、税区分の税率から出る額と離れている行が' + res.taxOddCount.toLocaleString('ja-JP') + '行あります（' + res.taxOdd.slice(0, 10).join('・') + '行目' + (res.taxOddCount > 10 ? 'など' : '') + '）。複数の明細をまとめた行などでは正しいこともあるため、書かれた税額で計算しています（税額が金額より大きい行と、プラス・マイナスが逆の行だけは税率で計算）。税率から計算し直す時は、下の「列の当てはめ」で税額の列を外してください。';
+    if (res.taxOddCount) n += '書かれた税額が、税区分の税率から出る額と離れている行が' + res.taxOddCount.toLocaleString('ja-JP') + '行あります（' + res.taxOdd.slice(0, 10).join('・') + '行目' + (res.taxOddCount > 10 ? 'など' : '') + '）。複数の明細をまとめた行などでは正しいこともあるため、書かれた税額で計算しています（税額が金額より大きい行と、プラス・マイナスが逆の行だけは税率で計算）。帳簿をお確かめください。税率から計算し直す時は、' + (res.read && res.read.yayoi ? '上の「帳簿の消費税額」で「税率から計算し直す」を選んでください。' : '下の「列の当てはめ」で税額の列を外してください。');
     return n;
   }
 
   function run() {
     if (!state.text) return;
     var inc = $('bkIncl').value;
-    var res = B.run(state.text, { included: inc === 'auto' ? 'auto' : inc === '1' }, state.map);
+    var res = B.run(state.text, { included: inc === 'auto' ? 'auto' : inc === '1', taxFromRate: $('bkTax').value === 'rate' }, state.map);
+    // 弥生の形式の時だけ「帳簿の消費税額」の選択を出す（税額の列が借方・貸方の2つで、列の当てはめでは外せないため）
+    $('bkTaxWrap').hidden = !(res.read && res.read.yayoi);
     state.res = res;
     if (!res.rows) { msg('表の中身（2行目以降）が見つかりませんでした。ファイルを確認してください。', true); $('bkMapCard').hidden = $('bkResCard').hidden = true; return; }
     state.map = res.map;
@@ -3524,7 +3528,7 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
     $('bkResCard').hidden = false;
   }
 
-  function load(text, info) { state.text = text; state.info = info; state.map = null; msg('読み込んでいます…'); setTimeout(run, 30); }
+  function load(text, info) { state.text = text; state.info = info; state.map = null; $('bkTax').value = 'written'; msg('読み込んでいます…'); setTimeout(run, 30); }
   U.setupInput({ zone: $('bkZone'), input: $('bkFile'), paste: $('bkPaste'), pasteBtn: $('bkPasteBtn'), onText: load, onError: function (t) { msg(t, true); }, passKey: 'shohizei_pass', limitEl: $('bkLimit') });
   $('bkSample').addEventListener('click', function () { load(B.SAMPLE, { name: '見本', encoding: '' }); });
   $('bkSampleDl').addEventListener('click', function () { U.download('shohizei-check-mihon.csv', B.SAMPLE); });
@@ -3543,6 +3547,7 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
     location.hash = 'yoy';
   });
   $('bkIncl').addEventListener('change', run);
+  $('bkTax').addEventListener('change', run);
   ['bk10', 'bkScale'].forEach(function (id) { $(id).addEventListener('change', function () { if (state.res) render(state.res); }); });
 })();
 </script>

@@ -426,6 +426,7 @@ TOOLS.push({
       amountsIncludeTax: { type: 'string', enum: ['auto', 'yes', 'no'], description: 'Whether amounts in the CSV include tax. Default auto (guessed from the tax categories, as on the site).' },
       tenPercentSalesAre: { type: 'string', enum: ['eatIn', 'otherSales'], description: 'Where to put 10% sales: eatIn (eat-in, default) or otherSales (alcohol, goods).' },
       annualize: { type: 'boolean', description: 'If the CSV covers fewer than 12 months, scale the totals to one year (default true).' },
+      taxFromRate: { type: 'boolean', description: 'Ignore the tax amounts written in the CSV and convert tax-included amounts with the rate of each tax category (default false: use the written tax). Use it only when the person asks, e.g. after read.taxMismatchLines.' },
       preset: BUSINESS.preset, current: BUSINESS.current, baseSales: BUSINESS.baseSales, invoice: BUSINESS.invoice, specifiedOver: BUSINESS.specifiedOver, noInvoiceFoodPct: BUSINESS.noInvoiceFoodPct, noInvoiceOtherPct: BUSINESS.noInvoiceOtherPct, noInvoicePct: BUSINESS.noInvoicePct, highAsset: BUSINESS.highAsset, highAssetDate: BUSINESS.highAssetDate,
       foodKubun: BUSINESS.foodKubun, eatInKubun: BUSINESS.eatInKubun, otherKubun: BUSINESS.otherKubun, ...WHO,
       usedTwentyPercentRuleLastPeriod: BUSINESS.usedTwentyPercentRuleLastPeriod, becameTaxableByInvoice: BUSINESS.becameTaxableByInvoice,
@@ -433,7 +434,7 @@ TOOLS.push({
     required: ['csv'], additionalProperties: false,
   },
   run(a, ctx) {
-    const res = B.run(a.csv, { included: a.amountsIncludeTax === 'yes' ? true : a.amountsIncludeTax === 'no' ? false : 'auto' });
+    const res = B.run(a.csv, { included: a.amountsIncludeTax === 'yes' ? true : a.amountsIncludeTax === 'no' ? false : 'auto', taxFromRate: a.taxFromRate === true });
     if (!res.used) {
       return {
         error: 'invalid_input', code: 'no_rows',
@@ -447,7 +448,7 @@ TOOLS.push({
     // Rows without a readable date make the period unknown, so the totals are not scaled (same rule as the site).
     const scale = a.annualize !== false && B.canScale(res) ? 12 / res.months : 1;
     const form = B.toForm(res, a.tenPercentSalesAre, scale);
-    const { csv, amountsIncludeTax, tenPercentSalesAre, annualize, ...rest } = a;
+    const { csv, amountsIncludeTax, tenPercentSalesAre, annualize, taxFromRate, ...rest } = a;
     const compare = TOOL.compare_tax_methods.run({ ...rest, ...form }, ctx);
     return {
       read: {

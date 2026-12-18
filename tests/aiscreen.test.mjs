@@ -131,6 +131,8 @@ test('帳簿のCSV：源泉徴収税額の列は使わず、理由の混ざっ�
   assert.equal(e.totalsExcludingTax.purchases10, 9900);
   assert.equal(e.read.taxMismatchCount, 1);
   assert.deepEqual(e.read.taxMismatchLines, [2]);
+  const f = TOOL.summarize_ledger_csv.run({ csv: '日付,税区分,金額,消費税額\r\n2026/04/01,課対仕入10%,10800,900\r\n', annualize: false, taxFromRate: true });
+  assert.equal(f.totalsExcludingTax.purchases10, 9818);
   const y = TOOL.summarize_ledger_csv.run({ csv: '2000,,,2026/04/02,仕入高,,,課対仕入込10%,110000,1000000,現金,,,対象外,110000,0,,,,0,,,0,0,no\r\n'
     + '2000,,,2026/04/03,仕入高,,,課対仕入込10%,110,000,10000,現金,,,対象外,110,000,0,,,,0,,,0,0,no\r\n' });
   assert.equal(y.code, 'no_rows');

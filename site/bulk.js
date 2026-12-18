@@ -14,7 +14,7 @@
   var TAX_NOT = ['源泉', '所得税', '住民税', '控除', '対象外', '印紙', '法人税', '事業税', '固定資産税', '自動車税', '関税', '差引', '納付', '還付'];
   var FIELDS = [
     { key: 'date', label: '日付', words: ['取引日', '発生日', '伝票日付', '計上日', '日付', '年月日', 'date'] },
-    { key: 'taxCat', label: '税区分', words: ['税区分', '消費税区分', '課税区分', '税率', '消費税'], not: SIDES.concat(['税額', '金額']) },
+    { key: 'taxCat', label: '税区分', words: ['税区分', '消費税区分', '課税区分', '税率'], not: SIDES.concat(['税額', '金額']) },
     { key: 'amount', label: '金額', words: ['税込金額', '金額', '取引金額', '支払金額', '本体金額', '税抜金額', 'amount'], not: SIDES.concat(['税額']) },
     { key: 'tax', label: '税額（金額が税込みの時）', words: ['消費税額', '税額'], not: SIDES.concat(TAX_NOT) },
     { key: 'dir', label: '収入・支出', words: ['収支区分', '収支', '入出金', '取引区分', '区分'], not: SIDES.concat(['税']) },
@@ -154,6 +154,13 @@
     // 「消費税」「内消費税」「消費税（円）」のように見出しがそれだけの列も、税区分に使っていなければ税額の列とみなす
     if (!mapOverride && !yayoi) {
       var hk = function (i) { return nk(t.headers[i]).replace(/[\s()（）\[\]［］「」【】]/g, ''); };
+      var usedCols = function () { return Object.keys(map).map(function (k) { return map[k]; }); };
+      // 税区分は「税区分」「消費税区分」「課税区分」「税率」の見出しを先に選ぶ。どれも無い時だけ「消費税」など（額の付かない見出し）を税区分にする
+      if (map.taxCat === undefined) {
+        for (var ci = 0; ci < t.headers.length; ci++) {
+          if (usedCols().indexOf(ci) === -1 && /消費税/.test(hk(ci)) && !/額|金/.test(hk(ci))) { map = Object.assign({}, map, { taxCat: ci }); break; }
+        }
+      }
       if (map.tax !== undefined) {
         var th = hk(map.tax);
         if (!((/消費税/.test(th) && !new RegExp(TAX_NOT.join('|')).test(th)) || /^(内|うち)?税額円?$/.test(th))) {
@@ -162,12 +169,17 @@
         }
       }
       if (map.tax === undefined) {
-        var taken = Object.keys(map).map(function (k) { return map[k]; });
+        var taken = usedCols();
         for (var hi = 0; hi < t.headers.length; hi++) {
           if (taken.indexOf(hi) === -1 && /^(内|うち)?消費税等?円?$/.test(hk(hi))) { map = Object.assign({}, map, { tax: hi }); taxColDropped = ''; break; }
         }
       }
     }
+    // 手で選んだ税額の列の見出しが、消費税ではない税の名前を含む時は知らせる（計算はそのまま）
+    var taxColSuspect = mapOverride && map.tax !== undefined && t.headers[map.tax] !== undefined &&
+      new RegExp(TAX_NOT.join('|')).test(nk(t.headers[map.tax])) ? t.headers[map.tax] : '';
+    // 税率から計算し直す（書かれた税額を使わない）。弥生の形式では税額の列を画面で外せないので、この選択で切り替える
+    var fromRate = !!opt.taxFromRate;
     var amountHead = map.amount === undefined ? '' : nk(t.headers[map.amount]);
     var journal = map.debitCat !== undefined || map.creditCat !== undefined;
     var cats = t.rows.map(function (r) { return journal ? get(r, map, 'debitCat') + ' ' + get(r, map, 'creditCat') : get(r, map, 'taxCat'); });
@@ -187,6 +199,7 @@
       if (!has(amount)) { skip('金額が読めない'); return false; }
       // 金額を決める：書かれた税額があれば、それを引く（返品などマイナスの行は、マイナスの税額をそのまま）。
       // 税額が空か0の時、税額が金額より大きいか符号が逆の時だけ、税区分の税率で割り戻す。
+      if (fromRate) taxV = NaN;
       var ex = amount, wrote = included && has(taxV) && taxV !== 0;
       if (included) {
         var usable = wrote && taxV * amount > 0 && Math.abs(taxV) <= Math.abs(amount);
@@ -250,7 +263,7 @@
     if (from && to) months = (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 + Number(to.slice(5, 7)) - Number(from.slice(5, 7)) + 1;
     Object.keys(totals).forEach(function (k) { totals[k] = Math.round(totals[k]); });
     Object.keys(byMonth).forEach(function (ym) { Object.keys(byMonth[ym]).forEach(function (k) { byMonth[ym][k] = Math.round(byMonth[ym][k]); }); });
-    return { headers: t.headers, map: map, journal: journal, included: included, totals: totals, byMonth: byMonth, counts: counts, used: used, rows: t.rows.length, skipped: skipped, from: from, to: to, months: months, truncated: t.truncated, read: t.read, dateIssues: dateIssues, undated: undated, undatedLines: undatedLines, cut: cut, rateOdd: rateOdd, taxOdd: taxOdd, taxOddCount: taxOddCount, taxColDropped: taxColDropped };
+    return { headers: t.headers, map: map, journal: journal, included: included, totals: totals, byMonth: byMonth, counts: counts, used: used, rows: t.rows.length, skipped: skipped, from: from, to: to, months: months, truncated: t.truncated, read: t.read, dateIssues: dateIssues, undated: undated, undatedLines: undatedLines, cut: cut, rateOdd: rateOdd, taxOdd: taxOdd, taxOddCount: taxOddCount, taxColDropped: taxColDropped, taxColSuspect: taxColSuspect, taxFromRate: fromRate };
   }
 
   /*

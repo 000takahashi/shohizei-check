@@ -639,6 +639,40 @@ test("弥生の形式: 確認待ちの理由が混ざって全部の行が確認
   assert.equal(r.used, 0);
 });
 
+test("税区分と税額の見出しの組み合わせ（9×8通り）で、税区分の列と税額の列を取り違えない", () => {
+  const cats = ['税区分', '税区分名', '税区分（名称）', '消費税区分', '消費税区分名', '課税区分', '税率（%）', '税率', '消費税コード'];
+  const taxes = ['消費税', '消費税（円）', '内消費税', '消費税等', '消費税額', '税額', '税額（円）', 'うち税額'];
+  for (const c of cats) for (const x of taxes) {
+    const r = B.run(`日付,収支区分,勘定科目,${c},金額,${x}\r\n2026/04/01,支出,仕入高,課対仕入10%,10800,900\r\n2026/04/02,支出,仕入高,課対仕入10%,110,10\r\n`, {});
+    assert.equal(r.map.taxCat, 3, c + '/' + x);
+    assert.equal(r.map.tax, 5, c + '/' + x);
+    assert.equal(r.used, 2, c + '/' + x);
+    assert.equal(r.totals.buyS, 10000, c + '/' + x);
+  }
+  // 「消費税」の見出ししか税区分の候補が無い表は、その列を税区分にする
+  const only = B.run('日付,金額,消費税\r\n2026/04/01,1100,課対仕入10%\r\n', {});
+  assert.equal(only.map.taxCat, 2);
+  assert.equal(only.totals.buyS, 1000);
+});
+
+test("弥生の形式：「税率から計算し直す」を選ぶと、借方・貸方の消費税額を使わない", () => {
+  const t = '2000,,,2026/04/01,仕入高,,,課対仕入込10%,10800,900,現金,,,対象外,10800,0,,,,0,,,0,0,no\r\n'
+    + '2000,,,2026/04/02,現金,,,対象外,10800,0,売上高,,,課税売上込10%,10800,900,,,,0,,,0,0,no\r\n';
+  const w = B.run(t, {});
+  assert.deepEqual([w.totals.buyS, w.totals.saleS], [9900, 9900]);
+  const r = B.run(t, { taxFromRate: true });
+  assert.deepEqual([r.totals.buyS, r.totals.saleS], [9818, 9818]);
+  assert.deepEqual(r.taxOdd, []);
+});
+
+test("手で選んだ税額の列の見出しが消費税ではない税の名前なら知らせる（計算はそのまま）", () => {
+  const t = '日付,税区分,金額,源泉徴収税額\r\n2026/04/01,課対仕入10%,11000,1000\r\n';
+  const r = B.run(t, { included: true }, { date: 0, taxCat: 1, amount: 2, tax: 3 });
+  assert.equal(r.taxColSuspect, '源泉徴収税額');
+  assert.equal(r.totals.buyS, 10000);
+  assert.equal(B.run(t, { included: true }).taxColSuspect, '');
+});
+
 test("1列目が2000の15列の家計簿は、弥生の形式とみなさない", () => {
   const t = '2000,4,2026/04/01,食費,スーパー,,,,,,,,,,3000\r\n2000,4,2026/04/02,交通,電車,,,,,,,,,,500\r\n';
   const r = B.run(t, {});
