@@ -639,20 +639,38 @@ test("弥生の形式: 確認待ちの理由が混ざって全部の行が確認
   assert.equal(r.used, 0);
 });
 
-test("税区分と税額の見出しの組み合わせ（9×8通り）で、税区分の列と税額の列を取り違えない", () => {
-  const cats = ['税区分', '税区分名', '税区分（名称）', '消費税区分', '消費税区分名', '課税区分', '税率（%）', '税率', '消費税コード'];
+test("税区分と税額の見出しの組み合わせ（11×8通り・列の順番の両方）で、税区分の列と税額の列を取り違えない", () => {
+  const cats = ['税区分', '税区分名', '税区分（名称）', '消費税区分', '消費税区分名', '課税区分', '税率（%）', '税率', '消費税コード', '消費税の区分', '消費税'];
   const taxes = ['消費税', '消費税（円）', '内消費税', '消費税等', '消費税額', '税額', '税額（円）', 'うち税額'];
+  let n = 0;
   for (const c of cats) for (const x of taxes) {
-    const r = B.run(`日付,収支区分,勘定科目,${c},金額,${x}\r\n2026/04/01,支出,仕入高,課対仕入10%,10800,900\r\n2026/04/02,支出,仕入高,課対仕入10%,110,10\r\n`, {});
-    assert.equal(r.map.taxCat, 3, c + '/' + x);
-    assert.equal(r.map.tax, 5, c + '/' + x);
-    assert.equal(r.used, 2, c + '/' + x);
-    assert.equal(r.totals.buyS, 10000, c + '/' + x);
+    if (c === x) continue;
+    for (const rev of [false, true]) {
+      const head = rev ? `日付,収支区分,勘定科目,${x},金額,${c}` : `日付,収支区分,勘定科目,${c},金額,${x}`;
+      const row = (a, v) => rev ? `2026/04/01,支出,仕入高,${v},${a},課対仕入10%` : `2026/04/01,支出,仕入高,課対仕入10%,${a},${v}`;
+      const r = B.run(head + '\r\n' + row(10800, 900) + '\r\n' + row(110, 10) + '\r\n', {});
+      const why = (rev ? '逆 ' : '') + c + '/' + x;
+      assert.equal(r.map.taxCat, rev ? 5 : 3, why);
+      assert.equal(r.map.tax, rev ? 3 : 5, why);
+      assert.equal(r.used, 2, why);
+      assert.equal(r.totals.buyS, 10000, why);
+      n++;
+    }
   }
+  assert.equal(n, 174);
   // 「消費税」の見出ししか税区分の候補が無い表は、その列を税区分にする
   const only = B.run('日付,金額,消費税\r\n2026/04/01,1100,課対仕入10%\r\n', {});
   assert.equal(only.map.taxCat, 2);
   assert.equal(only.totals.buyS, 1000);
+});
+
+test("「消費税」を含む文字の列が2つあって税区分を決められない時は、選ばずに知らせる", () => {
+  const r = B.run('日付,金額,消費税コード,消費税の区分\r\n2026/04/01,1100,課対仕入10%,課対仕入10%\r\n', {});
+  assert.equal(r.map.taxCat, undefined);
+  assert.deepEqual(r.colUnsure, ['税区分']);
+  const m = B.run('日付,税区分,金額,消費税,内消費税\r\n2026/04/01,課対仕入10%,1100,100,100\r\n', {});
+  assert.equal(m.map.tax, undefined);
+  assert.deepEqual(m.colUnsure, ['税額']);
 });
 
 test("弥生の形式：「税率から計算し直す」を選ぶと、借方・貸方の消費税額を使わない", () => {

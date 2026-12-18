@@ -152,27 +152,44 @@
     var map = mapOverride || t.map, taxColDropped = '';
     // 税額の列を自動で選ぶのは、見出しが消費税の額と分かる時だけ（源泉徴収税額などを取り違えない）。
     // 「消費税」「内消費税」「消費税（円）」のように見出しがそれだけの列も、税区分に使っていなければ税額の列とみなす
+    var colUnsure = [];
     if (!mapOverride && !yayoi) {
       var hk = function (i) { return nk(t.headers[i]).replace(/[\s()（）\[\]［］「」【】]/g, ''); };
       var usedCols = function () { return Object.keys(map).map(function (k) { return map[k]; }); };
-      // 税区分は「税区分」「消費税区分」「課税区分」「税率」の見出しを先に選ぶ。どれも無い時だけ「消費税」など（額の付かない見出し）を税区分にする
-      if (map.taxCat === undefined) {
-        for (var ci = 0; ci < t.headers.length; ci++) {
-          if (usedCols().indexOf(ci) === -1 && /消費税/.test(hk(ci)) && !/額|金/.test(hk(ci))) { map = Object.assign({}, map, { taxCat: ci }); break; }
+      var notTax = new RegExp(TAX_NOT.join('|'));
+      // 列の中身を見る：上から200行の、空でない値のうち数字の割合
+      var numShare = function (ci) {
+        var n = 0, num = 0;
+        for (var ri = 0; ri < t.rows.length && n < 200; ri++) {
+          var v = String(t.rows[ri][ci] === undefined ? '' : t.rows[ri][ci]).trim();
+          if (!v) continue;
+          n++; if (isFinite(K.num(v))) num++;
         }
-      }
+        return n ? num / n : -1;
+      };
+      // 自動で選んだ税額の列は、見出しに「消費税」があるか見出しが「税額」だけで、中身が数字の時に限って使う
       if (map.tax !== undefined) {
         var th = hk(map.tax);
-        if (!((/消費税/.test(th) && !new RegExp(TAX_NOT.join('|')).test(th)) || /^(内|うち)?税額円?$/.test(th))) {
+        if (!((/消費税/.test(th) && !notTax.test(th)) || /^(内|うち)?税額円?$/.test(th)) || numShare(map.tax) === 0) {
           taxColDropped = t.headers[map.tax];
           map = Object.assign({}, map); delete map.tax;
         }
       }
+      // 見出しが「消費税」を含む残りの列（消費税・消費税コード・消費税の区分・内消費税 など）は、見出しの言葉ではなく中身で振り分ける。
+      // 文字の列は税区分の候補、数字の列は税額の候補。候補が1つに決まらない時は選ばず、利用者に列を選んでもらう
+      var cand = [];
+      for (var ci = 0; ci < t.headers.length; ci++) {
+        if (usedCols().indexOf(ci) === -1 && /消費税/.test(hk(ci)) && !notTax.test(hk(ci))) cand.push(ci);
+      }
+      if (map.taxCat === undefined) {
+        var texts = cand.filter(function (c) { var x = numShare(c); return x >= 0 && x <= 0.2; });
+        if (texts.length === 1) map = Object.assign({}, map, { taxCat: texts[0] });
+        else if (texts.length > 1) colUnsure.push('税区分');
+      }
       if (map.tax === undefined) {
-        var taken = usedCols();
-        for (var hi = 0; hi < t.headers.length; hi++) {
-          if (taken.indexOf(hi) === -1 && /^(内|うち)?消費税等?円?$/.test(hk(hi))) { map = Object.assign({}, map, { tax: hi }); taxColDropped = ''; break; }
-        }
+        var nums = cand.filter(function (c) { return c !== map.taxCat && numShare(c) >= 0.8; });
+        if (nums.length === 1) { map = Object.assign({}, map, { tax: nums[0] }); taxColDropped = ''; }
+        else if (nums.length > 1) colUnsure.push('税額');
       }
     }
     // 手で選んだ税額の列の見出しが、消費税ではない税の名前を含む時は知らせる（計算はそのまま）
@@ -263,7 +280,7 @@
     if (from && to) months = (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 + Number(to.slice(5, 7)) - Number(from.slice(5, 7)) + 1;
     Object.keys(totals).forEach(function (k) { totals[k] = Math.round(totals[k]); });
     Object.keys(byMonth).forEach(function (ym) { Object.keys(byMonth[ym]).forEach(function (k) { byMonth[ym][k] = Math.round(byMonth[ym][k]); }); });
-    return { headers: t.headers, map: map, journal: journal, included: included, totals: totals, byMonth: byMonth, counts: counts, used: used, rows: t.rows.length, skipped: skipped, from: from, to: to, months: months, truncated: t.truncated, read: t.read, dateIssues: dateIssues, undated: undated, undatedLines: undatedLines, cut: cut, rateOdd: rateOdd, taxOdd: taxOdd, taxOddCount: taxOddCount, taxColDropped: taxColDropped, taxColSuspect: taxColSuspect, taxFromRate: fromRate };
+    return { headers: t.headers, map: map, journal: journal, included: included, totals: totals, byMonth: byMonth, counts: counts, used: used, rows: t.rows.length, skipped: skipped, from: from, to: to, months: months, truncated: t.truncated, read: t.read, dateIssues: dateIssues, undated: undated, undatedLines: undatedLines, cut: cut, rateOdd: rateOdd, taxOdd: taxOdd, taxOddCount: taxOddCount, taxColDropped: taxColDropped, taxColSuspect: taxColSuspect, taxFromRate: fromRate, colUnsure: colUnsure };
   }
 
   /*
