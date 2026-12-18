@@ -10,11 +10,13 @@
   'use strict';
 
   var SIDES = ['借方', '貸方'];
+  // 消費税ではない税額の列（源泉所得税・控除の額など）を、消費税額の列として選ばない
+  var TAX_NOT = ['源泉', '所得税', '住民税', '控除', '対象外', '印紙', '法人税', '事業税', '固定資産税', '自動車税', '関税', '差引', '納付', '還付'];
   var FIELDS = [
     { key: 'date', label: '日付', words: ['取引日', '発生日', '伝票日付', '計上日', '日付', '年月日', 'date'] },
     { key: 'taxCat', label: '税区分', words: ['税区分', '消費税区分', '課税区分', '税率', '消費税'], not: SIDES.concat(['税額', '金額']) },
     { key: 'amount', label: '金額', words: ['税込金額', '金額', '取引金額', '支払金額', 'amount'], not: SIDES.concat(['税額', '本体']) },
-    { key: 'tax', label: '税額（金額が税込みの時）', words: ['消費税額', '税額'], not: SIDES },
+    { key: 'tax', label: '税額（金額が税込みの時）', words: ['消費税額', '税額'], not: SIDES.concat(TAX_NOT) },
     { key: 'dir', label: '収入・支出', words: ['収支区分', '収支', '入出金', '取引区分', '区分'], not: SIDES.concat(['税']) },
     { key: 'account', label: '勘定科目', words: ['勘定科目', '科目'], not: SIDES.concat(['補助']) },
     { key: 'debitAccount', label: '借方の勘定科目', words: ['借方勘定科目', '借方科目'] },
@@ -92,19 +94,21 @@
     var ok = 0, shaped = 0, held = [], moved = [], noHead = [], start = '', inSlip = false;
     // 金額の欄と消費税額の欄の組（借方・貸方）。消費税額が金額を超える行は、入力の誤りとして確認待ちにする
     // 金額と消費税額の符号が逆（どちらも0でない）の行も、入力の誤りとみなす
-    function taxOk(a, x) {
-      if (a === '' || x === '') return true;
+    function taxWhy(a, x) {
+      if (a === '' || x === '') return '';
       var n = K.num(a), v = K.num(x);
-      return Math.abs(v) <= Math.abs(n) && !(n * v < 0);
+      if (n * v < 0) return 'sign';
+      return Math.abs(v) > Math.abs(n) ? 'over' : '';
     }
     var out = rows.map(function (r) {
       var flag = cell(r, 0), row = r.slice();
       row.line = r.line;
       var shape = r.length >= 25 && r.slice(25).every(function (v) { return !String(v || '').trim(); }) &&
-        numOrEmpty(cell(r, 8)) && numOrEmpty(cell(r, 9)) && numOrEmpty(cell(r, 14)) && numOrEmpty(cell(r, 15)) &&
-        (cell(r, 8) !== '' || cell(r, 14) !== '');
+        // 弥生の決まり：借方・貸方の金額（I・O列）はいつも数字（科目が無い側は0）、取引タイプ（T列）は0〜3。税金額（J・P列）は空でもよい
+        cell(r, 8) !== '' && cell(r, 14) !== '' && numOrEmpty(cell(r, 8)) && numOrEmpty(cell(r, 14)) &&
+        numOrEmpty(cell(r, 9)) && numOrEmpty(cell(r, 15)) && /^[0-3]$/.test(cell(r, 19));
       // 調整の欄（Y列）は、チェックなしなら どんな文字でもよい決まりなので、見分けには使わない
-      var taxBad = shape && !(taxOk(cell(r, 8), cell(r, 9)) && taxOk(cell(r, 14), cell(r, 15)));
+      var taxBad = shape ? (taxWhy(cell(r, 8), cell(r, 9)) || taxWhy(cell(r, 14), cell(r, 15))) : '';
       var d = cell(r, 3);
       if (flag === '2110') { start = d; inSlip = true; }
       else if ((flag === '2100' || flag === '2101') && inSlip) {
@@ -116,12 +120,13 @@
       if (flag === '2000' || flag === '2111' || flag === '2101') { start = ''; inSlip = false; }
       // 並びが合わない行と、消費税額が金額を超える行は読まずに確認待ち。日付だけが無い・読めない行は、ほかの表と同じく「日付の読めない行」として数える
       if (shape) shaped++;
-      if (!shape || taxBad) { row.yheld = true; held.push(r.line); if (taxBad) row.ytax = true; }
+      if (!shape || taxBad) { row.yheld = true; held.push(r.line); if (taxBad) row.ytax = taxBad; }
       else if (d && K.date(d)) ok++;
       return row;
     });
     // 並びの合う行が1つも無ければ弥生の形式とみなさない（消費税額の誤りだけで全部が確認待ちの時は、弥生の形式として理由を出す）
-    if (!ok && !(shaped && shaped === held.length && rows.every(function (r) { return r.length >= 25; }))) return null;
+    // 並びの合う行が1つも無ければ弥生の形式とみなさない。並びの合う行があって全部が25列以上なら、全部が確認待ちでも弥生の形式として理由と行番号を出す
+    if (!ok && !(shaped && rows.every(function (r) { return r.length >= 25; }))) return null;
     var width = out.reduce(function (n, r) { return Math.max(n, r.length); }, 0), headers = [];
     for (var c = 0; c < width; c++) headers.push(YAYOI_HEADERS[c] || (c + 1) + '列目');
     var map = {};
@@ -144,21 +149,40 @@
     // 弥生の形式は、見出しを探す前に並びで見分ける（摘要に「消費税」とあっても見出しと取り違えない）
     var t = (looksYayoi(text) && readYayoi(text)) || K.table(text, FIELDS);
     var yayoi = !!t.read.yayoi;
-    var map = mapOverride || t.map;
+    var map = mapOverride || t.map, taxColDropped = '';
+    // 自動で選んだ税額の列は、見出しに「消費税」があるか、見出しが「税額」だけの時に限って使う（源泉徴収税額などを取り違えない）
+    if (!mapOverride && !yayoi && map.tax !== undefined) {
+      var th = nk(t.headers[map.tax]).replace(/[\s()（）\[\]［］「」【】]/g, '');
+      if (!((/消費税/.test(th) && !new RegExp(TAX_NOT.join('|')).test(th)) || /^(内|うち)?税額円?$/.test(th))) {
+        taxColDropped = t.headers[map.tax];
+        map = Object.assign({}, map); delete map.tax;
+      }
+    }
+    var amountHead = map.amount === undefined ? '' : nk(t.headers[map.amount]);
     var journal = map.debitCat !== undefined || map.creditCat !== undefined;
     var cats = t.rows.map(function (r) { return journal ? get(r, map, 'debitCat') + ' ' + get(r, map, 'creditCat') : get(r, map, 'taxCat'); });
     // 弥生の形式の金額は、決まりで税込み（外税・別記の税額は税金額の列）
-    var included = opt.included === undefined || opt.included === 'auto' ? (yayoi || guessIncluded(cats)) : !!opt.included;
+    // 金額の列の見出しに「税抜」「税込」があれば、それに従う
+    var included = opt.included === undefined || opt.included === 'auto'
+      ? (yayoi || (/税抜|本体/.test(amountHead) ? false : /税込/.test(amountHead) ? true : guessIncluded(cats)))
+      : !!opt.included;
 
     var totals = { saleR: 0, saleS: 0, buyR: 0, buyS: 0 };
     var counts = { saleR: 0, saleS: 0, buyR: 0, buyS: 0 };
-    var byMonth = {}, rowYm = '', cut = 0, rateOdd = {};
+    var byMonth = {}, rowYm = '', rowLine = 0, cut = 0, rateOdd = {}, taxOdd = [];
     var skipped = {}, used = 0, from = '', to = '', dateIssues = {}, undated = 0, undatedLines = [];
     function skip(reason) { skipped[reason] = (skipped[reason] || 0) + 1; }
     function add(c, amount, taxV, sign) {
       if (!has(amount)) { skip('金額が読めない'); return false; }
-      // 税額の列が0や空の時、金額と符号が逆の時は、税率で割り戻す（返品などマイナスの行は、マイナスの税額をそのまま使う）
-      var ex = included ? (has(taxV) && taxV !== 0 && taxV * amount > 0 ? amount - taxV : amount / (1 + RATE[c.rate])) : amount;
+      // 税額の列は、金額と同じ符号で、税区分の税率から出る額に近い時だけ使う（返品などマイナスの行は、マイナスの税額をそのまま使う）。
+      // 空・0・符号が逆・税率と合わない時は、税率で割り戻す。合わない行は知らせる（別の税の列を選んだ時などの守り）
+      var ex = amount;
+      if (included) {
+        var want = amount * RATE[c.rate] / (1 + RATE[c.rate]);
+        var fit = has(taxV) && taxV !== 0 && taxV * amount > 0 && Math.abs(taxV - want) <= Math.max(2, Math.abs(want) * 0.05);
+        if (has(taxV) && taxV !== 0 && !fit && taxOdd.length < 1000) taxOdd.push(rowLine);
+        ex = fit ? amount - taxV : amount / (1 + RATE[c.rate]);
+      }
       var k = c.side + (c.rate === 's' ? 'S' : 'R');
       totals[k] += ex * sign;
       counts[k]++;
@@ -179,8 +203,9 @@
     t.rows.forEach(function (raw, i) {
       // 列の数が見出しと合わず、どの数字がどの列か決まらない行（確認待ち）は集めない
       if (raw.held) { skip('確認待ち（列の数が見出しと合わない）'); return; }
-      if (raw.yheld) { skip(raw.ytax ? '確認待ち（消費税額が金額より大きい）' : '確認待ち（弥生の形式の並びと合わない）'); return; }
+      if (raw.yheld) { skip(raw.ytax === 'sign' ? '確認待ち（金額と消費税額のプラス・マイナスが合わない）' : raw.ytax ? '確認待ち（消費税額が金額より大きい）' : '確認待ち（弥生の形式の並びと合わない）'); return; }
       var ok = false;
+      rowLine = raw.line || t.headerRow + i + 2;
       var d0 = K.date(get(raw, map, 'date'));
       rowYm = d0 ? d0.slice(0, 7) : '';
       if (journal) {
@@ -210,7 +235,7 @@
     if (from && to) months = (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 + Number(to.slice(5, 7)) - Number(from.slice(5, 7)) + 1;
     Object.keys(totals).forEach(function (k) { totals[k] = Math.round(totals[k]); });
     Object.keys(byMonth).forEach(function (ym) { Object.keys(byMonth[ym]).forEach(function (k) { byMonth[ym][k] = Math.round(byMonth[ym][k]); }); });
-    return { headers: t.headers, map: map, journal: journal, included: included, totals: totals, byMonth: byMonth, counts: counts, used: used, rows: t.rows.length, skipped: skipped, from: from, to: to, months: months, truncated: t.truncated, read: t.read, dateIssues: dateIssues, undated: undated, undatedLines: undatedLines, cut: cut, rateOdd: rateOdd };
+    return { headers: t.headers, map: map, journal: journal, included: included, totals: totals, byMonth: byMonth, counts: counts, used: used, rows: t.rows.length, skipped: skipped, from: from, to: to, months: months, truncated: t.truncated, read: t.read, dateIssues: dateIssues, undated: undated, undatedLines: undatedLines, cut: cut, rateOdd: rateOdd, taxOdd: taxOdd.filter(function (v, j, a) { return a.indexOf(v) === j; }), taxColDropped: taxColDropped };
   }
 
   /*

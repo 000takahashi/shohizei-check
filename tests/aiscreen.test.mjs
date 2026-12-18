@@ -120,6 +120,19 @@ test('帳簿のCSV：全部の行が確認待ちの弥生の表でも、理由�
   assert.equal(c.skipped['確認待ち（消費税額が金額より大きい）'], 1);
 });
 
+test('帳簿のCSV：源泉徴収税額の列は使わず、理由の混ざった弥生の表でも行番号を返す', () => {
+  const c = TOOL.summarize_ledger_csv.run({ csv: '日付,収支区分,勘定科目,税区分,金額,源泉徴収税額\r\n2026/04/01,支出,外注費,課対仕入10%,110000,0\r\n2026/04/02,支出,外注費,課対仕入10%,-11000,-3000\r\n', annualize: false });
+  assert.equal(c.totalsExcludingTax.purchases10, 90000);
+  assert.equal(c.read.taxColumnIgnored, null);
+  const d = TOOL.summarize_ledger_csv.run({ csv: '日付,税区分,金額,預り税額\r\n2026/04/01,課対仕入10%,110000,3000\r\n', amountsIncludeTax: 'yes', annualize: false });
+  assert.equal(d.read.taxColumnIgnored, '預り税額');
+  assert.equal(d.totalsExcludingTax.purchases10, 100000);
+  const y = TOOL.summarize_ledger_csv.run({ csv: '2000,,,2026/04/02,仕入高,,,課対仕入込10%,110000,1000000,現金,,,対象外,110000,0,,,,0,,,0,0,no\r\n'
+    + '2000,,,2026/04/03,仕入高,,,課対仕入込10%,110,000,10000,現金,,,対象外,110,000,0,,,,0,,,0,0,no\r\n' });
+  assert.equal(y.code, 'no_rows');
+  assert.deepEqual(y.heldLines, [1, 2]);
+});
+
 test('自動で見つける案内：/.well-known/mcp.json に窓口と道具と姉妹サイト', async () => {
   const res = await onCard({ request: new Request('https://shohizei-check.com/.well-known/mcp.json') });
   const card = await res.json();

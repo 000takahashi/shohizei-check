@@ -3479,6 +3479,14 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
     return '日付が読めない行が' + res.undated + '行あります（' + at + '）。この行の金額も合計に入っています。時期が分からないため、「1年分に直す」は使えません。月ごとの見通しにも入りません。日付を 2026/04/01 の形に直すと使えます。';
   }
 
+  // 税額の列の知らせ（消費税ではない列を外した時・税区分の税率と合わない行がある時）
+  function taxNote(res) {
+    var n = '';
+    if (res.taxColDropped) n += '「' + res.taxColDropped + '」の列は消費税額ではないと判断し、使っていません。消費税額の列なら、下の「列の当てはめ」で選んでください。';
+    if (res.taxOdd && res.taxOdd.length) n += '税額の列が、税区分の税率から出る額と合わない行が' + res.taxOdd.length + '行あります（' + res.taxOdd.slice(0, 10).join('・') + '行目' + (res.taxOdd.length > 10 ? 'など' : '') + '）。この行は税率から税抜きの金額を計算しています。';
+    return n;
+  }
+
   function run() {
     if (!state.text) return;
     var inc = $('bkIncl').value;
@@ -3486,7 +3494,7 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
     state.res = res;
     if (!res.rows) { msg('表の中身（2行目以降）が見つかりませんでした。ファイルを確認してください。', true); $('bkMapCard').hidden = $('bkResCard').hidden = true; return; }
     state.map = res.map;
-    msg((state.info.name ? state.info.name + (state.info.encoding ? '（' + state.info.encoding + '）' : '') + 'を' : '') + res.rows + '行読み込みました。' + (res.truncated ? '行数が多いため、最初の' + window.CsvKit.MAX_ROWS.toLocaleString('ja-JP') + '行のみ読み込んでいます。読んだ期間を「1年分に直す」でお使いください。' : '') + (res.read && res.read.yayoi ? '見出しの行が無い、弥生会計の取り込み用の形式と判断し、列を当てはめました（freee の「弥生会計」形式の書き出しも同じ形です）。違う場合は、下の「列の当てはめ」で選び直してください。' + (res.read.yayoiHeld && res.read.yayoiHeld.length ? '弥生の形式と合わない行が' + res.read.yayoiHeld.length + '行あるため（' + res.read.yayoiHeld.slice(0, 10).join('・') + '行目' + (res.read.yayoiHeld.length > 10 ? 'など' : '') + '）、確認待ちとして計算から外しています。金額のカンマ、列の数、消費税額などをお確かめください。金額にカンマがある場合は、"" で囲むか、カンマを消してから読み込み直してください。' : '') + (res.read.yayoiDateMoved && res.read.yayoiDateMoved.length ? '複数行の伝票の2行目から、1行目と違う日付が書かれた行が' + res.read.yayoiDateMoved.length + '行あります（' + res.read.yayoiDateMoved.slice(0, 10).join('・') + '行目' + (res.read.yayoiDateMoved.length > 10 ? 'など' : '') + '）。弥生会計の決まりに合わせ、伝票の1行目の日付で数えています。' : '') + (res.read.yayoiNoHead && res.read.yayoiNoHead.length ? '複数行の伝票の先頭が見つからない行が' + res.read.yayoiNoHead.length + '行あります（' + res.read.yayoiNoHead.slice(0, 10).join('・') + '行目' + (res.read.yayoiNoHead.length > 10 ? 'など' : '') + '）。書かれた日付で数えています。書き出した範囲をお確かめください。' : '') : '') + U.readNote(res.read) + U.dateNote(res.dateIssues) + undatedNote(res));
+    msg((state.info.name ? state.info.name + (state.info.encoding ? '（' + state.info.encoding + '）' : '') + 'を' : '') + res.rows + '行読み込みました。' + (res.truncated ? '行数が多いため、最初の' + window.CsvKit.MAX_ROWS.toLocaleString('ja-JP') + '行のみ読み込んでいます。読んだ期間を「1年分に直す」でお使いください。' : '') + (res.read && res.read.yayoi ? '見出しの行が無い、弥生会計の取り込み用の形式と判断し、列を当てはめました（freee の「弥生会計」形式の書き出しも同じ形です）。違う場合は、下の「列の当てはめ」で選び直してください。' + (res.read.yayoiHeld && res.read.yayoiHeld.length ? '弥生の形式と合わない行が' + res.read.yayoiHeld.length + '行あるため（' + res.read.yayoiHeld.slice(0, 10).join('・') + '行目' + (res.read.yayoiHeld.length > 10 ? 'など' : '') + '）、確認待ちとして計算から外しています。金額のカンマ、列の数、消費税額などをお確かめください。金額にカンマがある場合は、"" で囲むか、カンマを消してから読み込み直してください。' : '') + (res.read.yayoiDateMoved && res.read.yayoiDateMoved.length ? '複数行の伝票の2行目から、1行目と違う日付が書かれた行が' + res.read.yayoiDateMoved.length + '行あります（' + res.read.yayoiDateMoved.slice(0, 10).join('・') + '行目' + (res.read.yayoiDateMoved.length > 10 ? 'など' : '') + '）。弥生会計の決まりに合わせ、伝票の1行目の日付で数えています。' : '') + (res.read.yayoiNoHead && res.read.yayoiNoHead.length ? '複数行の伝票の先頭が見つからない行が' + res.read.yayoiNoHead.length + '行あります（' + res.read.yayoiNoHead.slice(0, 10).join('・') + '行目' + (res.read.yayoiNoHead.length > 10 ? 'など' : '') + '）。書かれた日付で数えています。書き出した範囲をお確かめください。' : '') : '') + U.readNote(res.read) + U.dateNote(res.dateIssues) + undatedNote(res) + taxNote(res));
     $('bkMapCard').hidden = false;
     U.renderMapping($('bkMap'), B.FIELDS, res.headers, res.map, function (m) { state.map = m; run(); });
     render(res);
