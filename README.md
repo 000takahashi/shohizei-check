@@ -95,3 +95,10 @@
 ## 解説ページ（site/guide/）
 
 検索から直接たどり着けるページ。本文は `site/index.html` の各画面から `node scripts/build-guides.js` で作る（題名と説明は `scripts/guides.config.js`）。画面の説明を直したら流し直してコミットする。`tests/guides.test.js` が古いままを落とす。「年内に決めておくこと」の期限の表は `site/calc.js` から作り、過ぎた期限の判定は `guides.config.js` の `TODAY` で行う。
+
+## 減ったお金を取り戻すには？（2026-12-18）
+
+「食材の仕入れ値が下がらなかったら」の欄の下に、折りたたみで置く（`site/recover.js`・`site/recover.css`、テスト `tests/recover.test.mjs`）。
+1年で減る額は `compare` の `handIfStay`（1%が丸1年・share 1）をそのまま使い、選んだ下がり方で減らない時は「下がらない」場合の額を入れる。本人が欄に打てばその額を使う。
+営業日数・1日の客数・1人増えると残る金額で割り算するだけ（税の式は使わない）。空の欄は例（300日・100人・600円）で計算し、そのことを画面に出す。
+リンクに `recover=1` を付けると開いた状態で出る。入力は保存しない・送らない。AI の窓口（API・MCP）にはまだ入れていない。
