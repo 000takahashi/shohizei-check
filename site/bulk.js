@@ -270,6 +270,17 @@
       // 元の表に借方・貸方の税区分があるのに、片方を外した時も決まっていない扱い（片側だけの表は止めない）
       if (t.map.debitCat !== undefined && map.debitCat === undefined) unresolved.push('借方の税区分');
       if (t.map.creditCat !== undefined && map.creditCat === undefined) unresolved.push('貸方の税区分');
+      // 片方の税区分の列が最初から無い時は、その側の勘定科目を見る。売上・仕入れ・経費らしい科目があれば、課税かどうか分からないので確かめを求める
+      // （現金・預金・売掛金などの側は今までどおり止めない。税率は推し量らない）
+      var plWord = /売上|仕入|収入|収益|費|料|代|損|購入/, bsWord = /売掛|買掛|未払|未収|前払|前受|預|現金|借入|貸付|事業主|仮[払受]|立替|源泉/;
+      var looksPL = function (acct, amt) { acct = nk(acct); return !!acct && plWord.test(acct) && !bsWord.test(acct) && has(K.num(amt)) && K.num(amt) !== 0; };
+      ['debit', 'credit'].forEach(function (sd) {
+        var label = sd === 'debit' ? '借方の税区分' : '貸方の税区分';
+        if (map[sd + 'Cat'] !== undefined || t.map[sd + 'Cat'] !== undefined || map[sd + 'Account'] === undefined) return;
+        for (var pi = 0; pi < t.rows.length; pi++) {
+          if (looksPL(get(t.rows[pi], map, sd + 'Account'), get(t.rows[pi], map, sd + 'Amount'))) { unresolved.push(label); return; }
+        }
+      });
       if (needD && map.debitAmount === undefined) unresolved.push('借方の金額');
       if (needC && map.creditAmount === undefined) unresolved.push('貸方の金額');
     }

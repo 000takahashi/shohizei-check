@@ -913,3 +913,17 @@ test("依頼文96：弥生の形式でも、片方の金額の列を外すと確
   const m = Object.assign({}, r.map); delete m.creditAmount;
   assert.deepEqual(B.run(y, {}, m).unresolved, ['貸方の金額']);
 });
+
+test("依頼文97：片方の税区分の列が最初から無く、その側に売上・仕入れの科目がある時は確定しない", () => {
+  const noCredit = B.run('日付,借方勘定科目,借方税区分,借方金額,貸方勘定科目,貸方金額\r\n2026/04/01,仕入高,課対仕入10%,11000,現金,11000\r\n2026/04/02,現金,対象外,22000,売上高,22000\r\n', {});
+  assert.deepEqual(noCredit.unresolved, ['貸方の税区分']);
+  assert.ok(!B.isFinal(noCredit));
+  const noDebit = B.run('日付,借方勘定科目,借方金額,貸方勘定科目,貸方税区分,貸方金額\r\n2026/04/01,仕入高,11000,現金,対象外,11000\r\n2026/04/02,現金,22000,売上高,課税売上10%,22000\r\n', {});
+  assert.deepEqual(noDebit.unresolved, ['借方の税区分']);
+  // 税区分の無い側が現金・預金・売掛金などだけなら、今までどおり確定する
+  for (const acct of ['現金', '普通預金', '売掛金', '買掛金', '未払金', '事業主貸']) {
+    const ok = B.run(`日付,借方勘定科目,借方税区分,借方金額,貸方勘定科目,貸方金額\r\n2026/04/01,仕入高,課対仕入10%,11000,${acct},11000\r\n`, {});
+    assert.ok(B.isFinal(ok), acct);
+    assert.equal(ok.totals.buyS, 10000, acct);
+  }
+});

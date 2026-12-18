@@ -456,3 +456,17 @@ test('依頼文96：貸方の金額の列が無い仕訳は、AI 向けの答え
   assert.equal(c.comparison, null);
   assert.equal(c.openInBrowser, null);
 });
+
+test('依頼文97：AI 向けの答えの案内は、足りない列に合わせて分ける', () => {
+  const amt = TOOL.summarize_ledger_csv.run({ csv: '日付,借方勘定科目,借方税区分,借方金額,貸方勘定科目,貸方税区分\r\n2026/04/01,仕入高,課対仕入10%,11000,現金,対象外\r\n2026/04/02,現金,対象外,22000,売上高,課税売上10%\r\n' });
+  assert.match(amt.note, /re-export/);
+  assert.doesNotMatch(amt.note, /taxFromRate: true/);
+  const cat = TOOL.summarize_ledger_csv.run({ csv: '日付,借方勘定科目,借方税区分,借方金額,貸方勘定科目,貸方金額\r\n2026/04/01,仕入高,課対仕入10%,11000,現金,11000\r\n2026/04/02,現金,対象外,22000,売上高,22000\r\n' });
+  assert.equal(cat.read.provisional, true);
+  assert.deepEqual(cat.read.columnsUndecided, ['貸方の税区分']);
+  assert.match(cat.note, /貸方税区分/);
+  assert.doesNotMatch(cat.note, /taxFromRate: true/);
+  assert.equal(cat.comparison, null);
+  const tax = TOOL.summarize_ledger_csv.run({ csv: '日付,税区分,金額,消費税,内消費税\r\n2026/04/01,課対仕入10%,11000,1000,1000\r\n2026/04/02,課対仕入10%,11000,1000,1000\r\n' });
+  assert.match(tax.note, /taxFromRate: true/);
+});
