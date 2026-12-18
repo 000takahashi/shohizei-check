@@ -1,0 +1,11 @@
+/* 減ったお金を取り戻すには？（recover.js） */
+.recover-box { margin-top: 12px; }
+.recover-body { padding: 4px 0 12px; }
+.recover-out .rec-head { font-weight: 700; margin: 12px 0 8px; line-height: 1.7; }
+.recover-out .rec-lines { width: 100%; border-collapse: collapse; }
+.recover-out .rec-lines tr { border-top: 1px solid var(--line); }
+.recover-out .rec-lines td { display: block; padding: 2px 4px; }
+.recover-out .rec-lines td:first-child { padding-top: 8px; font-size: 0.875rem; color: var(--muted, inherit); }
+.recover-out .rec-lines td.num { font-weight: 700; padding-bottom: 8px; font-size: 1.0625rem; }
+.recover-out .rec-warn { margin: 12px 0 4px; padding: 10px 12px; border-left: 4px solid var(--warn, #b45309); background: var(--warn-bg, rgba(180, 83, 9, 0.08)); font-weight: 700; line-height: 1.7; }
+.recover-out .rec-example { margin: 12px 0 0; font-size: 0.875rem; font-weight: 700; }

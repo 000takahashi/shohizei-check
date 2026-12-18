@@ -1602,6 +1602,7 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
 <link rel="stylesheet" href="print.css">
 <link rel="stylesheet" href="redesign.css">
 <link rel="stylesheet" href="sens.css">
+<link rel="stylesheet" href="recover.css">
 <meta name="google-adsense-account" content="ca-pub-3013755960099768">
 </head>
 <body>
@@ -1996,6 +1997,36 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
           <div class="pass-years-wrap"><table id="passYearsTable"></table></div>
           <p class="opt-note" id="passYearsNote"></p>
         </div>
+        <details class="breakdown recover-box" id="recoverBox">
+          <summary><span class="nw">減ったお金を取り戻すには？</span><small>1日あと何人・1人あたり何円</small></summary>
+          <div class="recover-body">
+            <p class="opt-note">1年で減る手元のお金を、毎日の商売の数字に置き換えます。</p>
+            <div class="row">
+              <div class="field full-mobile">
+                <div class="field-head"><label for="recLoss">1年で減る額</label></div>
+                <div class="input-wrap"><input type="number" id="recLoss" inputmode="numeric" step="1" min="0"><span class="input-unit">円</span></div>
+                <span class="hint" id="recLossSrc"></span>
+              </div>
+              <div class="field full-mobile">
+                <div class="field-head"><label for="recDays">1年の営業日数</label></div>
+                <div class="input-wrap"><input type="number" id="recDays" inputmode="numeric" step="1" min="1" max="366" placeholder="例 300"><span class="input-unit">日</span></div>
+                <span class="hint">1〜366の整数で入れてください。</span>
+              </div>
+            </div>
+            <div class="row">
+              <div class="field full-mobile">
+                <div class="field-head"><label for="recGuests">1日の平均の客数</label></div>
+                <div class="input-wrap"><input type="number" id="recGuests" inputmode="numeric" step="1" min="0" placeholder="例 100"><span class="input-unit">人</span></div>
+              </div>
+              <div class="field full-mobile">
+                <div class="field-head"><label for="recPerGuest">お客さまが1人増えると残る金額</label></div>
+                <div class="input-wrap"><input type="number" id="recPerGuest" inputmode="numeric" step="1" min="0" placeholder="例 600"><span class="input-unit">円</span></div>
+                <span class="hint">客単価から、追加の食材費や決済手数料、消費税の影響などを差し引いて、手元に残る金額です。</span>
+              </div>
+            </div>
+            <div class="recover-out" id="recOut" aria-live="polite"></div>
+          </div>
+        </details>
       </div>
 
       <div class="todo" id="todo"></div>
@@ -3463,6 +3494,7 @@ p .nw,li .nw,.lead .nw,td .nw{white-space:normal}
 })();
 </script>
 <script src="sens.js"></script>
+<script src="recover.js"></script>
 <script>
 // 帳簿から読み込む（CSV）。読んだ表はこのページの中だけで使い、どこにも送らない
 (function () {
