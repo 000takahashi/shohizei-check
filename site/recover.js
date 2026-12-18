@@ -21,9 +21,9 @@
   // loss: 1年で減る額（円・プラス）。days: 1年の営業日数。guests: 1日の平均客数（0なら客数の行は出さない）。
   // perGuest: お客さまが1人増えた時、食材費などを引いて残る金額（円）
   function plan(p) {
-    var loss = pos(p.loss), days = Math.floor(pos(p.days)), guests = pos(p.guests), perGuest = pos(p.perGuest);
-    if (!(loss > 0) || !(days > 0)) return { ok: false, reason: !(loss > 0) ? 'noLoss' : 'noDays' };
-    if (days > 366) return { ok: false, reason: 'tooManyDays' };
+    var loss = pos(p.loss), days = pos(p.days), guests = pos(p.guests), perGuest = pos(p.perGuest);
+    if (!(loss > 0)) return { ok: false, reason: 'noLoss' };
+    if (!(days >= 1 && days <= 366 && Math.floor(days) === days)) return { ok: false, reason: 'badDays' }; // 1〜366の整数だけ
     var perDay = loss / days;
     var out = { ok: true, loss: loss, days: days, perDay: perDay, perMonth: loss / 12 };
     if (perGuest > 0) {
@@ -38,17 +38,25 @@
     return out;
   }
 
-  // 1年まるごと1%の時に減る手元のお金（compare の handIfStay を、share 1 で）。
-  // 選んだ仕入れ値の下がり方で減らない時は、「下がらない」場合の額を使い、そのことを返す
+  // 1%が丸1年（12か月）続く課税期間で減る手元のお金。上の「減税前と比べた」表（calc.js の vsBase）と同じ行を使う
+  // （インボイスの無い仕入れの控除の割合や、高額特定資産の制限がその期間で変わる分もそのまま入る）。
+  // 選んだ仕入れ値の下がり方で減らない時は、同じ期間を「下がらない」場合で計算し直し、そのことを返す
   function lossFrom(S, args) {
+    function pick(a) {
+      var yv = S.vsBase(a);
+      var i = -1;
+      yv.rows.forEach(function (r, k) { if (i < 0 && r.cutMonths === 12) i = k; });
+      if (i < 0) i = yv.rows.length - 1; // 念のため（今の決まりでは2つめは必ず12か月）
+      return { row: yv.rows[i], index: i, foodPass: yv.foodPass };
+    }
     var a = {}; for (var k in args) a[k] = args[k];
-    a.share = 1;
-    var c = S.compare(a);
-    if (c.handIfStay < -0.5) return { loss: -c.handIfStay, foodPass: c.foodPass, worst: false };
-    if (c.foodPass === 0) return { loss: 0, foodPass: 0, worst: true };
+    var got = pick(a);
+    var base = { start: got.row.start, end: got.row.end, cutMonths: got.row.cutMonths };
+    if (got.row.vsBase < -0.5) return Object.assign(base, { loss: -got.row.vsBase, foodPass: got.foodPass, worst: false });
+    if (got.foodPass === 0) return Object.assign(base, { loss: 0, foodPass: 0, worst: false });
     a.foodPass = 0;
-    var w = S.compare(a);
-    return { loss: w.handIfStay < -0.5 ? -w.handIfStay : 0, foodPass: 0, worst: true };
+    var w = pick(a).row;
+    return Object.assign(base, { loss: w.vsBase < -0.5 ? -w.vsBase : 0, foodPass: 0, worst: true });
   }
 
   var api = { EXAMPLE: EXAMPLE, plan: plan, lossFrom: lossFrom };
@@ -62,6 +70,13 @@
   var yen = function (n) { return Math.round(n).toLocaleString('ja-JP') + '円'; };
   var man = function (n) { var x = Math.round(n / 1000) / 10; return x.toLocaleString('ja-JP', { maximumFractionDigits: 1 }) + '万円'; };
   var auto = null; // 試算から入れた額
+  // 課税期間の呼び名（上の表と同じ）。個人は「2028年分」、法人は実際の期間
+  function periodName(a) {
+    if (!a || !a.start) return '';
+    if (a.who !== 'corporate') return a.start.slice(0, 4) + '年分';
+    var f = function (d) { return Number(d.slice(0, 4)) + '年' + Number(d.slice(5, 7)) + '月'; };
+    return f(a.start) + '〜' + f(a.end);
+  }
 
   function val(id) { var el = $(id); return el && el.value !== '' ? Number(el.value) : null; }
 
@@ -75,7 +90,7 @@
     var loss = lossIn !== null ? lossIn : (auto ? auto.loss : 0);
     var src = $('recLossSrc');
     if (lossIn !== null) src.textContent = 'ご自分で入れた額で計算しています。欄を空にすると、上の試算の額に戻ります。';
-    else if (auto && auto.loss > 0) src.textContent = '上の試算から入れた額です（食料品1%が1年まるごと続く年・'
+    else if (auto && auto.loss > 0) src.textContent = '上の表の' + periodName(auto) + '（食料品1%が1年まるごと続く期間）の「減税前との差」です（'
       + (auto.worst ? '食材の仕入れ値が「下がらない」場合' : '選んだ仕入れ値の下がり方') + '）。ご自分の額に直せます。';
     else src.textContent = 'この条件では、手元に残るお金は減りません。取り戻したい額があれば、欄に入れてください。';
     $('recLoss').placeholder = auto && auto.loss > 0 ? '例 ' + Math.round(auto.loss).toLocaleString('ja-JP') : '例 832000';
@@ -84,9 +99,13 @@
     var out = $('recOut'); out.textContent = '';
     var p = function (cls, text) { var e = doc.createElement('p'); if (cls) e.className = cls; e.textContent = text; out.appendChild(e); return e; };
     if (!r.ok) {
-      p('opt-note', r.reason === 'noLoss' ? '取り戻す額がありません。' : r.reason === 'tooManyDays' ? '営業日数は366日までで入れてください。' : '1年の営業日数を入れてください。');
+      p('opt-note', r.reason === 'noLoss' ? '取り戻す額がありません。' : '営業日数は1〜366の整数で入れてください。');
       return;
     }
+    // 選んだ条件では減らないのに、「下がらない」場合の額で計算している時は、結果の前にはっきり出す
+    if (lossIn === null && auto && auto.worst) p('rec-warn', '今選んでいる条件では、手元のお金は減りません。以下は、仮に仕入れ値がまったく下がらなかった場合の試算です。');
+    // 空の欄があれば、例の数字で計算中であることを結果の前にも出す
+    if (used.length) p('rec-example', '例の数字で計算中（' + used.join('・') + '）');
     p('rec-head', '1年で' + man(r.loss) + '減る分を取り戻すには、1日あたり約' + yen(r.perDay) + 'の改善が要ります（1か月あたり約' + yen(r.perMonth) + '）。');
     var t = doc.createElement('table'); t.className = 'rec-lines';
     function line(k, v) { var tr = doc.createElement('tr'); var a = doc.createElement('td'); a.textContent = k; var b = doc.createElement('td'); b.className = 'num'; b.textContent = v; tr.appendChild(a); tr.appendChild(b); t.appendChild(tr); }
@@ -94,14 +113,14 @@
     if (r.rate !== undefined) line('客数の増え方で見ると', '約' + (Math.round(r.rate * 10) / 10).toLocaleString('ja-JP') + '%増');
     if (r.perGuestUp !== undefined) line('今のお客さまで取り戻すなら', '1人あたり約' + yen(r.perGuestUp) + 'の利益の改善');
     out.appendChild(t);
-    p('opt-note', (used.length ? '空の欄は例の数字（' + used.join('・') + '）で計算しています。ご自分のお店の数字に直してください。' : '')
+    p('opt-note', (used.length ? '空の欄は例の数字で計算しています。ご自分のお店の数字に直してください。' : '')
       + '追加の人件費や設備費は出ないとした、割り算だけの目安です。「あと何人」は切り上げています。客数の増え方は、切り上げる前の人数で出しています。');
   }
 
   function onCalc() {
     var last = root.ShohizeiLast;
     if (!last || !last.args || !root.Shokuhin) { auto = null; draw(); return; }
-    try { auto = lossFrom(root.Shokuhin, last.args); } catch (e) { auto = null; }
+    try { auto = lossFrom(root.Shokuhin, last.args); auto.who = last.args.who; } catch (e) { auto = null; }
     draw();
   }
 
