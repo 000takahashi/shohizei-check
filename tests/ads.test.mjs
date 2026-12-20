@@ -72,3 +72,19 @@ test('プライバシーポリシーに広告の Cookie の説明がある', () 
   assert.match(html, /Google アドセンス/);
   assert.match(html, /adssettings\.google\.com/);
 });
+
+test('CSP が Cloudflare の訪問数の計測（Web Analytics）だけを足して許している', () => {
+  const h = site('_headers');
+  const csp = /Content-Security-Policy: (.+)/.exec(h)[1];
+  const dir = (n) => (new RegExp(`(?:^|; )${n} ([^;]*)`).exec(csp) || [])[1] || '';
+  assert.match(dir('script-src'), /(^| )https:\/\/static\.cloudflareinsights\.com( |$)/);
+  assert.match(dir('connect-src'), /(^| )https:\/\/cloudflareinsights\.com( |$)/);
+  // 守りはそのまま（広く開けない）
+  assert.doesNotMatch(csp, /\*\.cloudflareinsights\.com|https: 'unsafe-eval'|'unsafe-eval'/);
+  assert.match(csp, /default-src 'self'/);
+  assert.match(csp, /object-src 'none'/);
+  assert.match(csp, /base-uri 'none'/);
+  assert.match(csp, /frame-ancestors 'none'/);
+  assert.doesNotMatch(dir('script-src'), /(^| )https:( |$)|(^| )\*( |$)/);
+  assert.doesNotMatch(dir('connect-src'), /(^| )https:( |$)|(^| )\*( |$)/);
+});
