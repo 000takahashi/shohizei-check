@@ -73,18 +73,24 @@ test('プライバシーポリシーに広告の Cookie の説明がある', () 
   assert.match(html, /adssettings\.google\.com/);
 });
 
-test('CSP が Cloudflare の訪問数の計測（Web Analytics）だけを足して許している', () => {
+test('CSP は Cloudflare の訪問数の計測スクリプトの置き場だけを許し、外への送信は増やさない', () => {
   const h = site('_headers');
   const csp = /Content-Security-Policy: (.+)/.exec(h)[1];
-  const dir = (n) => (new RegExp(`(?:^|; )${n} ([^;]*)`).exec(csp) || [])[1] || '';
-  assert.match(dir('script-src'), /(^| )https:\/\/static\.cloudflareinsights\.com( |$)/);
-  assert.match(dir('connect-src'), /(^| )https:\/\/cloudflareinsights\.com( |$)/);
+  const dir = (n) => ((new RegExp(`(?:^|; )${n} ([^;]*)`).exec(csp) || [])[1] || '').split(' ');
+  const script = dir('script-src');
+  const connect = dir('connect-src');
+  // 自動で差し込まれる計測スクリプト（/beacon.min.js/<版>）の置き場だけを許す
+  assert.ok(script.includes('https://static.cloudflareinsights.com/beacon.min.js/'));
+  // 同じホストのほかの場所は許さない
+  assert.ok(!script.some((s) => /cloudflareinsights\.com\/?$/.test(s) || /\*\.cloudflareinsights/.test(s)));
+  // 計測の送り先はこのサイト自身（/cdn-cgi/rum）＝ 'self' で通る。外の送り先は足さない
+  assert.ok(connect.includes("'self'"));
+  assert.ok(!connect.some((s) => /cloudflareinsights/.test(s)));
   // 守りはそのまま（広く開けない）
-  assert.doesNotMatch(csp, /\*\.cloudflareinsights\.com|https: 'unsafe-eval'|'unsafe-eval'/);
+  assert.doesNotMatch(csp, /'unsafe-eval'/);
   assert.match(csp, /default-src 'self'/);
   assert.match(csp, /object-src 'none'/);
   assert.match(csp, /base-uri 'none'/);
   assert.match(csp, /frame-ancestors 'none'/);
-  assert.doesNotMatch(dir('script-src'), /(^| )https:( |$)|(^| )\*( |$)/);
-  assert.doesNotMatch(dir('connect-src'), /(^| )https:( |$)|(^| )\*( |$)/);
+  for (const d of [script, connect]) assert.ok(!d.includes('https:') && !d.includes('*'));
 });
