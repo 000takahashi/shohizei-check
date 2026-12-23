@@ -6,7 +6,7 @@
 
 - `site/index.html` 画面（ビルドなし）、`site/calc.js` 計算（画面に依存しない純粋関数）
 - テスト: `node --test tests/calc.test.js tests/seo.test.js tests/guides.test.js tests/csv.test.js tests/ics.test.js tests/year.test.js tests/plancsv.test.js tests/paid.test.mjs tests/pass.test.mjs tests/ads.test.mjs`（依存なし。国税庁パンフの計算例2つを答えに使う）
-- 出典: 国税庁「飲食料品に係る2年間の消費税率引下げについて」（令和8年9月）。法律は令和8年12月14日に成立（衆議院 11月6日・参議院 12月14日に可決）
+- 出典: 国税庁「飲食料品に係る2年間の消費税率引下げについて」（令和8年12月）。法律は令和8年12月14日に成立（衆議院 11月6日・参議院 12月14日に可決）
 - 扱わないもの: 端数処理、簡易課税の75%ルール、インボイスの2割・3割特例、8%のまま残る定期便など
 - 個別の税務相談にならないよう、結果は「目安」とし、最終判断は税理士・税務署へと出す
 
