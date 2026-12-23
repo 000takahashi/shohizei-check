@@ -165,6 +165,8 @@
       fr.onload = function () {
         if (my !== gen) return;
         var d = K.decode(fr.result);
+        // 中身の無いファイルは、計算の側が何も返さず「読み込んでいます…」のまま止まるので、ここで知らせる
+        if (!d.text.trim()) { opt.onError('ファイルの中身が空です。中身のある CSV をお選びください。'); return; }
         opt.onText(d.text, { name: f.name, encoding: d.encoding });
       };
       fr.onerror = function () { if (my === gen) opt.onError('ファイルを読み込めませんでした。'); };

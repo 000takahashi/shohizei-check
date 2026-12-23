@@ -959,3 +959,25 @@ test("依頼文98 A-2：税区分が無い側の勘定科目・金額の列を�
   const noAmt = B.run('日付,借方勘定科目,借方税区分,借方金額,貸方勘定科目\r\n2026/04/01,仕入高,課対仕入10%,11000,現金\r\n2026/04/02,現金,対象外,22000,売上高\r\n', {});
   assert.deepEqual(noAmt.unresolved, ['貸方の税区分']);
 });
+
+test("空のファイルは「中身が空です」と知らせる（読み込み中の表示のまま止まらない）", async () => {
+  const kept = { CsvKit: globalThis.CsvKit, FileReader: globalThis.FileReader };
+  try {
+    globalThis.CsvKit = K;
+    globalThis.FileReader = class { readAsArrayBuffer(f) { this.result = f.bytes; this.onload(); } };
+    globalThis.self = globalThis;
+    delete require.cache[require.resolve("../site/csvui.js")];
+    require("../site/csvui.js");
+    const on = {}, got = [];
+    const el = () => ({ addEventListener(ev, fn) { on[ev] = fn; }, classList: { add() {}, remove() {} } });
+    const input = Object.assign(el(), { files: [], value: "" });
+    globalThis.CsvUI.setupInput({ zone: el(), input, onText: (t) => got.push("読めた:" + t), onError: (m) => got.push(m) });
+    for (const bytes of [new Uint8Array(0), new TextEncoder().encode("\ufeff \r\n"), new TextEncoder().encode("a,b")]) {
+      input.files = [{ name: "a.csv", size: bytes.length, bytes }];
+      on.change();
+    }
+    assert.match(got[0], /中身が空です/);
+    assert.match(got[1], /中身が空です/);
+    assert.equal(got[2], "読めた:a,b");
+  } finally { Object.assign(globalThis, kept); }
+});
