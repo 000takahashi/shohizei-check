@@ -6,7 +6,7 @@ function wa(iso) {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
   return "令和" + (Number(m[1]) - 2018) + "年" + Number(m[2]) + "月" + Number(m[3]) + "日";
 }
-const TODAY = "2026-11-12"; // この日より前の期限は「期限を過ぎています」と出す。ページを作り直す日に合わせて直す
+const TODAY = "2026-12-23"; // この日より前の期限は「期限を過ぎています」と出す。ページを作り直す日に合わせて直す
 function nennai(C) {
   const row = (label, who, month) => {
     const simple = C.steps("general", "simple", who, month);
@@ -37,7 +37,7 @@ function nennai(C) {
 <thead><tr><th scope="col">事業のかたち</th><th scope="col">令和9年4月1日を含む課税期間</th><th scope="col">簡易課税へ移る届出の期限（特例なし）</th><th scope="col">特例のある届出の期限</th></tr></thead>
 <tbody>${rows.join("")}</tbody>
 </table></div>
-<p><b>届出の期限は、最新の国税庁のご案内、または税理士の先生にて、必ずご確認ください。</b>この表は、「簡易課税へ移る届出は、適用を受けたい課税期間の初日の前日まで」「特例のある届出は、令和9年4月1日を含む課税期間の中」という決まりから計算した目安です。</p>
+<p><b>届出の期限は、最新の国税庁のご案内、または税理士の先生にて、必ずご確認ください。</b>この表は、「簡易課税へ移る届出は、適用を受けたい課税期間の初日の前日まで」「特例のある届出は、令和9年4月1日を含む課税期間の中」という決まりから、令和8年12月23日の時点で計算した目安です。</p>
 <p class="hint">法人は、1年の事業年度を前提としています。決算月によっては、令和9年4月1日を含む課税期間がすでに始まっており、その期間から簡易課税へ移る届出の期限を過ぎています。その場合の取り扱いは、税理士または税務署にご確認ください。</p>
 </section>
 <section class="doc-card">
@@ -53,7 +53,7 @@ function nennai(C) {
 <li>インボイスの登録をきっかけに免税事業者から課税事業者になった個人の方は、令和8年分は2割特例、令和9年分・10年分は3割特例（売上の税の3割を納める。1%の食料品の売上の税は全額引けるので、その分は納めずに済む。届出は不要）を使える場合があります。この特例を比べるには、申告方式の試算で「2割特例」を選ぶか、チェックを入れてください。2割・3割特例を受けた次の年から簡易課税にする届出は、その年の申告期限まで出せます（令和9年分からなら令和10年3月31日まで）。</li>
 <li>内容は一般的なご説明と目安であり、個別の税務相談に代わるものではありません。</li>
 </ul>
-<p class="src">出典（令和8年11月12日に確認）：国税庁「<a href="https://www.nta.go.jp/taxes/shiraberu/zeimokubetsu/shohi/keigenzeiritsu/pdf/0026008-127_pamphlet.pdf" target="_blank" rel="noopener">飲食料品に係る2年間の消費税率引下げについて（パンフレット）</a>」「<a href="https://www.nta.go.jp/taxes/shiraberu/zeimokubetsu/shohi/keigenzeiritsu/pdf/0026008-127_qa.pdf" target="_blank" rel="noopener">同 Q&amp;A</a>」（令和8年9月）、「<a href="https://www.nta.go.jp/taxes/shiraberu/taxanswer/shohi/6629.htm" target="_blank" rel="noopener">タックスアンサー No.6629 消費税の各種届出書</a>」</p>
+<p class="src">出典（令和8年12月23日に確認）：国税庁「<a href="https://www.nta.go.jp/taxes/shiraberu/zeimokubetsu/shohi/keigenzeiritsu/pdf/0026008-127_pamphlet.pdf" target="_blank" rel="noopener">飲食料品に係る2年間の消費税率引下げについて（パンフレット）</a>」「<a href="https://www.nta.go.jp/taxes/shiraberu/zeimokubetsu/shohi/keigenzeiritsu/pdf/0026008-127_qa.pdf" target="_blank" rel="noopener">同 Q&amp;A</a>」（令和8年12月）、「<a href="https://www.nta.go.jp/taxes/shiraberu/taxanswer/shohi/6629.htm" target="_blank" rel="noopener">タックスアンサー No.6629 消費税の各種届出書</a>」</p>
 </section>`;
 }
 
@@ -121,15 +121,15 @@ module.exports = {
   site: "https://shohizei-check.com",
   name: "消費税1%チェッカー",
   operator: "チェッカー編集室",
-  updated: "2026-11-12",
+  updated: "2026-12-23",
   cta: "申告方式を試算する（無料）",
   ctaTitle: "ご自身のお店の数字で、お確かめください",
   ctaText: "1年分の売上と仕入れをご入力いただくと、本則課税・簡易課税・免税のうち税額が最も少なくなる申告方式と、ご提出いただく届出の期限をお示しします。会員登録は不要です。",
   footNote: "内容は一般的なご説明と目安です（法律は令和8年12月14日に成立）。個別の税務相談に代わるものではありません。届出と申告の前に、税理士または税務署へご確認ください。",
   aboutTitle: "運営者情報・プライバシーポリシー・お問い合わせ",
   aboutDesc: "消費税1%チェッカーの運営者（チェッカー編集室）とお問い合わせ先、入力した数字や広告の扱いを定めたプライバシーポリシー、更新の履歴をまとめたページです。",
-  indexTitle: "食料品の消費税1%（案）の解説",
-  indexDesc: "令和9年4月から2年間、食料品の消費税が1%に引き下げられる予定です。飲食店と食品の卸・小売のお店向けに、変わる点、税額の計算のしくみ、届出についてのご質問をまとめています。",
+  indexTitle: "食料品の消費税1%の解説",
+  indexDesc: "令和9年4月から2年間、食料品の消費税が1%に引き下げられます。飲食店と食品の卸・小売のお店向けに、変わる点、税額の計算のしくみ、届出についてのご質問をまとめています。",
   pages: [
     { slug: "nennai", h1: "飲食店が年内に決めておくこと（簡易課税の届出の期限）", title: "飲食店が年内に決めておくこと｜食料品の消費税1%と簡易課税の届出の期限", desc: "食料品の消費税が1%になる2年間、店内飲食が中心の飲食店は本則課税のままですと納税が増える見込みです。簡易課税へ移る届出の期限と、年内にしていただくことを順番にご案内します。", lead: "簡易課税へ移る届出は、個人のお店の場合、<b>令和8年12月31日</b>が期限です。年内にしていただくことを、3つの手順でご案内します。", body: nennai },
     { view: "changes", slug: "changes", h1: "食料品の消費税1%で何が変わるか（飲食店・食品店への影響）", title: "食料品の消費税1%で何が変わるか｜飲食店・食品の卸と小売への影響", desc: "令和9年4月からの2年間に1%となる取引と、10%のままの取引を表でまとめています。店内飲食が中心の飲食店と、食品の卸・小売のお店で、納税がどう変わるかをご説明します。" },
