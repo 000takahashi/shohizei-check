@@ -24,8 +24,15 @@ const ROUTES = {
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
-    if (url.hostname === 'www.shohizei-check.com') {
-      url.hostname = 'shohizei-check.com';
+    // 公開ページの閲覧は www と HTTP を一度で正規化。API 等は従来の www 転送のみ。
+    const host = 'shohizei-check.com';
+    const www = url.hostname === 'www.' + host;
+    const upgrade = url.protocol === 'http:' && (www || url.hostname === host)
+      && (request.method === 'GET' || request.method === 'HEAD')
+      && !/^\/(?:api|mcp|\.well-known|cdn-cgi|data)(?:\/|$)/.test(url.pathname);
+    if (www || upgrade) {
+      url.hostname = host;
+      if (upgrade) url.protocol = 'https:';
       return Response.redirect(url.toString(), 301);
     }
     const path = url.pathname.replace(/\/+$/, '') || '/';
