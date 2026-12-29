@@ -36,3 +36,13 @@ test("解説ページから試算の画面と姉妹サイトへ、トップか�
   for (const s of G.CFG.sisters) assert.ok(html.includes('href="' + s.url + '"'));
   assert.ok(site("index.html").includes('href="/guide/"'));
 });
+
+test("簡易課税の原則期限と例外を区別し、閲覧日を固定しない", () => {
+  const page = files["guide/nennai/index.html"];
+  assert.doesNotMatch(page, /期限を過ぎています|年内に|特例なし/);
+  assert.match(page, /2027年分.*原則期限.*2026年12月31日/);
+  assert.match(page, /「課税期間の初日の前日」という原則期限は、.*翌開庁日には延びません/);
+  assert.match(page, /期限後.*2割・3割特例/);
+  assert.match(page, /法人（3月決算）<\/th><td[^>]*>[^<]+<\/td><td data-l="簡易課税を選ぶ原則期限"><b>令和9年3月31日/);
+  assert.equal((page.match(/data-l="簡易課税を選ぶ原則期限"/g)||[]).length,13);
+});

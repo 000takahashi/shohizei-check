@@ -94,7 +94,7 @@
 
 ## 解説ページ（site/guide/）
 
-検索から直接たどり着けるページ。本文は `site/index.html` の各画面から `node scripts/build-guides.js` で作る（題名と説明は `scripts/guides.config.js`）。画面の説明を直したら流し直してコミットする。`tests/guides.test.js` が古いままを落とす。「年内に決めておくこと」の期限の表は `site/calc.js` から作り、過ぎた期限の判定は `guides.config.js` の `TODAY` で行う。
+検索から直接たどり着けるページ。本文は `site/index.html` の各画面から `node scripts/build-guides.js` で作る（題名と説明は `scripts/guides.config.js`）。画面の説明を直したら流し直してコミットする。`tests/guides.test.js` が古いままを落とす。簡易課税の届出期限の表は `site/calc.js` から対象期間ごとの日付を生成し、閲覧日による期限判定は行わない。
 
 ## 減ったお金を取り戻すには？（2026-12-18）
 
