@@ -24,8 +24,8 @@ class PublicFiles(unittest.TestCase):
         path.write_text(text, encoding='utf-8')
         return path
 
-    def reject(self):
-        with self.assertRaises(ValueError):
+    def reject(self, reason):
+        with self.assertRaisesRegex(ValueError, reason):
             verify(self.site, self.policy)
 
     def test_actual(self):
@@ -47,44 +47,72 @@ class PublicFiles(unittest.TestCase):
 
     def test_missing(self):
         (self.site / 'index.html').unlink()
-        self.reject()
+        self.reject('file list mismatch')
 
     def test_same_length_edit(self):
         self.write('index.html', 'changed')
-        self.reject()
+        self.reject('static content changed')
 
     def test_link(self):
         (self.site / 'link.html').symlink_to('index.html')
-        self.reject()
+        self.reject('special file')
 
     def test_disallowed_even_if_listed(self):
         for name, text in (('sample.log', 'demo'), ('demo.js', 'api_key="synthetic-example"')):
             f = self.write(name, text)
             self.policy['static'][name] = hashlib.sha256(f.read_bytes()).hexdigest()
-            self.reject()
+            self.reject('restricted file or content')
             del self.policy['static'][name]
             f.unlink()
 
     def test_named_static_assets(self):
         for name in ('icon.ico', 'photo.jpg', 'demo.woff2', 'config.json', 'password-guide.html'):
             path = self.write(name, '{}')
-            self.reject()
+            self.reject('file list mismatch')
             self.policy['static'][name] = hashlib.sha256(path.read_bytes()).hexdigest()
             verify(self.site, self.policy)
 
     def test_duplicate_key(self):
         p = self.write('x.json', '{"key":1,"key":2}')
-        with self.assertRaises(ValueError):
+        with self.assertRaisesRegex(ValueError, 'duplicate JSON key'):
             load(p)
 
     def test_wrong_policy(self):
         self.policy['weekly'] = 'false'
-        self.reject()
+        self.reject('invalid weekly policy')
 
     def test_missing_weekly(self):
         self.policy['weekly'] = True
-        self.reject()
+        self.reject('file list mismatch')
+
+
+    def test_empty_subfolder(self):
+        (self.site / 'empty').mkdir()
+        self.reject('empty folder')
+
+    def test_synthetic_credentials(self):
+        for sample in ('access_token=' + 'x' * 18, 'ghp_' + 'x' * 36,
+                       'github_pat_' + 'x' * 66, 'sk_live_' + 'x' * 24):
+            path = self.write('sample.txt', sample)
+            self.policy['static'][path.name] = hashlib.sha256(path.read_bytes()).hexdigest()
+            self.reject('restricted file or content')
+
+    def test_json_constants(self):
+        for constant in ('NaN', 'Infinity', '-Infinity'):
+            with self.assertRaisesRegex(ValueError, 'non-finite JSON number'):
+                load(self.write('sample.json', '{"x":' + constant + '}'))
+
+    def test_common_revision(self):
+        expected = load(HERE / 'common.json')
+        names = {'check.py', 'guard.py', 'regression.py'}
+        self.assertEqual(set(expected), names)
+        for name in names:
+            self.assertEqual(hashlib.sha256((HERE / name).read_bytes()).hexdigest(),
+                             expected[name], name)
 
 
 if __name__ == '__main__':
+    weekly = load(HERE / 'public.json')['weekly']
+    if weekly:
+        from weekly_tests import WeeklyData
     unittest.main()

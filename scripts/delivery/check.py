@@ -18,8 +18,13 @@ def unique(pairs):
     return obj
 
 
+def invalid_number(_):
+    raise ValueError("non-finite JSON number")
+
+
 def load(path):
-    return json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique)
+    return json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique,
+                      parse_constant=invalid_number)
 
 
 def verify(root, policy):

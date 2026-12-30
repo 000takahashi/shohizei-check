@@ -6,6 +6,11 @@ import json, re, stat, unicodedata, zipfile, sys
 LIMIT=32*1024**2
 DENY=re.compile(r'(^|/)(?:\.|__MACOSX/)|初回コード|解除コード|秘密鍵|(?:^|/)(?:credentials|password(?!-guide\.html$)|private\.key)|\.(?:env|map|log|db|sqlite3?|sql|bak|old|pem|key|p12|zip|gz|rar|7z|tar|cjs|py|command|patch|sh|exe)(?:\.|$)',re.I)
 SECRET=re.compile(rb'-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY-----|(?:api[_-]?key|access[_-]?token|password|client_secret)["\x27]?\s*[:=]\s*["\x27][^"\x27\r\n]{12,}["\x27]|sourceMappingURL\s*=',re.I)
+# High-confidence patterns only. Never log a matched value.
+UNQUOTED = re.compile(
+    rb'\b(?:api[_-]?key|access[_-]?token|password|client_secret)\s*[:=]\s*'
+    rb'[a-z0-9_+/=-]{16,}(?=[\s,;}]|$)', re.I)
+TOKEN = re.compile(rb'\b(?:gh[pousr]_[a-zA-Z0-9]{36}|github_pat_[a-zA-Z0-9_]{60,}|sk_live_[a-zA-Z0-9]{20,})\b')
 WEB={'.html','.js','.css','.txt','.png','.svg','.webp','.xml','.webmanifest'}
 def pathkey(name):
     s=unicodedata.normalize('NFKC',name)
@@ -42,7 +47,7 @@ def scan(root,channel,exceptions=None):
             data=reader()
             if len(data)!=size:raise ValueError('size changed')
             digest=sha256(data).hexdigest()
-            if data.startswith((b'PK\x03\x04',b'\x1f\x8b',b'7z\xbc\xaf',b'Rar!')) or SECRET.search(data): flags.append('content-review')
+            if data.startswith((b'PK\x03\x04',b'\x1f\x8b',b'7z\xbc\xaf',b'Rar!')) or any(rule.search(data) for rule in (SECRET, UNQUOTED, TOKEN)): flags.append('content-review')
         files[name]=[size,digest,flags]
     if any(x.is_symlink() for x in (root,*root.parents)):raise ValueError('link')
     archive=''
